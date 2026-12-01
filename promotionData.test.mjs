@@ -116,3 +116,34 @@ test('ธง every_day/all_branch/all_member: เฉพาะ boolean จริ�
   assert.equal(item.all_branch, null);
   assert.equal(item.all_member, false);
 });
+
+// ── สัญญาระหว่างเว็บกับ Supabase — ทดสอบกับ Supabase จริงไม่ได้ในนี้ จึงเทียบชื่อคอลัมน์/ฟังก์ชัน/พารามิเตอร์กับ promotion-setup.sql ตรง ๆ
+//    (ถ้าฝั่งใดฝั่งหนึ่งเปลี่ยนชื่อ เว็บจะ 400 ตอนใช้งานจริงโดยเทสอื่นไม่เห็น) ──
+const SQL = readFileSync(fileURLToPath(new URL('./promotion-setup.sql', import.meta.url)), 'utf8');
+
+test('สัญญา: คอลัมน์ที่เว็บ select ตรงกับ view v_promotion_items ใน promotion-setup.sql เป๊ะ (ชุดเดียวกัน ไม่ขาด ไม่เกิน)', () => {
+  const view = /create view public\.v_promotion_items[\s\S]*?\bselect\b([\s\S]*?)\bfrom public\.promotion_items i/.exec(SQL);
+  assert.ok(view, 'ไม่พบนิยาม view');
+  const viewColumns = view[1].split(',').map(part => part.trim().replace(/^[a-z]+\./, '')).filter(Boolean).sort();
+  assert.deepEqual(PROMOTION_COLUMNS.split(',').sort(), viewColumns);
+  const normalized = Object.keys(normalizePromotionItem({
+    sys_promotion_id: 1, sys_item_id: 1, sku: 'A', beg_date: '2026-12-01', end_date: '2026-12-02',
+  })).sort();
+  assert.deepEqual(normalized, viewColumns, 'PromotionItem ที่แปลงแล้วต้องมีฟิลด์ครบตามคอลัมน์ของ view');
+});
+
+test('สัญญา: RPC ที่เว็บเรียก (ชื่อ + ชื่อพารามิเตอร์) มีอยู่จริงใน promotion-setup.sql และเปิดสิทธิ์ให้ anon', () => {
+  const hook = readFileSync(fileURLToPath(new URL('./usePromotionSync.ts', import.meta.url)), 'utf8');
+  const calls = [...hook.matchAll(/supabase\.rpc\('([a-z_]+)'(?:,\s*\{\s*([a-z_]+):)?/g)].map(match => ({ name: match[1], arg: match[2] ?? null }));
+  assert.deepEqual(calls.map(call => call.name).sort(), ['mark_promotions_seen', 'promotion_unread_count', 'request_promotion_refresh']);
+  for (const { name, arg } of calls) {
+    const definition = new RegExp(`create or replace function public\\.${name}\\(([^)]*)\\)`).exec(SQL);
+    assert.ok(definition, `${name}: ไม่มีใน SQL`);
+    if (arg) assert.ok(new RegExp(`\\b${arg}\\b`).test(definition[1]), `${name}: พารามิเตอร์ ${arg} ไม่อยู่ใน (${definition[1]})`);
+    else assert.equal(definition[1].trim(), '', `${name}: เว็บเรียกโดยไม่ส่งอาร์กิวเมนต์ แต่ SQL ต้องการ (${definition[1]})`);
+    assert.match(SQL, new RegExp(`grant execute on function public\\.${name}\\([^)]*\\) to anon, authenticated;`), `${name}: ต้องเปิดสิทธิ์ให้ anon`);
+  }
+  // ตารางที่เว็บอ่านต้องเปิด select ให้ anon
+  for (const table of ['promotion_sync', 'promotion_seen']) assert.match(SQL, new RegExp(`grant select on [^;]*public\\.${table}[^;]* to anon, authenticated;`), table);
+  assert.match(SQL, /grant select on public\.v_promotion_items to anon, authenticated;/);
+});
