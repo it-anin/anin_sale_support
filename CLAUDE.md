@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> 📌 **เอกสารนี้ถูกย่อ (2569-08-18)** — รายละเอียด deep-dive ของบางฟีเจอร์ถูกย้ายออกไปเป็นไฟล์แยก อ่านเมื่อจำเป็นแทนที่จะโหลดทุกเซสชัน: [`docs/database.md`](docs/database.md) (ตาราง/CSV-XLSX format), [`docs/salesupport.md`](docs/salesupport.md) (หน้า Sale Support), [`druglabel/CLAUDE.md`](druglabel/CLAUDE.md) (หน้าฉลากยา — โหลดอัตโนมัติเมื่อทำงานในโฟลเดอร์นั้น) ไม่มีเนื้อหาใดถูกลบ แค่ย้ายที่เก็บ
+> 📌 **เอกสารนี้ถูกย่อ (2569-08-18)** — รายละเอียด deep-dive ของบางฟีเจอร์ถูกย้ายออกไปเป็นไฟล์แยก อ่านเมื่อจำเป็นแทนที่จะโหลดทุกเซสชัน: [`docs/database.md`](docs/database.md) (ตาราง/CSV-XLSX format), [`docs/salesupport.md`](docs/salesupport.md) (หน้า Sale Support), [`docs/promotion.md`](docs/promotion.md) (หน้า Promotion — ป้ายราคาโปรโมชั่น), [`druglabel/CLAUDE.md`](druglabel/CLAUDE.md) (หน้าฉลากยา — โหลดอัตโนมัติเมื่อทำงานในโฟลเดอร์นั้น) ไม่มีเนื้อหาใดถูกลบ แค่ย้ายที่เก็บ
 
 ## Supabase Free Plan — โควต้าและการแจ้งเตือน
 
@@ -48,6 +48,7 @@ npm run build     # TypeScript compile + Vite build
 npm run preview   # Preview production build
 npm run test:edit-price # สูตรเปรียบเทียบ/ส่งออกและปุ่มนำทาง Edit Price
 npm run test:price-agent # Price Agent, cache และ SQL/RLS/คิวงานใน PostgreSQL จำลอง
+npm run test:promotion # Promotion: SQL/RLS บน PGlite, Agent, ตรรกะหน้า/โหลดรายการ/ป้าย (ไม่เชื่อม MSSQL/Supabase จริง)
 npx vercel --prod # Deploy to Vercel (ปกติไม่ต้องรัน — ดูด้านล่าง)
 ```
 
@@ -160,6 +161,15 @@ React app with nine page IDs and eight navigation buttons per profile (the eight
 
 > รายละเอียด/hazard ดูหัวข้อ "Pending Docs — ตรวจสอบเอกสารค้าง" ด้านล่าง
 
+**Key files — โปรโมชั่น (Promotion, เพิ่ม 2026-12-01):** รายละเอียด/สถานะ/ข้อห้ามเต็มที่ [`docs/promotion.md`](docs/promotion.md)
+- `PromotionPage.tsx` / `PromotionPage.css` (scope `.promo-page`) — ตาราง SKU / NAME / Price / Promotion (ส้มไฮไลต์) / จำนวนป้าย / พรีวิว+พิมพ์ จัดกลุ่มตามโปร เฉพาะโปรที่อยู่ในช่วงวันนี้ (เวลาไทย)
+- `usePromotionSync.ts` — mount ที่ `App.tsx` **เหนือด่านล็อกอิน**: สถานะซิงค์ + จุดแดงที่ปุ่ม + `today` เวลาไทย + `acknowledge` + `requestRefresh` (Admin)
+- `promotionRows.ts` / `promotionData.ts` / `promotionLabel.ts` / `promotionPrint.ts` — ตรรกะบริสุทธิ์ / โหลดรายการ `.range()` / markup+CSS ป้าย 4.5×4 ซม. / พิมพ์ผ่าน popup (เทส `npm run test:promotion`)
+- `promotion-agent.mjs` + `run-promotion-agent.bat` (CRLF) + `วิธีติดตั้ง-agent-โปรโมชั่น.md` — SELECT-only ProMaxx เวลา **08:05 น.** ไทย หรือคำขอ Admin · `promotion-setup.sql` — ตาราง/view/RPC (รันใน Supabase SQL Editor)
+- `public/promotion-label-designs.html` — แกลเลอรีป้าย 20 แบบ (ส้ม-น้ำเงิน 01–10 · ส้ม-ขาว 11–20) **รอผู้ใช้เลือก "แบบที่ N"** (ตอนนี้ใช้แบบที่ 11 ชั่วคราว)
+- 🚨 **ยังไม่มีราคา/ข้อความโปร** (`promo_price`/`promo_text` = NULL) — R17.101/R17.103 ไม่มีคอลัมน์ราคาโปร รอผลสำรวจ SSMS (คู่มือติดตั้งขั้นที่ 0) · แถวที่ไม่มีทั้งสองอย่างพิมพ์ไม่ได้ · ห้ามเดาตารางราคาหรือเอาราคาปกติ/ราคาทุนมาแทน
+- ห้ามแตะโค้ด FROZEN ของป้ายราคา (`.lbl-*`, `.label-print`, `.print-only`, `generateBarcode`) · **`PROMOTION_LABEL_CSS` ห้ามมี `@page`** (ถูก inject เข้าหน้าหลักเพื่อพรีวิว จะไปทับการพิมพ์ของหน้า Price) · ปุ่ม Promotion ไม่มีแถวใน `app_page_settings` (`DEFAULT_VISIBILITY.promotion = true` ทุกรหัส)
+
 **Design galleries (public/*.html):** ไฟล์ HTML เลือกดีไซน์ (เปิดผ่าน dev server เช่น `/outbound-btn-designs.html`) — ใช้เทียบแบบก่อนใส่จริง ไม่ได้ import เข้าแอป
 
 ## Edit Price — เปรียบเทียบทุนและคำนวณราคาขายใหม่ (เพิ่ม 2569-11-10)
@@ -245,6 +255,9 @@ React app with nine page IDs and eight navigation buttons per profile (the eight
 | `customer_history` (id, purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key, uploaded_at) | read-only (ไม่มี public write) | มี PII (เบอร์โทร/ชื่อลูกค้า) · upload เป็น incremental ผ่าน `upload-customer-history.mjs` |
 | `pending_transfers` (sys_tran_no pk, doc_no, doc_date, from_branch, to_branch, item_count, items jsonb, synced_at) | **anon read-only** | snapshot ใบโอนค้างส่ง — เขียนผ่าน RPC `replace_pending_transfers(p_rows, p_hash)` (**service_role เท่านั้น**, 1 transaction) จาก Agent **เฉพาะตอนข้อมูลเปลี่ยน** · ไม่ publish realtime |
 | `pending_docs_sync` (1 แถว `id=1`: refresh_requested_at, last_success_at, last_checked_at, data_hash, last_error, last_error_at, row_count) | **anon read-only** | ตัวกลางเว็บ↔Agent · เว็บขอข้อมูลสดผ่าน RPC `request_pending_docs_refresh(p_auto)` (anon, throttle คนสั่ง 10 วิ / กลับมาที่แท็บ 2 นาที — **ทางเดียวที่ทำให้ Agent ถาม MSSQL**) · ตรวจแล้วเหมือนเดิม Agent เรียก `mark_pending_docs_unchanged(p_hash)` (service_role) แทนการส่งทั้งชุด · publish realtime **ตารางนี้ตารางเดียว** |
+| `promotion_sync` (id=1: data_hash, data_version, row_count, promo_count, skipped_promotions, last_success_at, last_checked_at, last_error, request_id/completed_request_id, last_scheduled_date) | **anon read-only** | เว็บเข้าคิวผ่าน `request_promotion_refresh()` เท่านั้น (ค้าง 1 คำขอ, throttle 10 วิ) · Agent-only RPC: `sync_promotion_items`/`mark_promotion_unchanged`/`complete_promotion_refresh`/`claim_promotion_scheduled_run` · publish Realtime |
+| `promotion_items` (PK `(sys_promotion_id, sys_item_id, sys_unit_id)`, วันเริ่ม/สิ้นสุด, ราคาโปร/ข้อความโปร, `notify_at`) | **anon read-only** | ไม่เก็บราคาปกติ — เว็บอ่านผ่าน view `v_promotion_items` (join `products` ด้วย SKU+หน่วย, `security_invoker`, ระบุคอลัมน์เอง) · **ไม่ publish Realtime** · ผลซิงค์ว่างได้ (โปรหมดทุกตัวเป็นเรื่องปกติ) |
+| `promotion_seen` (profile_id pk CHECK 6 รหัส, last_seen_at) | **anon read-only** | เขียนได้ทาง RPC `mark_promotions_seen` เท่านั้น (ต่างจาก `price_change_seen`) · publish Realtime · CHECK ต้องตรงกับ `PROFILES` ใน `auth.ts` (มีเทสเทียบ) |
 | SaleSupport tables (`ss_orders`, `ss_backorders`, `ss_request_items`, `ss_new_products`, `ss_tickets`, `product_master`, `ss_suppliers`) | anon `for all` | ดูรายละเอียดที่ [`docs/salesupport.md`](docs/salesupport.md) |
 
 ### 🚨 `void supabase.from(...)` = คำสั่งไม่เคยถูกส่ง (บั๊กจริง 2569-08-18)

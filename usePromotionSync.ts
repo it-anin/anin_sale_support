@@ -62,6 +62,7 @@ export function usePromotionSync(enabled: boolean, profileId: string | null) {
   const targetRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
   const readStatusRef = useRef<() => Promise<void>>(async () => {});
+  const applyStatusRef = useRef<(row: PromotionSyncStatus) => void>(() => {});
   const refreshUnreadRef = useRef<(force?: boolean) => Promise<void>>(async () => {});
 
   // ── สถานะการซิงค์ ──
@@ -117,13 +118,10 @@ export function usePromotionSync(enabled: boolean, profileId: string | null) {
       } finally { reading = false; }
     };
     readStatusRef.current = readStatus;
+    applyStatusRef.current = apply;
     const whenVisible = () => {
       if (document.visibilityState === 'visible') void readStatus();
     };
-    const channel = supabase.channel('promotion-data-sync')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'promotion_sync', filter: 'id=eq.1' },
-        payload => apply(payload.new as PromotionSyncStatus))
-      .subscribe(state => { if (state === 'SUBSCRIBED') void readStatus(); });
     void readStatus();
     const pollTimer = window.setInterval(() => {
       const pending = pendingRequest(statusRef.current) || (targetRef.current != null
@@ -143,9 +141,21 @@ export function usePromotionSync(enabled: boolean, profileId: string | null) {
       window.removeEventListener('focus', whenVisible);
       document.removeEventListener('visibilitychange', whenVisible);
       if (readStatusRef.current === readStatus) readStatusRef.current = async () => {};
-      void supabase.removeChannel(channel);
+      if (applyStatusRef.current === apply) applyStatusRef.current = () => {};
     };
   }, [enabled]);
+
+  // ช่อง Realtime ของสถานะ: ต่อเมื่ออ่านแถวสถานะสำเร็จแล้วเท่านั้น (available = true)
+  // ก่อนติดตั้ง SQL ตารางยังไม่อยู่ใน publication → ต่อไปก็ได้แต่ CHANNEL_ERROR แล้ว supabase-js พยายามต่อใหม่ซ้ำทุกไม่กี่วินาที
+  // ในทุกแท็บ (เว็บ deploy ก่อน SQL เสมอ) — ไม่ต่อเลยเงียบกว่าและไม่เสียอะไร เพราะยังมีอ่านตอน mount/โฟกัส/ตัวสำรอง 10 นาที
+  useEffect(() => {
+    if (!enabled || available !== true) return;
+    const channel = supabase.channel('promotion-data-sync')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'promotion_sync', filter: 'id=eq.1' },
+        payload => applyStatusRef.current(payload.new as PromotionSyncStatus))
+      .subscribe(state => { if (state === 'SUBSCRIBED') void readStatusRef.current(); }); // ปิดช่องว่างระหว่างอ่านครั้งแรกกับต่อสำเร็จ
+    return () => { void supabase.removeChannel(channel); };
+  }, [enabled, available]);
 
   // ── จุดแดง: นับแถวที่ยังไม่รับทราบของโปรไฟล์นี้ ──
   // ข้อมูลโปรเปลี่ยน (Agent ซิงค์ → dataKey) หรือข้ามเที่ยงคืน (โปรเริ่ม/หมดวัน → today) ก็นับใหม่ผ่าน effect นี้เลย
