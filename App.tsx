@@ -12,6 +12,7 @@ import { OutboundPage } from './OutboundPage';
 import { SaleSupportPage } from './SaleSupportPage';
 import { PendingDocsPage } from './PendingDocsPage';
 import { PromotionPage } from './PromotionPage';
+import { usePromotionSync } from './usePromotionSync';
 import { AnimatedLogoText } from './AnimatedLogo';
 import { SearchIcon } from './SearchIcon';
 import { LoginPage } from './LoginPage';
@@ -377,6 +378,8 @@ const App: React.FC = () => {
     requestRefresh: requestPriceRefresh, refreshing: priceRefreshing, refreshMessage: priceRefreshMessage,
     refreshError: priceRefreshError, syncProblem: priceSyncProblem,
   } = usePriceSync(!!authProfile);
+  // Promotion: สถานะซิงค์ + จุดแดง + วันนี้เวลาไทย — mount ที่นี่ (เหนือด่านล็อกอิน) เพื่อให้ปุ่มนำทางทุกหน้ารู้เมื่อมีโปรใหม่
+  const promotion = usePromotionSync(!!authProfile, authProfile?.id ?? null);
   const priceUpdatedAtRef = useRef(priceUpdatedAt);
   priceUpdatedAtRef.current = priceUpdatedAt;
   const [pageVisibility, setPageVisibility] = useState<PageVisibility>(DEFAULT_VISIBILITY);
@@ -1704,14 +1707,14 @@ ${sheetsHtml}
 
   return (
     <PageVisibilityContext.Provider value={effectiveVisibility}>
-    <PageNotificationContext.Provider value={{ salesupport: saleSupportUnreadCount, outbound: outboundPendingCount, pricetag: priceChangeUnreadCount, pendingdocs: pendingDocsCount }}>
+    <PageNotificationContext.Provider value={{ salesupport: saleSupportUnreadCount, outbound: outboundPendingCount, pricetag: priceChangeUnreadCount, pendingdocs: pendingDocsCount, promotion: promotion.unread }}>
     <PurchasingNavigationContext.Provider value={authProfile.id === 'PURCHASING' ? () => setCurrentPage('editprice') : null}>
     <div className="app-container">
       {/* แถบผู้ใช้ปัจจุบัน + ออกจากระบบ (แสดงทุกหน้า) */}
       <div className="app-userbar">
         <span className="app-userbar-icon">{authProfile.icon}</span>
         <span className="app-userbar-name">{authProfile.label}</span>
-        <button className="app-userbar-gear" onClick={() => { setShowAdminModal(true); setAdminPw(''); setAdminVerified(false); setAdminPwError(false); setUploadStatus(''); }} title="Admin — ดึงข้อมูลราคา / อัปโหลด R05.106">⚙️</button>
+        <button className="app-userbar-gear" onClick={() => { setShowAdminModal(true); setAdminPw(''); setAdminVerified(false); setAdminPwError(false); setUploadStatus(''); }} title="Admin — ดึงข้อมูลราคา / โปรโมชั่น / อัปโหลด R05.106">⚙️</button>
         <button className="app-userbar-logout" onClick={handleLogout} title="ออกจากระบบ">ออกจากระบบ</button>
       </div>
 
@@ -2377,7 +2380,12 @@ ${sheetsHtml}
 
       {/* หน้า Promotion มีแถบปุ่มพิมพ์ของตัวเอง — ไม่ต้องมีแถบ Footer ของหน้า Price (เหมือน Edit Price) */}
       {currentPage === 'promotion' && (
-        <PromotionPage handlers={navHandlers} />
+        <PromotionPage
+          handlers={navHandlers}
+          promotion={promotion}
+          priceDataVersion={priceDataVersion}
+          generateBarcode={generateBarcode}
+        />
       )}
 
       {/* Footer Actions */}
@@ -2679,6 +2687,24 @@ ${sheetsHtml}
                   </button>
                   <div className={`price-refresh-status${priceRefreshError && !priceRefreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
                     {priceRefreshMessage || (priceSyncAvailable === false ? 'ระบบดึงข้อมูลยังไม่พร้อมใช้งาน' : 'ดึงรายงานล่าสุดได้ทันทีเมื่อต้องการ')}
+                  </div>
+                  {/* โปรโมชั่น: ปุ่มนี้เป็นทางเดียวที่ทำให้ Promotion Agent อ่าน MSSQL นอกรอบ 08:05 (ผ่าน RPC request_promotion_refresh — throttle 10 วิ ค้างได้ 1 คำขอ) */}
+                  <h3 className="page-settings-section-title">อัปเดตข้อมูลโปรโมชั่น</h3>
+                  <p className="page-settings-section-sub">อัตโนมัติทุกวันเวลา 08:05 น. ตามเวลาไทย</p>
+                  <button
+                    type="button"
+                    className="price-refresh-badge"
+                    onClick={() => { void promotion.requestRefresh(); }}
+                    disabled={uploadBusy || promotion.refreshing || promotion.available !== true}
+                    aria-busy={promotion.refreshing}
+                  >
+                    {promotion.refreshing ? <span className="r05106-spin" aria-hidden="true" /> : (
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17" /></svg>
+                    )}
+                    {promotion.refreshing ? 'กำลังอัปเดต…' : 'อัปเดตข้อมูลโปรโมชั่น'}
+                  </button>
+                  <div className={`price-refresh-status${promotion.refreshError && !promotion.refreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
+                    {promotion.refreshMessage || (promotion.available === false ? 'ระบบโปรโมชั่นยังไม่พร้อมใช้งาน' : 'อ่านข้อมูลโปรโมชั่นล่าสุดได้ทันทีเมื่อต้องการ')}
                   </div>
                   <h3 className="page-settings-section-title">📤 Upload R05.106</h3>
                   <p className="page-settings-section-sub">สำหรับอัปเดตราคาระหว่างวัน</p>
