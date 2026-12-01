@@ -1,35 +1,39 @@
-# สิทธิ์ SQL Server ของบัญชีอ่านอย่างเดียว (`web_readonly`) — Agent Price / Stock / Pending
+# สิทธิ์ SQL Server ของบัญชีอ่านอย่างเดียว (`web_readonly`) — Agent Price / Stock / Pending / Promotion
 
 > เพิ่ม 2026-11-18 (Asia/Bangkok) หลังเหตุ Price Agent อ่าน ProMaxx ไม่ได้เพราะสิทธิ์ถูกถอน — ดู [บันทึกเหตุการณ์](#บันทึกเหตุการณ์-2026-11-18)
 
 ## สรุปสั้น
 
-- Agent ทั้ง 3 ตัวบนเครื่องร้าน (**Pending, Stock, Price**) ใช้ login เดียวกันจากไฟล์ `.env` (`MSSQL_USER` — ตามคู่มือคือ `web_readonly`) และรวมกันต้องอ่าน **14 ตาราง**
-- ใครแก้ `GRANT` / `REVOKE` / สร้าง user ใหม่ของ login นี้ (เช่น เอาไปใช้กับโปรเจ็คอื่น) จะกระทบ Agent ทั้ง 3 ตัวโดยไม่มีสัญญาณ: Pending/Stock ถาม ProMaxx เฉพาะตอนมีคนเปิดหน้า ส่วน Price ถามวันละครั้ง 08:00 น. และไม่ลองซ้ำเมื่อล้ม
+- Agent ทั้ง 4 ตัวบนเครื่องร้าน (**Pending, Stock, Price, Promotion**) ใช้ login เดียวกันจากไฟล์ `.env` (`MSSQL_USER` — ตามคู่มือคือ `web_readonly`) และรวมกันต้องอ่าน **18 ตาราง** (Promotion เพิ่ม 4 ตารางเมื่อ 2026-12-01 — ตารางราคา/ส่วนลดของโปรที่ผลสำรวจใน [คู่มือ Promotion](../วิธีติดตั้ง-agent-โปรโมชั่น.md) ขั้นที่ 0 อาจพบเพิ่ม ต้องเติมในเอกสารนี้ก่อนเปิดใช้)
+- ใครแก้ `GRANT` / `REVOKE` / สร้าง user ใหม่ของ login นี้ (เช่น เอาไปใช้กับโปรเจ็คอื่น) จะกระทบ Agent ทั้ง 4 ตัวโดยไม่มีสัญญาณ: Pending/Stock ถาม ProMaxx เฉพาะตอนมีคนเปิดหน้า ส่วน Price ถามวันละครั้ง 08:00 น. และ Promotion วันละครั้ง 08:05 น. (สองตัวหลังไม่ลองซ้ำเมื่อล้ม)
 - **หลังแก้สิทธิ์ของ login นี้ทุกครั้ง ให้รัน [query ตรวจสิทธิ์](#ตรวจสิทธิ์-อ่านอย่างเดียว) ก่อนปิดงาน**
 
 ## ตารางที่แต่ละ Agent ต้องอ่าน
 
-อ้างอิงจาก SQL ในโค้ดจริง: `PRICE_SQL` ใน `price-agent.mjs`, `STOCK_SQL` ใน `stock-agent.mjs`, `TRANSFER_SQL` ใน `pending-docs-agent.mjs` — **แก้ SQL ของ Agent ตัวไหน ต้องแก้ตารางนี้ด้วย**
+อ้างอิงจาก SQL ในโค้ดจริง: `PRICE_SQL` ใน `price-agent.mjs`, `STOCK_SQL` ใน `stock-agent.mjs`, `TRANSFER_SQL` ใน `pending-docs-agent.mjs`, `PROMOTION_SQL` + `PROMOTION_SKIPPED_SQL` ใน `promotion-agent.mjs` — **แก้ SQL ของ Agent ตัวไหน ต้องแก้ตารางนี้ด้วย**
 
-| ตาราง | Pending | Stock | Price | หมายเหตุ |
-| --- | :---: | :---: | :---: | --- |
-| `TRANS` | ✓ | ✓ | | |
-| `VOUCHER` | ✓ | ✓ | | |
-| `TRANDETAILITEM` | ✓ | ✓ | | |
-| `WAREHOUSE` | ✓ | ✓ | | |
-| `ITEMS` | ✓ | ✓ | ✓ | |
-| `TRANEXTRAINFO` | ✓ | | | |
-| `BRANCH` | ✓ | | | |
-| `ITEMUNIT` | | ✓ | ✓ | |
-| `UNITNAME` | | ✓ | ✓ | |
-| `ITEMPRICELEVEL` | | ✓ | | Agent อ่านเฉพาะระดับ 0 แต่ `GRANT` ได้ทั้งตารางเท่านั้น (จำกัดแถวต้องสร้าง view ซึ่งห้ามทำใน ProMaxx) ตามหน้า Edit Price ระดับ 4 คือทุน ตารางนี้จึงน่าจะมีราคาทุนด้วย (ยังไม่ได้ตรวจเนื้อหาตาราง) |
-| `ITEMPRICELEVELONBRANCH` | | ✓ | | เช่นเดียวกับ `ITEMPRICELEVEL` |
-| `COMPANY` | | ✓ | | Stock อ่านคอลัมน์เดียวคือ `WORKSYSBRANCHID` (`stock-agent.mjs:82`) จึงให้สิทธิ์ระดับคอลัมน์ได้ |
-| `ITEMBARCODE` | | | ✓ | |
-| `ITEMGROUPL1` | | | ✓ | ใช้ดึงชื่อหมวด (`GROUPNAME`) |
+| ตาราง | Pending | Stock | Price | Promotion | หมายเหตุ |
+| --- | :---: | :---: | :---: | :---: | --- |
+| `TRANS` | ✓ | ✓ |  |  |  |
+| `VOUCHER` | ✓ | ✓ |  |  |  |
+| `TRANDETAILITEM` | ✓ | ✓ |  |  |  |
+| `WAREHOUSE` | ✓ | ✓ |  |  |  |
+| `ITEMS` | ✓ | ✓ | ✓ | ✓ |  |
+| `TRANEXTRAINFO` | ✓ |  |  |  |  |
+| `BRANCH` | ✓ |  |  |  |  |
+| `ITEMUNIT` |  | ✓ | ✓ | ✓ |  |
+| `UNITNAME` |  | ✓ | ✓ | ✓ |  |
+| `ITEMPRICELEVEL` |  | ✓ |  |  | Agent อ่านเฉพาะระดับ 0 แต่ `GRANT` ได้ทั้งตารางเท่านั้น (จำกัดแถวต้องสร้าง view ซึ่งห้ามทำใน ProMaxx) ตามหน้า Edit Price ระดับ 4 คือทุน ตารางนี้จึงน่าจะมีราคาทุนด้วย (ยังไม่ได้ตรวจเนื้อหาตาราง) |
+| `ITEMPRICELEVELONBRANCH` |  | ✓ |  |  | เช่นเดียวกับ `ITEMPRICELEVEL` |
+| `COMPANY` |  | ✓ |  |  | Stock อ่านคอลัมน์เดียวคือ `WORKSYSBRANCHID` (`stock-agent.mjs:82`) จึงให้สิทธิ์ระดับคอลัมน์ได้ |
+| `ITEMBARCODE` |  |  | ✓ |  |  |
+| `ITEMGROUPL1` |  |  | ✓ |  | ใช้ดึงชื่อหมวด (`GROUPNAME`) |
+| `PROMOTION` |  |  |  | ✓ | หัวโปร: วันเริ่ม/สิ้นสุด รูปแบบ (`PROWIZARDID`) เงื่อนไขสาขา/วัน/สมาชิก |
+| `PROSELECTITEM` |  |  |  | ✓ | สินค้าที่เข้าร่วม ประเภท `I` (เดี่ยว) / `L` (รายการ) / `G` (กลุ่ม) |
+| `PROSELECTITEMLIST` |  |  |  | ✓ | รายการสินค้าของโปรแบบ list (`L`) |
+| `PROFREEITEM` |  |  |  | ✓ | จำนวนแถม (`SUM(QUANTITY)`) |
 
-รวม: Pending 7 · Stock 10 · Price 5 · ไม่ซ้ำกัน **14 ตาราง**
+รวม: Pending 7 · Stock 10 · Price 5 · Promotion 7 · ไม่ซ้ำกัน **18 ตาราง**
 
 ## ตรวจสิทธิ์ (อ่านอย่างเดียว)
 
@@ -41,11 +45,13 @@ SELECT t.name AS table_name, t.used_by,
 FROM (VALUES
   ('TRANS','Pending, Stock'),   ('VOUCHER','Pending, Stock'),
   ('TRANDETAILITEM','Pending, Stock'), ('WAREHOUSE','Pending, Stock'),
-  ('ITEMS','Pending, Stock, Price'),   ('TRANEXTRAINFO','Pending'),
-  ('BRANCH','Pending'),                ('ITEMUNIT','Stock, Price'),
-  ('UNITNAME','Stock, Price'),         ('ITEMPRICELEVEL','Stock'),
+  ('ITEMS','Pending, Stock, Price, Promotion'), ('TRANEXTRAINFO','Pending'),
+  ('BRANCH','Pending'),                ('ITEMUNIT','Stock, Price, Promotion'),
+  ('UNITNAME','Stock, Price, Promotion'), ('ITEMPRICELEVEL','Stock'),
   ('ITEMPRICELEVELONBRANCH','Stock'),  ('COMPANY','Stock'),
-  ('ITEMBARCODE','Price'),             ('ITEMGROUPL1','Price')
+  ('ITEMBARCODE','Price'),             ('ITEMGROUPL1','Price'),
+  ('PROMOTION','Promotion'),           ('PROSELECTITEM','Promotion'),
+  ('PROSELECTITEMLIST','Promotion'),   ('PROFREEITEM','Promotion')
 ) AS t(name, used_by)
 ORDER BY can_select, t.name;
 ```
@@ -76,10 +82,15 @@ GRANT SELECT ON dbo.ITEMPRICELEVELONBRANCH    TO web_readonly;
 GRANT SELECT ON dbo.COMPANY (WORKSYSBRANCHID) TO web_readonly;
 GRANT SELECT ON dbo.ITEMBARCODE               TO web_readonly;
 GRANT SELECT ON dbo.ITEMGROUPL1               TO web_readonly;
+GRANT SELECT ON dbo.PROMOTION                 TO web_readonly;
+GRANT SELECT ON dbo.PROSELECTITEM             TO web_readonly;
+GRANT SELECT ON dbo.PROSELECTITEMLIST         TO web_readonly;
+GRANT SELECT ON dbo.PROFREEITEM               TO web_readonly;
 ```
 
 - `SET LOCK_TIMEOUT 3000` — `GRANT` ต้องขอล็อกตารางแป๊บเดียว ถ้าตารางกำลังถูกรายงานหนักอ่านอยู่ คำสั่งจะยกเลิกตัวเองหลัง 3 วินาที แทนที่จะรอจนคำสั่งของ POS ต้องต่อคิว · ขึ้น `Lock request time out period exceeded` → รอจังหวะแล้วรันเฉพาะบรรทัดที่ยังไม่ผ่านซ้ำ
 - เป็นการให้สิทธิ์ "ผู้ใช้" อ่านอย่างเดียว ไม่ได้สร้างหรือแก้ตาราง ข้อมูล หรือ view ใน ProMaxx
+- 4 บรรทัดท้าย (`PROMOTION`…`PROFREEITEM`) เป็นของ Agent Promotion · ถ้าผลสำรวจในคู่มือ Promotion ขั้นที่ 0 พบตารางราคา/ส่วนลดของโปรเพิ่ม ให้เติมในตารางสิทธิ์ query ตรวจ และสคริปต์นี้พร้อมกัน
 - ถ้าถูก `DENY` ไว้ด้วย `GRANT` จะไม่ช่วย (`DENY` ชนะ) ให้ตรวจ `sys.database_permissions` ของตารางนั้น
 
 ## ทดสอบแต่ละ Agent
@@ -89,6 +100,7 @@ GRANT SELECT ON dbo.ITEMGROUPL1               TO web_readonly;
 | **Price** | `node price-agent.mjs --dry-run` (อ่านอย่างเดียว ไม่เขียน Supabase) แล้วกด Admin → **ดึงข้อมูลล่าสุด** | `Dry run: N products ...` และใน `price-agent.log` มีบรรทัด `Admin request ... — ...` |
 | **Stock** | เปิดหน้า Stock บนเว็บหรือกดรีเฟรช แล้วดู `stock-agent.log` | `อ่านได้ N รายการ (… วิ) · คลังสินค้า … · SRC … · KKL … · SSS …` ตามด้วย `✅ ส่งชุดใหม่` หรือ `✓ ข้อมูลเหมือนเดิม ไม่ส่งซ้ำ` |
 | **Pending** | เปิดหน้า Pending บนเว็บแล้วกด 🔄 | ตารางโหลดและไม่มีข้อความผิดพลาด |
+| **Promotion** | `node promotion-agent.mjs --dry-run` (อ่านอย่างเดียว ไม่เขียน Supabase · ไม่มี lock จึงรันได้แม้ Agent ตัวจริงเปิดอยู่) แล้วกดอัปเดตโปรโมชั่นจาก Admin | `Dry run: N rows from M promotions ...` และใน `promotion-agent.log` มีบรรทัด `Admin request ... — ...` |
 
 ⚠️ **`node stock-agent.mjs --dry-run` อาจไม่ได้ทดสอบอะไร:** Stock Agent ขอ lock ก่อนทุกโหมด (`acquireStockAgentLock` ใน `main()`) ถ้า Agent ตัวจริงเปิดค้างอยู่บนเครื่องเดียวกัน (ปกติเปิดพร้อม Pending) คำสั่งจะพิมพ์ `Stock Agent อีกตัวกำลังทำงานอยู่บนเครื่องนี้ — ไม่เปิดตัวซ้ำ` แล้วออกทันที **ข้อความนี้ไม่ได้แปลว่าผ่าน** — ให้ทดสอบผ่านหน้าเว็บ + `stock-agent.log` ตามตาราง (Price ไม่มี lock จึง `--dry-run` ได้เสมอ)
 
@@ -97,8 +109,9 @@ GRANT SELECT ON dbo.ITEMGROUPL1               TO web_readonly;
 | ที่เห็น | แปลว่า |
 | --- | --- |
 | หน้า Price มีแถบแดง **"ตรวจราคาล้มเหลว"** | รอบล่าสุดของ Price Agent ล้ม หรือไม่ได้ตรวจสำเร็จเกิน 25 ชั่วโมง (รายละเอียดอยู่ใน tooltip ของแถบ) · popup 💰 Update Price จะไม่มีสินค้าที่ราคาเปลี่ยนของรอบนั้น |
-| `price-agent.log` มี `RequestError EREQUEST: The SELECT permission was denied on the object '<ตาราง>', database '<ฐาน>', schema 'dbo'.` | ตารางที่ชื่อในข้อความนั้นยังไม่มีสิทธิ์ (SQL Server รายงานตารางแรกที่เจอเท่านั้น — แก้แล้วให้รันตรวจ 14 ตารางซ้ำ) |
+| `price-agent.log` มี `RequestError EREQUEST: The SELECT permission was denied on the object '<ตาราง>', database '<ฐาน>', schema 'dbo'.` | ตารางที่ชื่อในข้อความนั้นยังไม่มีสิทธิ์ (SQL Server รายงานตารางแรกที่เจอเท่านั้น — แก้แล้วให้รันตรวจ 18 ตารางซ้ำ) |
 | `stock-agent.log` มีบรรทัด `❌ ...` ที่มี `permission was denied` | Stock Agent อ่านไม่ได้ · หน้า Stock จะค้างที่ข้อมูลชุดล่าสุดที่ซิงค์สำเร็จ |
+| `promotion-agent.log` มี `The SELECT permission was denied on the object 'PROMOTION'` (หรือตารางโปรอื่น) | Agent Promotion อ่านไม่ได้ · หน้า Promotion จะค้างที่ข้อมูลชุดล่าสุดที่ซิงค์สำเร็จ (ไม่กระทบ Price/Stock/Pending เพราะแยก Agent และตารางสถานะกัน) |
 | หน้า Pending/Stock ขึ้นข้อความเครื่องในร้านผิดพลาด | ดู log ของ Agent นั้นบนเครื่องร้าน |
 
 แบนเนอร์ **ไม่ใช่เครื่องมือตรวจสุขภาพของ Agent ทั้งหมด:** ถ้าหลัง Agent ล้มมีคนอัปโหลด R05.106 ผ่าน Admin (CSV) สำเร็จ ฐานข้อมูลจะถือว่าตรวจข้อมูลสดแล้ว (`last_checked_at` ใหม่ และล้าง `last_error`) แถบจะหายทั้งที่ Agent ยังอ่าน SQL Server ไม่ได้ — ปัญหาจะโผล่อีกครั้งตอนรอบ 08:00 ถัดไป หรือดูได้จาก `price-agent.log` เสมอ
@@ -107,10 +120,10 @@ GRANT SELECT ON dbo.ITEMGROUPL1               TO web_readonly;
 
 | ทางเลือก | ข้อดี | ข้อเสีย |
 | --- | --- | --- |
-| ใช้ `web_readonly` ร่วมกัน (ปัจจุบัน) | จัดการง่าย ไม่ต้องสร้างบัญชีเพิ่ม | แก้ของโปรเจ็คหนึ่งกระทบอีกโปรเจ็คแบบเงียบ ๆ และทุกโปรเจ็คที่ใช้บัญชีนี้อ่านได้ครบทั้ง 14 ตาราง รวมใบโอน ข้อมูลบริษัท และราคาทุกระดับ |
+| ใช้ `web_readonly` ร่วมกัน (ปัจจุบัน) | จัดการง่าย ไม่ต้องสร้างบัญชีเพิ่ม | แก้ของโปรเจ็คหนึ่งกระทบอีกโปรเจ็คแบบเงียบ ๆ และทุกโปรเจ็คที่ใช้บัญชีนี้อ่านได้ครบทั้ง 18 ตาราง รวมใบโอน ข้อมูลบริษัท ราคาทุกระดับ และข้อมูลโปรโมชั่น |
 | **แยกบัญชีต่อโปรเจ็ค (แนะนำระยะยาว)** | แก้ฝั่งหนึ่งไม่ชนอีกฝั่ง และแต่ละโปรเจ็คอ่านได้เฉพาะตารางของตัวเอง | มีบัญชีและรหัสให้ดูแลเพิ่ม ต้องเปลี่ยนค่าเชื่อมต่อของโปรเจ็คที่ย้าย |
 
-Agent ทั้ง 3 ตัวอ่านค่าเชื่อมต่อจาก `.env` ไฟล์เดียว (`buildMssqlConfig` ใน `mssql-readonly.mjs`) การคง `web_readonly` ไว้กับ Agent แล้วสร้างบัญชีใหม่ให้โปรเจ็คอื่น จึงไม่ต้องแก้ `.env` ที่เครื่องร้าน · สร้างบัญชีด้วยรูปแบบเดียวกับ [คู่มือ Pending](../วิธีติดตั้ง-agent-เอกสารค้าง.md) (`CREATE LOGIN` → `CREATE USER` → `GRANT SELECT` เฉพาะตารางที่โปรเจ็คนั้นใช้)
+Agent ทั้ง 4 ตัวอ่านค่าเชื่อมต่อจาก `.env` ไฟล์เดียว (`buildMssqlConfig` ใน `mssql-readonly.mjs`) การคง `web_readonly` ไว้กับ Agent แล้วสร้างบัญชีใหม่ให้โปรเจ็คอื่น จึงไม่ต้องแก้ `.env` ที่เครื่องร้าน · สร้างบัญชีด้วยรูปแบบเดียวกับ [คู่มือ Pending](../วิธีติดตั้ง-agent-เอกสารค้าง.md) (`CREATE LOGIN` → `CREATE USER` → `GRANT SELECT` เฉพาะตารางที่โปรเจ็คนั้นใช้)
 
 ## บันทึกเหตุการณ์ 2026-11-18
 

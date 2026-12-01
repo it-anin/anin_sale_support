@@ -27,7 +27,7 @@ node price-agent.mjs --print-sql
 
 นำ SELECT ไปตรวจใน SSMS ด้วยบัญชีอ่านอย่างเดียวที่ Stock/Pending ใช้อยู่ ไม่ต้องเพิ่ม trigger, Change Tracking, view, index หรือ procedure ใน MSSQL
 
-> ⚠️ **บัญชีนี้ต้องมีสิทธิ์ `SELECT` ครบ 5 ตาราง** ที่ Price ใช้: `ITEMS`, `ITEMBARCODE`, `ITEMUNIT`, `UNITNAME`, `ITEMGROUPL1` คู่มือ Pending ให้สิทธิ์ไว้แค่ 7 ตารางของ R16.150 (`ITEMS` เป็นตารางเดียวที่ซ้ำกัน) จึงต้องให้เพิ่มอีก 4 ตาราง · บัญชีเดียวกันนี้ถูกใช้ร่วมกับ Agent Stock และ Pending รวม 14 ตาราง — รายการ สคริปต์ตรวจ และสคริปต์ `GRANT` อยู่ที่ [docs/mssql-readonly-grants.md](docs/mssql-readonly-grants.md) **ถ้ามีใครแก้สิทธิ์ของบัญชีนี้ ต้องรันตรวจใหม่ ไม่งั้นรอบ 08:00 จะล้มโดยไม่มีใครรู้** (เหตุการณ์จริง 2026-11-18)
+> ⚠️ **บัญชีนี้ต้องมีสิทธิ์ `SELECT` ครบ 5 ตาราง** ที่ Price ใช้: `ITEMS`, `ITEMBARCODE`, `ITEMUNIT`, `UNITNAME`, `ITEMGROUPL1` คู่มือ Pending ให้สิทธิ์ไว้แค่ 7 ตารางของ R16.150 (`ITEMS` เป็นตารางเดียวที่ซ้ำกัน) จึงต้องให้เพิ่มอีก 4 ตาราง · บัญชีเดียวกันนี้ถูกใช้ร่วมกับ Agent Stock, Pending และ Promotion รวม 18 ตาราง — รายการ สคริปต์ตรวจ และสคริปต์ `GRANT` อยู่ที่ [docs/mssql-readonly-grants.md](docs/mssql-readonly-grants.md) **ถ้ามีใครแก้สิทธิ์ของบัญชีนี้ ต้องรันตรวจใหม่ ไม่งั้นรอบ 08:00 จะล้มโดยไม่มีใครรู้** (เหตุการณ์จริง 2026-11-18)
 
 SQL ใช้ `ITEMS` + `ITEMBARCODE` + `ITEMUNIT` + `UNITNAME` + `ITEMGROUPL1` ตาม R05.106.REP: ราคา = `ITEMBARCODE.FMLPRICE`, หน่วย/ตัวคูณจับคู่ด้วย `SYSITEMID` และ `SYSUNITID`, หมวด = `ITEMGROUPL1.GROUPNAME`, ตัด `DEPOSIT`/`DEPOSIT-NV` และกรอง `FShowOnReport = 1` เก็บทุกหน่วยบรรจุและทุกบาร์โค้ด
 
