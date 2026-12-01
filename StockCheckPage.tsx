@@ -24,9 +24,10 @@ interface Props {
   onGoOutbound: () => void;
   onGoSaleSupport: () => void;
   onGoPendingDocs: () => void;
+  onGoPromotion: () => void;
 }
 
-export function StockCheckPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGoCustomerHistory, onGoOutbound, onGoSaleSupport, onGoPendingDocs }: Props) {
+export function StockCheckPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGoCustomerHistory, onGoOutbound, onGoSaleSupport, onGoPendingDocs, onGoPromotion }: Props) {
   const [results,      setResults]      = useState<StockItem[]>([]);
   const [activeTab,    setActiveTab]    = useState<string>('คลังสินค้า');
   const [search,       setSearch]       = useState('');
@@ -149,7 +150,7 @@ export function StockCheckPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, on
               <span>{syncMessage}</span>
             </div>}
           </div>
-          <PageNavRow current="stockcheck" handlers={{ pricetag: onGoPriceTag, druglabel: onGoDrugLabel, stockcheck: onGoStockCheck, customerhistory: onGoCustomerHistory, outbound: onGoOutbound, salesupport: onGoSaleSupport, pendingdocs: onGoPendingDocs }} />
+          <PageNavRow current="stockcheck" handlers={{ pricetag: onGoPriceTag, druglabel: onGoDrugLabel, stockcheck: onGoStockCheck, customerhistory: onGoCustomerHistory, outbound: onGoOutbound, salesupport: onGoSaleSupport, pendingdocs: onGoPendingDocs, promotion: onGoPromotion }} />
         </div>
       </div>
 

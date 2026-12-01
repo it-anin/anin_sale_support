@@ -11,6 +11,7 @@ import { CustomerHistoryPage } from './CustomerHistoryPage';
 import { OutboundPage } from './OutboundPage';
 import { SaleSupportPage } from './SaleSupportPage';
 import { PendingDocsPage } from './PendingDocsPage';
+import { PromotionPage } from './PromotionPage';
 import { AnimatedLogoText } from './AnimatedLogo';
 import { SearchIcon } from './SearchIcon';
 import { LoginPage } from './LoginPage';
@@ -1696,6 +1697,7 @@ ${sheetsHtml}
     outbound: () => setCurrentPage('outbound'),
     salesupport: () => setCurrentPage('salesupport'),
     pendingdocs: () => setCurrentPage('pendingdocs'),
+    promotion: () => setCurrentPage('promotion'),
   };
   // กันตัวนับของคนเดิมติดไปแสดงให้คนใหม่ระหว่างรอโหลดหลังสลับโปรไฟล์
   const pendingDocsCount = pendingDocsNotification.profileId === authProfile.id ? pendingDocsNotification.count : 0;
@@ -2289,6 +2291,7 @@ ${sheetsHtml}
           onGoOutbound={() => setCurrentPage('outbound')}
           onGoSaleSupport={() => setCurrentPage('salesupport')}
           onGoPendingDocs={() => setCurrentPage('pendingdocs')}
+          onGoPromotion={() => setCurrentPage('promotion')}
           userBranch={authProfile.branch ?? undefined}
         />
       )}
@@ -2303,6 +2306,7 @@ ${sheetsHtml}
           onGoOutbound={() => setCurrentPage('outbound')}
           onGoSaleSupport={() => setCurrentPage('salesupport')}
           onGoPendingDocs={() => setCurrentPage('pendingdocs')}
+          onGoPromotion={() => setCurrentPage('promotion')}
         />
       )}
 
@@ -2316,6 +2320,7 @@ ${sheetsHtml}
           onGoOutbound={() => setCurrentPage('outbound')}
           onGoSaleSupport={() => setCurrentPage('salesupport')}
           onGoPendingDocs={() => setCurrentPage('pendingdocs')}
+          onGoPromotion={() => setCurrentPage('promotion')}
         />
       )}
 
@@ -2329,6 +2334,7 @@ ${sheetsHtml}
           onGoOutbound={() => setCurrentPage('outbound')}
           onGoSaleSupport={() => setCurrentPage('salesupport')}
           onGoPendingDocs={() => setCurrentPage('pendingdocs')}
+          onGoPromotion={() => setCurrentPage('promotion')}
           isWarehouse={authProfile.group === 'คลังสินค้า'}
           isPurchasing={authProfile.id === 'PURCHASING'}
           userBranch={authProfile.group === 'สาขา' ? authProfile.id : undefined}
@@ -2345,6 +2351,7 @@ ${sheetsHtml}
           onGoOutbound={() => setCurrentPage('outbound')}
           onGoSaleSupport={() => setCurrentPage('salesupport')}
           onGoPendingDocs={() => setCurrentPage('pendingdocs')}
+          onGoPromotion={() => setCurrentPage('promotion')}
           isPurchasing={authProfile.id === 'PURCHASING'}
           isWarehouse={authProfile.group === 'คลังสินค้า'}
           userBranch={authProfile.branch ?? undefined}
@@ -2362,13 +2369,19 @@ ${sheetsHtml}
           onGoOutbound={() => setCurrentPage('outbound')}
           onGoSaleSupport={() => setCurrentPage('salesupport')}
           onGoPendingDocs={() => setCurrentPage('pendingdocs')}
+          onGoPromotion={() => setCurrentPage('promotion')}
           userBranch={authProfile.branch ?? undefined}
           canSeeAll={authProfile.group === 'คลังสินค้า' || authProfile.id === 'PURCHASING'}
         />
       )}
 
+      {/* หน้า Promotion มีแถบปุ่มพิมพ์ของตัวเอง — ไม่ต้องมีแถบ Footer ของหน้า Price (เหมือน Edit Price) */}
+      {currentPage === 'promotion' && (
+        <PromotionPage handlers={navHandlers} />
+      )}
+
       {/* Footer Actions */}
-      {currentPage !== 'editprice' && <div className="footer-actions">
+      {currentPage !== 'editprice' && currentPage !== 'promotion' && <div className="footer-actions">
         {currentPage === 'pricetag' && totalItems > 0 && (
           <>
             <button className="print-action-btn" onClick={handlePrint}>

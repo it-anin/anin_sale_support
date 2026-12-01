@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(readFileSync(new URL('./pageAccess.tsx', imp
 }).outputText;
 const exports = {};
 vm.runInNewContext(compiled, { exports, require: createRequire(import.meta.url) });
-const { HeroLinkRail, EXTERNAL_LINKS, PageNavRow, DEFAULT_VISIBILITY, PageVisibilityContext } = exports;
+const { HeroLinkRail, EXTERNAL_LINKS, PageNavRow, DEFAULT_VISIBILITY, PageVisibilityContext, PAGE_NAV } = exports;
 
 const rail = renderToStaticMarkup(createElement(HeroLinkRail));
 const anchors = [...rail.matchAll(/<a [^>]*>/g)].map(match => match[0]);
@@ -44,11 +44,26 @@ test('ชื่อเต็มอยู่ใน title และ aria-label (ม
   }
 });
 
-test('ปุ่มลิงก์ไม่ทำให้แถวเมนูเดิมเปลี่ยน — ยังมี 7 ปุ่มและไม่มีลิงก์ปน (ปุ่มส่งผ่าน portal เฉพาะบนเบราว์เซอร์)', () => {
-  const handlers = Object.fromEntries(['pricetag', 'druglabel', 'stockcheck', 'customerhistory', 'outbound', 'salesupport', 'pendingdocs'].map(id => [id, () => {}]));
+test('ปุ่มลิงก์ไม่ทำให้แถวเมนูเดิมเปลี่ยน — มี 8 ปุ่ม (รวม Promotion) และไม่มีลิงก์ปน (ปุ่มส่งผ่าน portal เฉพาะบนเบราว์เซอร์)', () => {
+  const handlers = Object.fromEntries(['pricetag', 'druglabel', 'stockcheck', 'customerhistory', 'outbound', 'salesupport', 'pendingdocs', 'promotion'].map(id => [id, () => {}]));
   const html = renderToStaticMarkup(createElement(PageVisibilityContext.Provider, { value: DEFAULT_VISIBILITY },
     createElement(PageNavRow, { current: 'pricetag', handlers })));
-  assert.equal((html.match(/class="page-nav-card/g) ?? []).length, 7);
+  assert.equal((html.match(/class="page-nav-card/g) ?? []).length, 8);
   assert.ok(!html.includes('hero-link'));
   assert.ok(html.startsWith('<div class="search-nav-row"'));
+});
+
+test('ปุ่ม Promotion เป็นปุ่มที่ 8 (ท้ายแถว) เปิดได้ทุกโปรไฟล์โดยค่าเริ่มต้น ไม่ผูก app_page_settings และไม่ใช้ไอคอนซ้ำกับ Price', () => {
+  assert.equal(PAGE_NAV.length, 8);
+  assert.deepEqual(PAGE_NAV.at(-1).id, 'promotion');
+  assert.equal(PAGE_NAV.at(-1).label, 'Promotion');
+  assert.equal(DEFAULT_VISIBILITY.promotion, true);
+  const iconMarkup = new Set(Array.from(PAGE_NAV, page => renderToStaticMarkup(page.icon)));
+  assert.equal(iconMarkup.size, 8, 'ไอคอนของทั้ง 8 ปุ่มต้องไม่ซ้ำกัน (เทียบ SVG ที่ render จริง ไม่ใช่ object reference)');
+  const handlers = Object.fromEntries(PAGE_NAV.map(page => [page.id, () => {}]));
+  const html = renderToStaticMarkup(createElement(PageVisibilityContext.Provider, { value: DEFAULT_VISIBILITY },
+    createElement(PageNavRow, { current: 'promotion', handlers })));
+  const labels = [...html.matchAll(/class="page-nav-label">([^<]+)/g)].map(match => match[1]);
+  assert.deepEqual(labels, ['Price', 'Label', 'Stock', 'Customer', 'Outbound', 'Support', 'Pending', 'Promotion']);
+  assert.match(html, /<button[^>]*page-nav-card--active[^>]*title="โปรโมชั่น"[^>]*aria-current="page"/);
 });

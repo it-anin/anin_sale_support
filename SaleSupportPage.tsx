@@ -1117,6 +1117,7 @@ interface Props {
   onGoOutbound: () => void;
   onGoSaleSupport: () => void;
   onGoPendingDocs: () => void;
+  onGoPromotion: () => void;
   isPurchasing: boolean;
   isWarehouse: boolean;
   userBranch?: string;
@@ -1213,7 +1214,7 @@ function loadColumnWidths(): Record<string, number> {
   }
 }
 
-export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGoCustomerHistory, onGoOutbound, onGoSaleSupport, onGoPendingDocs, isPurchasing, isWarehouse, userBranch, warehouseUpdateUnreadCount = 0 }: Props) {
+export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGoCustomerHistory, onGoOutbound, onGoSaleSupport, onGoPendingDocs, onGoPromotion, isPurchasing, isWarehouse, userBranch, warehouseUpdateUnreadCount = 0 }: Props) {
   const [activeMenu, setActiveMenu] = useState<MenuId>('products');
   /** ความกว้างคอลัมน์ที่ผู้ใช้ลากปรับเอง — key = `${menuId}:${colKey}` ค่าเป็น px
    *  ไม่มี key = ใช้ `min` จาก MENUS ตามเดิม · โหลดครั้งเดียวตอน mount เหมือน cart ของหน้าป้ายราคา */
@@ -3258,7 +3259,7 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
           <div className="tagline-row">
             <span className="updated-badge">ศูนย์รวมงานซัพพอร์ตการขาย</span>
           </div>
-          <PageNavRow current="salesupport" handlers={{ pricetag: onGoPriceTag, druglabel: onGoDrugLabel, stockcheck: onGoStockCheck, customerhistory: onGoCustomerHistory, outbound: onGoOutbound, salesupport: onGoSaleSupport, pendingdocs: onGoPendingDocs }} />
+          <PageNavRow current="salesupport" handlers={{ pricetag: onGoPriceTag, druglabel: onGoDrugLabel, stockcheck: onGoStockCheck, customerhistory: onGoCustomerHistory, outbound: onGoOutbound, salesupport: onGoSaleSupport, pendingdocs: onGoPendingDocs, promotion: onGoPromotion }} />
         </div>
       </div>
 

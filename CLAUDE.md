@@ -64,9 +64,9 @@ npx vercel --prod # Deploy to Vercel (ปกติไม่ต้องรัน
 
 **แบนเนอร์ "ตรวจราคาล้มเหลว" (2026-11-18):** หน้า Price แสดงแถบแดงใต้ hero เมื่อ `price_sync.last_error` มีค่า (รอบล่าสุดล้ม) หรือ `last_checked_at` เก่ากว่า **25 ชั่วโมง**/ไม่เคยตรวจ — ตรรกะอยู่ `priceSyncHealth.ts` (เทส `npm run test:price-agent`), ต่อที่ `usePriceSync.ts` (`syncProblem`), JSX/CSS `.price-sync-alert` — **ไม่เพิ่มคำขอ Supabase** (ใช้แถวสถานะที่เว็บอ่านอยู่แล้ว + timer ฝั่งเบราว์เซอร์ทุก 60 วินาทีที่ setState เฉพาะตอนสถานะเปลี่ยน) ข้อความบนแถบคงสั้นตามที่ผู้ใช้กำหนด รายละเอียดอยู่ใน `title` ห้ามเอาไปใส่ใน `.tagline-row` (สูงคงที่ + เลื่อนแนวนอนบนมือถือ คำเตือนหลุดจอได้) · CSV ผ่าน Admin ที่สำเร็จล้าง `last_error` และขยับ `last_checked_at` ด้วย แถบจึงหายแม้ Agent ยังพัง (ตั้งใจ — ข้อมูลสดแล้ว) · **เหตุที่ทำ:** 2026-11-18 สิทธิ์ SQL Server ของ `web_readonly` ถูกถอนเมื่อแก้ GRANT ให้โปรเจ็คอื่น → รอบ 08:00 ของ Price ล้ม (`SELECT permission was denied on 'ITEMGROUPL1'`) แล้วไม่มีใครรู้ · **บัญชี `web_readonly` ใช้ร่วม Agent 4 ตัว (Price/Stock/Pending/Promotion) รวม 18 ตาราง — แก้สิทธิ์แล้วต้องรัน query ตรวจ** ดู [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md)
 
-React app with eight page IDs and seven navigation buttons per profile. The purchasing-only `editprice` page replaces the `druglabel` navigation slot. Existing pages share `App.css` and Supabase; Edit Price adds scoped CSS and processes files locally.
+React app with nine page IDs and eight navigation buttons per profile (the eighth, **Promotion**, was added 2026-12-01 at the user's direct request and is visible to every profile). The purchasing-only `editprice` page replaces the `druglabel` navigation slot. Existing pages share `App.css` and Supabase; Edit Price adds scoped CSS and processes files locally.
 
-`currentPage` state in `App.tsx`: `'pricetag' | 'druglabel' | 'editprice' | 'stockcheck' | 'customerhistory' | 'outbound' | 'salesupport' | 'pendingdocs'`
+`currentPage` state in `App.tsx`: `'pricetag' | 'druglabel' | 'editprice' | 'stockcheck' | 'customerhistory' | 'outbound' | 'salesupport' | 'pendingdocs' | 'promotion'`
 
 **Key files — ป้ายราคา (Price Tag):**
 - `App.tsx` — entire price-tag app: types, state, Supabase fetch, search, QR generation, print logic, JSX + page switcher
@@ -165,7 +165,7 @@ React app with eight page IDs and seven navigation buttons per profile. The purc
 ## Edit Price — เปรียบเทียบทุนและคำนวณราคาขายใหม่ (เพิ่ม 2569-11-10)
 
 - **สิทธิ์:** เฉพาะ `PURCHASING` เห็น Edit Price แทน Label ในช่องเดิมทุกหน้า รหัสอื่นคง Label และสิทธิ์เดิม `App.tsx` เปิด `effectiveVisibility.editprice` เฉพาะจัดซื้อและตรวจรหัสซ้ำก่อน render; `DEFAULT_VISIBILITY.editprice` เป็น `false` เสมอ รหัสอื่นต้องเปิดหน้านี้ไม่ได้แม้ค่าตั้งค่ากลางเก่าจะมี `editprice: true`
-- **Navigation:** `PurchasingNavigationContext` ส่ง callback จาก App ให้ `PageNavRow` แทน `druglabel` ด้วย `EDIT_PRICE_NAV` เฉพาะจัดซื้อ ไม่เพิ่มปุ่มที่แปด ไม่แก้ Label ใน `PAGE_NAV` กลาง และไม่เพิ่ม row ใน `app_page_settings`; `NavHandlers` ยังเป็นเมนูปกติผ่าน `Exclude<PageId, 'editprice'>` เมื่อ logout/login เป็นรหัสอื่นขณะอยู่ Edit Price ต้องกลับไปหน้าที่รหัสใหม่เปิดได้โดยไม่ mount Edit Price ก่อน
+- **Navigation:** `PurchasingNavigationContext` ส่ง callback จาก App ให้ `PageNavRow` แทน `druglabel` ด้วย `EDIT_PRICE_NAV` เฉพาะจัดซื้อ ไม่เพิ่มปุ่มให้ Edit Price (ใช้ช่อง Label เดิม — ปุ่มที่ 8 ของแถบเป็นของ Promotion) ไม่แก้ Label ใน `PAGE_NAV` กลาง และไม่เพิ่ม row ใน `app_page_settings`; `NavHandlers` ยังเป็นเมนูปกติผ่าน `Exclude<PageId, 'editprice'>` เมื่อ logout/login เป็นรหัสอื่นขณะอยู่ Edit Price ต้องกลับไปหน้าที่รหัสใหม่เปิดได้โดยไม่ mount Edit Price ก่อน
 - **Workflow (ปรับแหล่ง Master 2026-11-11):** โหลด Product Master จาก Supabase ตาราง `product_master` เดียวกับปุ่มอัปโหลด SaleSupport + เลือกไฟล์ R05.105 → เปรียบเทียบ/กรอง/ตรวจราคา/ส่งออกในหน้าเดียวตามดีไซน์ 14 ไม่เปิดให้อัปโหลด Master แยกใน Edit Price ส่วน R05.105 รองรับ `.xlsx` / `.xls` / `.csv` อ่านเฉพาะชีตแรก แถวแรกเป็นหัวตาราง อ่านด้วย `XLSX.read(buffer, { type: 'array', raw: true })` และแปลงชีตด้วย `sheet_to_json(..., { raw: false })` เพื่อรักษา SKU ที่มีเลขศูนย์นำหน้า ชื่อ state ภายใน `promaxx` และ mapping คงเดิม
 
 | แหล่งข้อมูล | คอลัมน์ที่ใช้ |
@@ -476,7 +476,7 @@ Cart and scan history survive browser close / power loss — no need to re-scan 
 
 - **โทนสีหลักเปลี่ยนจากทองเป็นฟ้าแล้ว**: hero header พื้น `#4891db` + คลื่น SVG ด้านล่าง, น้ำเงินเข้ม `#2d6cad`, ฟ้าอ่อน `#eaf3fc`
 - โลโก้ทุกหน้าใช้ `<AnimatedLogoText text="..." />` (font Lilita One) — ตัวอักษรทยอย blur-in ทีละตัว
-- ปุ่มนำทางระหว่างหน้า: `.page-nav-card` การ์ดโปร่งขาว 72×66px มีไอคอน+ป้ายชื่อ อยู่ใน hero ของทุกหน้า (7 ปุ่ม: ป้ายราคา / ฉลากยา / สต๊อค / ประวัติ / เบิกด่วน / ซัพพอร์ต / เอกสารค้าง) — หน้าปัจจุบันใส่ `.page-nav-card--active`
+- ปุ่มนำทางระหว่างหน้า: `.page-nav-card` การ์ดโปร่งขาว 72×66px มีไอคอน+ป้ายชื่อ อยู่ใน hero ของทุกหน้า (8 ปุ่ม: ป้ายราคา / ฉลากยา / สต๊อค / ประวัติ / เบิกด่วน / ซัพพอร์ต / เอกสารค้าง / โปรโมชั่น) — หน้าปัจจุบันใส่ `.page-nav-card--active`
 - **ไอคอนปุ่มนำทางเป็น inline SVG แบบเส้น ไม่ใช่ emoji แล้ว** (2026-07-28, ดีไซน์ "Line Regular" จาก `public/nav-icon-designs.html`) — `PAGE_NAV[].icon` เป็น `ReactNode` (JSX `<svg>`) ไม่ใช่ string · สไตล์คุมจาก `.page-nav-icon svg` ใน App.css: `stroke: currentColor` + `stroke-width: 1.75` + 21×21px → **ไอคอนเปลี่ยนสีตามปุ่มเอง** (ขาวบนพื้นฟ้า → `#2d6cad` ตอน hover/active) ไม่ต้องเขียน CSS แยกต่อสถานะ
 - ~~ไอคอนชุดเดียวกันถูกใช้ซ้ำใน modal ตั้งค่าเปิด/ปิดหน้า (`.page-toggle-icon svg`)~~ — modal นั้นถูกถอดออก 2569-09-25 ไอคอน `PAGE_NAV[].icon` เหลือใช้ที่ปุ่มนำทางจุดเดียว
 - เปลี่ยนหน้า → panel เล่นอนิเมชั่น fadeIn
@@ -599,7 +599,7 @@ Each panel has a close (✕) button and includes product name in subheader.
 ## Page Navigation
 
 - ปุ่มนำทางทุกหน้าใช้ component กลาง `<PageNavRow current=... handlers=... />` จาก `pageAccess.tsx` (เดิม hardcode 6 ปุ่ม `.page-nav-card` ซ้ำทุกไฟล์ — ย้ายมารวมที่ `PAGE_NAV` config)
-- หน้าเดิมรับ props ครบชุด: `onGoPriceTag`, `onGoDrugLabel`, `onGoStockCheck`, `onGoCustomerHistory`, `onGoOutbound`, `onGoSaleSupport`, `onGoPendingDocs` → ประกอบเป็น object `handlers` ส่งให้ `PageNavRow`; `EditPricePage` รับ `handlers: NavHandlers` จาก App โดยตรง
+- หน้าเดิมรับ props ครบชุด: `onGoPriceTag`, `onGoDrugLabel`, `onGoStockCheck`, `onGoCustomerHistory`, `onGoOutbound`, `onGoSaleSupport`, `onGoPendingDocs`, `onGoPromotion` → ประกอบเป็น object `handlers` ส่งให้ `PageNavRow`; `EditPricePage` รับ `handlers: NavHandlers` จาก App โดยตรง
 - `PageId` union + `currentPage` type import จาก `pageAccess.tsx` (ไม่ inline ใน App.tsx แล้ว)
 - เพิ่มหน้าทั่วไป: เพิ่มใน `PageId` union + `PAGE_NAV` array (`pageAccess.tsx` — `icon` ต้องเป็น JSX `<svg>` ห่อด้วย `<Svg>` helper ไม่ใช่ emoji), เพิ่ม prop `onGoXxx` + ส่งใน `handlers` ทุกหน้า, เพิ่ม row ใน `app_page_settings` (SQL), และเพิ่มการ render หน้าใน `App.tsx`
 - **ปุ่มลิงก์ฟอร์มภายนอกบน Hero (เพิ่ม 2569-11-23):** 2 ปุ่มกลมมุมซ้ายบนของ Hero ทุกหน้า — **แบบฟอร์มขอคืนเงิน** ([Refund_Request_Form](https://it-anin.github.io/Refund_Request_Form/)) และ **แบบฟอร์มขออนุมัติขนส่ง** ([transport_request_form](https://it-anin.github.io/transport_request_form/)) · ดีไซน์ "Expanding Rail" แบบที่ 9 จาก `public/hero-link-btn-designs.html` (ปกติวงกลมไอคอน 40px ชี้เมาส์/โฟกัสคีย์บอร์ดแล้วขยายโชว์ชื่อ) · **แก้ชื่อ/URL/เพิ่มลิงก์ที่ `EXTERNAL_LINKS` ใน `pageAccess.tsx` ที่เดียว** · ทุกโปรไฟล์เห็นเหมือนกัน ไม่ผูกกับ `PAGE_NAV`/`app_page_settings`/`effectiveVisibility` · เทส `npm run test:hero-links`
@@ -614,9 +614,9 @@ Each panel has a close (✕) button and includes product name in subheader.
 
 | รหัส | ปุ่มที่เปิดใช้งาน | ปุ่มที่แสดงแบบ disabled 01 |
 |---|---|---|
-| SRC / KKL / SSS | Price / Label / Stock / Customer / Outbound / Support / Pending | ไม่มี |
-| WAREHOUSE (คลังสินค้า) | Price / Stock / Outbound / Support / Pending | Label / Customer |
-| PURCHASING (จัดซื้อ) | Price / Edit Price / Stock / Support | Customer / Pending / Outbound |
+| SRC / KKL / SSS | Price / Label / Stock / Customer / Outbound / Support / Pending / Promotion | ไม่มี |
+| WAREHOUSE (คลังสินค้า) | Price / Stock / Outbound / Support / Pending / Promotion | Label / Customer |
+| PURCHASING (จัดซื้อ) | Price / Edit Price / Stock / Support / Promotion | Customer / Pending / Outbound |
 
 เพิ่ม 2569-11-10: `PURCHASING` เห็น **Edit Price** แทน Label ในช่องเดิม เปิดหน้า `editprice` ได้โดยเฉพาะรหัสนี้ผ่าน `PurchasingNavigationContext` + `effectiveVisibility` รหัสอื่นคงปุ่มและสิทธิ์ Label เดิม ไม่เพิ่มแถวใน `app_page_settings` เพราะเป็นสิทธิ์เฉพาะรหัสและประมวลผลไฟล์บนเครื่อง รายละเอียด: [`docs/edit-price.md`](docs/edit-price.md)
 
