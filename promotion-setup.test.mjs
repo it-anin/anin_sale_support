@@ -197,6 +197,7 @@ test('อัปเกรดฐานข้อมูลเดิม (ตารา
     await as(db, 'anon', async () => {
       assert.deepEqual((await db.query('select opt_condition_value, opt_discount_item, condition_amount from public.v_promotion_items')).rows, [{ opt_condition_value: null, opt_discount_item: null, condition_amount: null }]);
     });
+    assert.equal((await status(db)).data_hash, null, 'เพิ่มคอลัมน์ใหม่ → ล้าง hash ให้ Agent ส่งชุดเต็มในรอบถัดไป (ไม่งั้นค่าใหม่ค้าง NULL)');
     const dup = await db.query("select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'promotion_parse_rows'");
     assert.equal(dup.rows[0].n, 1);
     await as(db, 'anon', () => assert.rejects(db.query("select * from public.promotion_parse_rows('[]'::jsonb)"), /permission denied/));
@@ -254,10 +255,45 @@ test('อัปเกรดจากสภาพที่ผู้ใช้อ�
     `);
     await db.exec(setupSql);
     assert.equal(await scalar(db, `select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'promotion_items' and column_name = 'condition_amount'`), 1);
+    assert.equal((await status(db)).data_hash, null, 'เติมเฉพาะ condition_amount ก็ต้องล้าง hash');
     const [kept] = await items(db);
     assert.deepEqual([kept.opt_condition_value, kept.opt_discount_item, kept.condition_amount], [3, 4, null], 'ค่า opt_* เดิมต้องไม่หาย');
     await as(db, 'service_role', () => syncRows(db, [{ ...original, condition_amount: 1 }]));
     assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item, Number(r.condition_amount)]), [[3, 4, 1]]);
+  } finally { await db.close(); }
+});
+
+test('ลำดับ "Agent ซิงค์ก่อนรัน SQL" ไม่ทำให้ค่าใหม่ค้างเป็น NULL: เพิ่มคอลัมน์ใหม่ → ล้าง hash → Agent ส่งชุดเต็มอีกครั้ง · รันไฟล์ซ้ำเมื่อคอลัมน์ครบแล้ว = ไม่ล้าง hash', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const rowsNow = [row({ beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null, wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1, condition_amount: 490 })];
+    const hash = sha({ rows: rowsNow, skipped: 0 });
+    const unchanged = () => as(db, 'service_role', () => scalar(db, 'select public.mark_promotion_unchanged($1, 0)', [hash]));
+    await as(db, 'service_role', () => syncRows(db, rowsNow));
+    assert.equal((await status(db)).data_hash, hash);
+
+    // รันไฟล์ซ้ำเมื่อคอลัมน์ครบแล้ว: hash ต้องคงเดิม (Agent ไม่ต้องส่งชุดเดิมซ้ำทุกครั้งที่ผู้ดูแลรันไฟล์)
+    await db.exec(setupSql);
+    assert.equal((await status(db)).data_hash, hash);
+    assert.equal(await unchanged(), true);
+
+    // จำลองลำดับที่ผิด: DB ยังเป็นรุ่นก่อนมีคอลัมน์ใหม่ (ค่าใหม่ไม่มีที่เก็บ แต่ hash ของชุดใหม่ถูกบันทึกไปแล้ว)
+    await db.exec(`
+      drop view public.v_promotion_items;
+      alter table public.promotion_items drop column opt_condition_value, drop column opt_discount_item, drop column condition_amount;
+      drop function public.promotion_parse_rows(jsonb);
+      create function public.promotion_parse_rows(p_rows jsonb) returns table (sys_promotion_id bigint)
+        language sql immutable set search_path = '' as $$ select null::bigint where false $$;
+    `);
+    assert.equal(await unchanged(), true, 'นี่คือกับดัก: ตอนนี้ Agent จะถือว่า "ข้อมูลเหมือนเดิม" ทั้งที่ค่าใหม่ไม่มีที่เก็บ — ไฟล์ SQL ต้องปิดกับดักนี้');
+    await db.exec(setupSql);
+    assert.equal((await status(db)).data_hash, null);
+    assert.equal(await unchanged(), false, 'หลังรันไฟล์: Agent ต้องส่งชุดเต็ม ไม่ใช่ถือว่าไม่เปลี่ยน');
+    await as(db, 'service_role', () => syncRows(db, rowsNow));
+    assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item, Number(r.condition_amount)]), [[2, 1, 490]], 'ค่าใหม่ถูกเติมโดยไม่ต้องรอข้อมูลโปรเปลี่ยน');
+    assert.equal((await status(db)).data_hash, hash);
+    assert.equal(await unchanged(), true, 'ส่งชุดเต็มแล้วกลับเป็นปกติ — รอบถัดไปไม่ส่งซ้ำ');
   } finally { await db.close(); }
 });
 

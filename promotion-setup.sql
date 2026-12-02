@@ -66,6 +66,18 @@ create table if not exists public.promotion_items (
   notify_at timestamptz not null default now(),
   primary key (sys_promotion_id, sys_item_id, sys_unit_id)
 );
+-- ⚠️ อัปเกรดที่ "เพิ่มคอลัมน์ใหม่" ต้องล้าง hash ของการซิงค์ล่าสุด (เช็กก่อน alter ด้านล่าง) เพื่อให้ Agent ส่งชุดข้อมูลเต็มอีกครั้งในรอบถัดไป
+--   ถ้าไม่ล้าง: Agent รุ่นใหม่ซิงค์ "ก่อน" รันไฟล์นี้ → data_hash ถูกบันทึกแต่คอลัมน์ใหม่ยังไม่มีที่เก็บ → รันไฟล์นี้ภายหลัง → รอบถัดไป hash ตรงเดิม
+--   = "ข้อมูลเหมือนเดิม" ไม่ส่งซ้ำ → คอลัมน์ใหม่ว่าง (NULL) ค้างจนกว่าข้อมูลโปรจะเปลี่ยนเอง · ล้างแล้วลำดับ SQL/Agent ใครมาก่อนก็ได้
+--   รันซ้ำเมื่อคอลัมน์ครบแล้ว = ไม่ล้าง (เช็กจำนวนคอลัมน์ก่อนเพิ่ม) · ติดตั้งใหม่ (ตารางเพิ่งสร้างพร้อมคอลัมน์ครบ) = ไม่ล้าง (ยังไม่มี hash อยู่แล้ว)
+do $$
+begin
+  if (select count(*) from information_schema.columns
+       where table_schema = 'public' and table_name = 'promotion_items'
+         and column_name in ('opt_condition_value', 'opt_discount_item', 'condition_amount')) < 3 then
+    update public.promotion_sync set data_hash = null where id = 1;
+  end if;
+end $$;
 -- ตัวเลือกของโปรใน ProMaxx (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) — เลขดิบ ให้เว็บแปลงเป็นบรรทัด "เงื่อนไข" บนการ์ดโปร
 -- (เพิ่ม 2026-12-02 · additive: รันซ้ำบนตารางเดิมได้ ไม่ล้างข้อมูล · แถวเดิมเป็น NULL จนกว่า Agent รุ่นใหม่จะซิงค์รอบถัดไป)
 alter table public.promotion_items add column if not exists opt_condition_value integer;
