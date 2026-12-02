@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ป้ายโปรโมชั่น — 20 แบบ (ส้ม-น้ำเงิน 10 · ส้ม-ขาว 10)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- ฟอนต์ป้ายต้องตรงกับที่แอปโหลดจริง (index.html): Inter 400-800 · Sarabun 400-700 · Lilita One · Noto Sans Thai -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&family=Lilita+One&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ป้ายโปรโมชั่น 4.5 × 4 cm — แกลเลอรีเลือกดีไซน์ 20 แบบ
+   ส้ม-น้ำเงิน 01–10 · ส้ม-ขาว 11–20 · ทุกแบบมีคำว่า NEW
+   เปิดผ่าน dev server: /promotion-label-designs.html (ไม่ได้ import เข้าแอป)
+   ตอบเป็น "แบบที่ N" — CSS ของแบบที่เลือกจะถูกคัดลอกไปใช้ในหน้า Promotion ตรงๆ
+
+   ⚠️ ป้ายทุกใบวาดที่ขนาดจริง (cm/pt) แล้วขยายด้วย transform: scale()
+      การวัดว่าล้น/ทับกันจึงตรงกับตอนพิมพ์จริง
+   ============================================================ */
+:root{
+  --or:#FF7A00; --or-d:#E85D00; --or-l:#FFE3C7;
+  --nv:#1E3A6E; --nv-d:#0F2547; --bl:#2D6CAD;
+  --z:2;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 20px 90px;background:#eef3f9;font-family:'Noto Sans Thai',sans-serif;color:#2c3e50}
+.pg-head{max-width:1500px;margin:0 auto 18px}
+.pg-head h1{margin:0 0 6px;font-family:'Outfit',sans-serif;font-size:27px;font-weight:800;color:#2d6cad;letter-spacing:-.4px}
+.pg-head p{margin:0 0 4px;font-size:13px;color:#5b7590;line-height:1.75;font-weight:300}
+code{background:#fff;border:1px solid #cfe0f2;border-radius:4px;padding:1px 5px;font-family:'Outfit',monospace;font-size:12px;color:#2d6cad}
+.rule-box{max-width:1500px;margin:0 auto 16px;padding:13px 17px;background:#eaf3fc;border:1px solid #b8d3ee;border-left:4px solid #4891db;border-radius:9px;font-size:13px;line-height:1.9;color:#2d5c8a}
+.rule-box b{color:#1e4b7a}
+.note-box{max-width:1500px;margin:0 auto 18px;padding:12px 16px;background:#fff8e9;border:1px solid #f0d9a8;border-left:4px solid #e8a33d;border-radius:9px;font-size:12.5px;line-height:1.85;color:#6b5525}
+.note-box b{color:#b57619}
+.ctrl{position:sticky;top:0;z-index:40;max-width:1500px;margin:0 auto 24px;padding:12px 16px;background:#fff;border:1px solid #cfe0f2;border-radius:11px;box-shadow:0 3px 14px rgba(45,108,173,.1);display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ctrl .lab{font-size:12.5px;color:#2d5c8a;font-weight:600}
+.ctrl .sep{width:1px;height:22px;background:#e3e8ee}
+.ctrl button,.ctrl select{font-family:'Noto Sans Thai',sans-serif;font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:8px;cursor:pointer;transition:all .18s ease;border:1px solid #b8d3ee;background:#fff;color:#2d6cad}
+.ctrl button:hover{background:#eaf3fc}
+.ctrl button.on{background:linear-gradient(135deg,#2d6cad,#4891db);border-color:#a9d0f5;color:#fff}
+.ctrl select{max-width:420px}
+.summary-box{max-width:1500px;margin:0 auto 22px;padding:14px 16px;background:#fff;border:1px solid #e3e8ee;border-radius:13px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.summary-title{font-size:13px;font-weight:700;color:#2d6cad;margin-bottom:10px}
+.summary-scroll{overflow-x:auto}
+#summary{border-collapse:collapse;font-size:11.5px;width:100%}
+#summary th,#summary td{padding:5px 6px;border-bottom:1px solid #eef2f6;text-align:center;white-space:nowrap}
+#summary th{font-size:10px;color:#8194a8;font-weight:600;border-bottom:2px solid #e3e8ee}
+#summary td:first-child,#summary th:first-child{text-align:left}
+#summary tr:hover td{background:#f6fafd}
+#summary .yes{color:#2e8b47;font-weight:700}
+#summary .no{color:#c0392b;font-weight:700}
+#summary tfoot td{border-top:2px solid #e3e8ee;font-weight:700;color:#2d5c8a;font-family:'Outfit',sans-serif}
+.grid{max-width:1500px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(4.5cm * var(--z) + 44px),1fr));gap:20px}
+.card{background:#fff;border:1px solid #e3e8ee;border-radius:15px;padding:15px 17px 17px;box-shadow:0 2px 12px rgba(0,0,0,.05);display:flex;flex-direction:column}
+.card-head{display:flex;align-items:center;gap:8px;margin-bottom:3px;flex-wrap:wrap}
+.card-no{font-family:'Outfit',sans-serif;font-size:12px;font-weight:800;color:#fff;background:#4891db;border-radius:6px;padding:2px 8px;flex-shrink:0}
+.card-name{font-family:'Outfit','Noto Sans Thai',sans-serif;font-size:15px;font-weight:700}
+.chip{font-size:10px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.chip.nv{background:#1e3a6e;color:#ffb066}
+.chip.wh{background:#fff3e6;color:#c25200;border:1px solid #ffc88f}
+.chip.ink{background:#f3f6fa;color:#5b7590;border:1px solid #dbe5f0;font-weight:600}
+.fit-badge{margin-left:auto;font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.fit-badge.is-fit{background:#e9f7ee;color:#2e8b47;border:1px solid #bfe3c9}
+.fit-badge.is-over{background:#fdeaea;color:#c0392b;border:1px solid #f2c0be}
+.card-note{font-size:11.5px;color:#8194a8;line-height:1.8;margin:0 0 11px;font-weight:300}
+.card-note b{color:#5b7590;font-weight:600}
+.stage{display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#f4f7fa 0% 25%,#fff 0% 50%) 50%/14px 14px;border:1px solid #e3e8ee;border-radius:10px;padding:12px;overflow:hidden;margin-top:auto}
+.scaler{transform-origin:center center;flex:none}
+
+/* ============================================================
+   ป้ายโปรโมชั่น — โครงร่วมทุกแบบ (ตัวเลขทุกตัวเป็นค่าจริงที่จะใช้พิมพ์)
+   ลำดับในป้าย: [หัว: NEW + ช่วงวัน] [ชื่อ+หน่วย] [ราคาปกติขีดฆ่า + ราคาโปร] [แผ่นขาวบาร์โค้ด]
+   ============================================================ */
+.pl{
+  --pad:.12cm;
+  width:4.5cm;height:4cm;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:.035cm;padding:var(--pad);
+  background:#fff;color:var(--nv-d);
+  font-family:'Inter','Sarabun',sans-serif;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+.pl-deco{position:absolute;inset:0;z-index:0;pointer-events:none}
+.pl-deco>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pl>*:not(.pl-deco){position:relative;z-index:1}
+.pl-head{display:flex;align-items:center;justify-content:space-between;gap:.1cm;min-height:.46cm}
+.pl-new{font-family:'Lilita One','Inter',sans-serif;font-size:9pt;line-height:1;letter-spacing:.3pt;white-space:nowrap;isolation:isolate}
+.pl-new>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.pl-period{font-size:4.6pt;font-weight:700;line-height:1.1;text-align:right;white-space:nowrap}
+.pl-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:.035cm}
+.pl-nameRow{display:flex;align-items:flex-start;gap:.08cm}
+.pl-name{flex:1;min-width:0;font-size:7pt;font-weight:800;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* หน่วยอยู่ใต้ราคาปกติ (ไม่ใช่ข้างชื่อ) — ให้ชื่อสินค้าได้เต็มความกว้าง ชื่อ 83 ตัวจึงลงครบ 3 บรรทัดแม้ในแบบที่แคบ */
+.pl-left{display:flex;flex-direction:column;align-items:flex-start;gap:.035cm;min-width:0}
+.pl-unit{font-size:5.6pt;font-weight:800;white-space:nowrap;line-height:1;color:inherit}
+.pl-prices{display:flex;align-items:flex-end;justify-content:space-between;gap:.1cm;margin-top:auto}
+.pl-old{font-size:6pt;font-weight:700;line-height:1;white-space:nowrap}
+.pl-old s{text-decoration-thickness:.7pt}
+.pl-promo{position:relative;isolation:isolate;display:flex;align-items:flex-start;line-height:1;font-weight:800;white-space:nowrap;font-size:var(--pf,26pt)}
+.pl-promo>svg{position:absolute;left:-.22cm;right:-.22cm;top:-.14cm;bottom:-.14cm;width:calc(100% + .44cm);height:calc(100% + .28cm);z-index:-1}
+.pl-promo .cur{font-size:.36em;margin:.2em .06em 0 0}
+.pl-promo .dec{font-style:normal;font-size:.46em;margin-top:.1em}
+.pl-promo.is-text{font-size:11pt;white-space:normal;line-height:1.05;text-align:right;max-width:2.7cm;display:block}
+.pl-foot{display:flex;justify-content:center}
+/* แผ่นขาวหลังบาร์โค้ด = พื้นที่ว่างสองข้าง (quiet zone) 0.27 cm ≈ 10 โมดูล — ต้องมีเสมอแม้ป้ายพื้นเข้ม ไม่งั้นสแกนไม่ติด */
+.pl-bar{background:#fff;padding:.03cm .27cm .035cm;display:flex;flex-direction:column;align-items:center;border-radius:.05cm}
+/* ลายเส้นจำลองขนาดจริง (3.28 × 0.82 cm) — ในแอปจริงเป็นรูป CODE128 จาก generateBarcode() */
+.pl-bar .bars{width:3.28cm;height:.82cm;background:repeating-linear-gradient(90deg,#000 0 .6px,#fff .6px 1.1px,#000 1.1px 2.3px,#fff 2.3px 3.1px,#000 3.1px 3.5px,#fff 3.5px 4.6px)}
+.pl-bar .num{font-size:3.5pt;color:#000;margin-top:.5pt;line-height:1;white-space:nowrap}
+
+/* ───────── ส้ม-น้ำเงิน ───────── */
+/* 01 การ์ดน้ำเงิน */
+.v1{background:var(--nv);color:#fff}
+.v1 .pl-new{background:var(--or);color:var(--nv-d);padding:.05cm .17cm .035cm;border-radius:.2cm}
+.v1 .pl-period{color:var(--or-l)}
+.v1 .pl-old{color:#b9c8e8}
+.v1 .pl-promo:not(.is-text){background:var(--or);color:var(--nv-d);padding:.02cm .16cm .05cm;border-radius:.16cm}
+.v1 .pl-promo.is-text{background:var(--or);color:var(--nv-d);padding:.04cm .16cm;border-radius:.14cm}
+/* 02 แถบหัวส้ม */
+.v2{background:var(--nv);color:#fff}
+.v2 .pl-deco{background:linear-gradient(var(--or) 0 .57cm,transparent .57cm)}
+.v2 .pl-new{color:var(--nv-d);font-size:11pt}
+.v2 .pl-period{color:var(--nv-d);font-size:5pt}
+.v2 .pl-old{color:#b9c8e8}
+.v2 .pl-promo{color:var(--or)}
+/* 03 สายคาด (sash) */
+.v3{background:var(--nv);color:#fff}
+.v3 .pl-new{background:var(--or);color:var(--nv-d);margin-left:calc(var(--pad) * -1);padding:.05cm .34cm .035cm var(--pad);clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
+.v3 .pl-period{color:var(--or-l)}
+.v3 .pl-prices{background:var(--or);margin:0 calc(var(--pad) * -1);padding:.04cm var(--pad)}
+.v3 .pl-old,.v3 .pl-promo,.v3 .pl-unit{color:var(--nv-d)}
+/* 04 ขอบฟันปลา */
+.v4{background:var(--nv);color:#fff}
+.v4 .pl-new{background:var(--or);color:var(--nv-d);padding:.05cm .17cm .035cm;border-radius:.06cm}
+.v4 .pl-period{color:var(--or-l)}
+.v4 .pl-old,.v4 .pl-promo,.v4 .pl-unit{color:var(--nv-d)}
+/* 05 ราคาในดาวระเบิด */
+.v5{background:var(--nv);color:#fff}
+.v5 .pl-new{color:var(--or);border:.3mm solid var(--or);padding:.03cm .15cm .02cm;border-radius:.08cm}
+.v5 .pl-period{color:var(--or-l)}
+.v5 .pl-old{color:#b9c8e8}
+.v5 .pl-promo{color:var(--nv-d);padding:.0cm .12cm}
+.v5 .pl-promo.is-text{padding:.04cm .1cm}
+/* 06 แถบข้างแนวตั้ง */
+.v6{background:var(--nv);color:#fff;padding-left:.57cm}
+.v6 .pl-deco{background:linear-gradient(90deg,var(--or) 0 .45cm,transparent .45cm)}
+.v6 .pl-new{position:absolute;left:calc(-.57cm + .12cm - .12cm);top:0;bottom:0;width:.45cm;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);color:var(--nv-d);font-size:10pt;letter-spacing:1.2pt}
+.v6 .pl-head{justify-content:flex-end}
+.v6 .pl-period{color:var(--or-l)}
+.v6 .pl-old{color:#b9c8e8}
+.v6 .pl-promo{color:var(--or);border-bottom:.06cm solid var(--or);padding-bottom:.02cm}
+.v6 .pl-bar{padding-left:.25cm;padding-right:.25cm}
+/* 07 ตั๋ว + ก้อนตั๋วส้ม */
+.v7{background:var(--nv);color:#fff}
+.v7 .pl-new{background:var(--or);color:var(--nv-d);padding:.05cm .17cm .035cm;border-radius:.04cm}
+.v7 .pl-period{color:var(--or-l)}
+.v7 .pl-old{color:#b9c8e8}
+.v7 .pl-promo{color:var(--or)}
+/* 08 กรอบคู่ + แท็บ NEW */
+.v8{background:var(--or);color:#fff;padding:.16cm .16cm .18cm}
+.v8 .pl-new{position:absolute;top:.1cm;left:.22cm;background:var(--or);color:var(--nv-d);padding:.025cm .3cm .05cm;border-radius:0 0 .14cm .14cm;font-size:9pt}
+.v8 .pl-head{justify-content:flex-end}
+.v8 .pl-period{color:var(--or-l)}
+.v8 .pl-old{color:#b9c8e8}
+.v8 .pl-promo{color:var(--or)}
+/* 09 ป้ายแท็ก */
+.v9{background:var(--nv);color:#fff}
+.v9 .pl-new{color:var(--or);border:.3mm solid var(--or);padding:.03cm .15cm .02cm;border-radius:.1cm}
+.v9 .pl-period{color:var(--or-l)}
+.v9 .pl-old{color:#b9c8e8}
+.v9 .pl-promo{background:var(--or);color:var(--nv-d);padding:.04cm .16cm .05cm .46cm;clip-path:polygon(.3cm 0,100% 0,100% 100%,.3cm 100%,0 50%)}
+.v9 .pl-promo::before{content:'';position:absolute;left:.2cm;top:50%;width:.1cm;height:.1cm;margin-top:-.05cm;border-radius:50%;background:var(--nv)}
+.v9 .pl-promo.is-text{padding-left:.5cm}
+/* 10 ไล่สีพระอาทิตย์ตก */
+.v10{background:linear-gradient(172deg,var(--nv) 0%,#274b8f 36%,#b9573f 68%,var(--or) 100%);color:#fff}
+.v10 .pl-new{background:#fff;color:var(--or-d);padding:.05cm .17cm .035cm;border-radius:.2cm}
+.v10 .pl-period{color:#fff}
+.v10 .pl-old{color:#fff}
+.v10 .pl-promo{background:#fff;color:var(--or-d);padding:.02cm .22cm .05cm;border-radius:.4cm}
+.v10 .pl-promo.is-text{border-radius:.2cm;padding:.04cm .2cm}
+
+/* ───────── ส้ม-ขาว ───────── */
+/* 11 แถบส้มบนสุด */
+.v11{box-shadow:inset 0 -.07cm 0 var(--or)}
+.v11 .pl-deco{background:linear-gradient(var(--or) 0 .57cm,transparent .57cm)}
+.v11 .pl-new{color:#fff;font-size:11pt}
+.v11 .pl-period{color:var(--nv-d);font-size:5pt}
+.v11 .pl-old{color:#5b6f90}
+.v11 .pl-promo{color:var(--or-d)}
+/* 12 ครึ่งล่างส้มทึบ + วงกลม NEW */
+.v12 .pl-deco{background:linear-gradient(transparent 0 1.8cm,var(--or) 1.8cm)}
+.v12 .pl-head{flex-direction:row-reverse;min-height:.62cm}
+.v12 .pl-new{width:.58cm;height:.58cm;border-radius:50%;background:var(--or-d);color:#fff;display:flex;align-items:center;justify-content:center;font-size:7pt;box-shadow:0 0 0 .04cm #fff;padding-top:.02cm}
+.v12 .pl-old,.v12 .pl-promo,.v12 .pl-unit{color:var(--nv-d)}
+/* 13 กรอบมนหนา + สติกเกอร์เอียง */
+.v13{border:.12cm solid var(--or);border-radius:.3cm;padding:.07cm .08cm .1cm}
+.v13 .pl-new{background:var(--or-d);color:#fff;padding:.04cm .16cm .03cm;border-radius:.08cm;transform:rotate(-7deg);box-shadow:.02cm .025cm 0 var(--nv);margin:.01cm .04cm 0 0}
+.v13 .pl-period{color:var(--or-d)}
+.v13 .pl-head{flex-direction:row-reverse}
+.v13 .pl-old{color:#5b6f90}
+.v13 .pl-promo{color:var(--or-d)}
+/* 14 ดาวระเบิด NEW! ซ้ายแถวราคา */
+.v14 .pl-new{position:absolute;left:0;top:1.55cm;width:1.2cm;height:1.2cm;display:flex;align-items:center;justify-content:center;color:#fff;font-size:8pt;transform:rotate(-10deg);padding-top:.02cm}
+.v14 .pl-head{justify-content:flex-end}
+.v14 .pl-period{color:var(--or-d)}
+.v14 .pl-prices{flex-direction:column;align-items:flex-end;gap:.03cm;padding-left:1.28cm}
+.v14 .pl-left{flex-direction:row;align-items:baseline;gap:.08cm}
+.v14 .pl-old{color:#5b6f90}
+.v14 .pl-promo:not(.is-text){background:var(--or-d);color:#fff;padding:.02cm .16cm .05cm;border-radius:.4cm}
+.v14 .pl-promo.is-text{background:var(--or-d);color:#fff;padding:.04cm .14cm;border-radius:.2cm}
+/* 15 แถบส้มข้าง + ตัวเลขมีขอบ */
+.v15{padding-left:.57cm}
+.v15 .pl-deco{background:linear-gradient(90deg,var(--or) 0 .45cm,transparent .45cm)}
+.v15 .pl-new{position:absolute;left:calc(-.57cm);top:0;bottom:0;width:.45cm;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);color:#fff;font-size:10pt;letter-spacing:1.2pt}
+.v15 .pl-head{justify-content:flex-end}
+.v15 .pl-period{color:var(--or-d)}
+.v15 .pl-old{color:#5b6f90}
+.v15 .pl-promo{color:var(--or);-webkit-text-stroke:1.1pt var(--nv);paint-order:stroke fill}
+.v15 .pl-promo.is-text{-webkit-text-stroke:0;color:var(--or-d)}
+.v15 .pl-bar{padding-left:.25cm;padding-right:.25cm}
+/* 16 สามเหลี่ยมมุมขวาบน */
+.v16 .pl-new{position:absolute;top:.2cm;right:-.14cm;width:1.1cm;text-align:center;transform:rotate(45deg);color:#fff;font-size:6.5pt}
+.v16 .pl-period{color:var(--or-d)}
+.v16 .pl-head{justify-content:flex-start;min-height:.5cm}
+.v16 .pl-old{color:#5b6f90}
+.v16 .pl-promo{color:var(--or-d);border-bottom:.05cm solid var(--or);padding-bottom:.02cm}
+/* 17 กรอบคูปองเส้นประ */
+.v17{padding:.18cm .18cm .22cm}
+.v17 .cp{position:absolute;inset:.08cm;border:.4mm dashed var(--or-d);border-radius:.12cm}
+.v17 .sc{position:absolute;left:.3cm;top:.0cm;width:.34cm;height:.34cm;padding:.02cm .03cm;background:#fff;fill:none;stroke:var(--or-d);stroke-width:2;stroke-linecap:round}
+.v17 .pl-new{color:var(--or-d);border:.3mm dashed var(--or-d);padding:.03cm .16cm .02cm;border-radius:.2cm;margin-left:.55cm}
+.v17 .pl-period{color:var(--nv-d)}
+.v17 .pl-old{color:#5b6f90}
+.v17 .pl-promo{color:var(--or-d)}
+/* 18 คลื่นส้มด้านล่าง */
+.v18 .pl-body{padding-bottom:.4cm}
+.v18 .pl-new{color:var(--or-d);font-size:10pt}
+.v18 .pl-period{color:var(--nv-d)}
+.v18 .pl-old{color:#5b6f90}
+.v18 .pl-promo{color:var(--or-d)}
+/* 19 มินิมอล + ไฮไลต์ */
+.v19{border:.04cm solid var(--or)}
+.v19 .pl-new{color:var(--or-d);border:.3mm solid var(--or-d);padding:.03cm .16cm .02cm;border-radius:.2cm}
+.v19 .pl-period{color:var(--nv-d)}
+.v19 .pl-old{color:#5b6f90}
+.v19 .pl-promo{color:var(--nv-d)}
+.v19 .pl-promo .hl{background:linear-gradient(transparent 50%,var(--or-l) 50%);padding:0 .06cm}
+/* 20 วงกลมส้มด้านขวา */
+.v20 .pl-new{color:var(--or-d);font-size:10pt}
+.v20 .pl-period{color:var(--nv-d)}
+.v20 .pl-prices{align-items:flex-end}
+.v20 .pl-old{color:#5b6f90;padding-bottom:.05cm}
+.v20 .pl-promo{width:1.32cm;height:1.32cm;margin-top:-.38cm;border-radius:50%;background:var(--or-d);color:#fff;justify-content:center;align-items:center;font-size:calc(var(--pf,26pt) * .62);box-shadow:0 0 0 .05cm var(--or-l)}
+.v20 .pl-promo.is-text{display:flex;font-size:7.5pt;text-align:center;max-width:none;padding:.05cm}
+</style>
+</head>
+<body>
+
+<div class="pg-head">
+  <h1>ป้ายโปรโมชั่น — 20 แบบ</h1>
+  <p>ป้าย 4.5 × 4 cm (เท่าป้ายราคาเดิม · A4 แนวนอน 30 ใบ/หน้า) · <b style="color:#c25200">ส้ม-ขาว</b> และ <b style="color:#1e3a6e">ส้ม-น้ำเงิน</b> อย่างละ 10 แบบ · ทุกแบบมีคำว่า <code>NEW</code></p>
+  <p>ป้ายทุกใบ<b>วาดที่ขนาดจริง (cm / pt) แล้วขยายด้วย <code>transform: scale()</code></b> — ตัววัดมุมขวาของแต่ละการ์ดจึงตรงกับตอนพิมพ์จริง · <b>ดูแล้วบอกเลขแบบที่ชอบ</b> เช่น "แบบที่ 7"</p>
+</div>
+
+<div class="rule-box">
+  <b>เงื่อนไขที่ทุกแบบต้องผ่าน</b> (ตัววัดบนการ์ดเช็คให้ทุกครั้งที่เปิดหน้า)<br>
+  ① ชื่อสินค้า 83 ตัวอักษรไม่ถูกตัด (≤ 3 บรรทัดที่ 7pt) ② ไม่ล้นออกนอกป้าย ③ ชื่อ/ราคา/แผ่นบาร์โค้ดไม่ซ้อนทับกัน ④ บาร์โค้ดกว้าง <b>3.28 cm</b> ครบ (แท่งแคบสุด 0.27 mm — CODE128 ต้อง ≥ 0.19 mm) อยู่บน<b>แผ่นขาว</b>ที่เว้นสองข้างข้างละ 0.27 cm ⑤ มีคำว่า NEW<br>
+  ราคาโปรที่มีสตางค์ (เช่น 1,099.75) แสดงทศนิยมจริง — ต่างจากป้ายราคาเดิมที่ปัดทิ้ง · ตัวเลขราคาย่อขนาดอัตโนมัติตามจำนวนหลัก
+</div>
+
+<div class="note-box">
+  <b>พื้นสีส้ม/น้ำเงินจะไม่ถูกพิมพ์ถ้าเบราว์เซอร์ไม่ได้รับคำสั่ง</b> — หน้าพิมพ์จริงจะตั้ง <code>print-color-adjust: exact</code> ให้เอง (ป้ายราคาเดิมไม่มีพื้นสีจึงไม่เคยต้องใช้) · ป้ายพื้นเข้มเต็มใบ <b>กินหมึกมากกว่า</b> ป้ายพื้นขาว (ดูชิป "หมึก" บนการ์ด) ·
+  บาร์โค้ดในแกลเลอรีเป็นลายเส้นจำลองขนาดจริง · ตัวหนังสือบนพื้นส้มใช้น้ำเงินเข้ม เพราะขาวบนส้ม (#FF7A00) คอนทราสต์เพียง ~2.9:1
+</div>
+
+<div class="ctrl">
+  <span class="lab">ตัวอย่างทดสอบ</span>
+  <select id="sample"></select>
+  <span class="sep"></span>
+  <span class="lab">ขยาย</span>
+  <button data-z="1">1×</button>
+  <button data-z="2" class="on">2×</button>
+  <button data-z="3">3×</button>
+  <span class="sep"></span>
+  <span class="lab">ธีม</span>
+  <button data-t="all" class="on">ทั้งหมด</button>
+  <button data-t="nv">ส้ม-น้ำเงิน 01–10</button>
+  <button data-t="wh">ส้ม-ขาว 11–20</button>
+  <span class="sep"></span>
+  <button id="only-fit">แสดงเฉพาะแบบที่ผ่าน</button>
+</div>
+
+<div class="summary-box">
+  <div class="summary-title">ตารางสรุป — วัดจริงทุกแบบ × ทุกตัวอย่าง ตอนเปิดหน้านี้ (✅ = ผ่านครบ 5 ข้อ)</div>
+  <div class="summary-scroll"><table id="summary"></table></div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+/* ตัวอย่างทดสอบ — ชื่อจริงจากตาราง products + กรณีโปรแบบข้อความ */
+const SAMPLES = [
+  { label:'ราคาโปรปกติ · ชื่อสั้น 18 ตัว', name:'Antacil 1x10 (แผง)', unit:'แผง', sku:'100098', barcode:'8851234567890', old:15, promo:12, period:'1–15 ธ.ค. 69' },
+  { label:'ชื่อยาวที่สุดในฐานข้อมูล 83 ตัว', name:'Pontevia Solution For Injection In Pre-Filled Syringe 120 mg/ml Pre 09-25 Cli MOQ 1', unit:'กล่อง', sku:'900835', barcode:'8850987654321', old:4850, promo:4290, period:'1 ธ.ค. 69 – 31 ม.ค. 70' },
+  { label:'คำไทยติดกันไม่มีเว้นวรรค 45 ตัว', name:'กระดาษโน้ต3x3"คละสีพาสเทล(แพ็ค5เล่ม)โพสต์-อิท', unit:'แพ็ค', sku:'S00099', barcode:'8851111222333', old:89, promo:79, period:'1–15 ธ.ค. 69' },
+  { label:'ราคา 4 หลัก + สตางค์ · ชื่อ 78 ตัว', name:'5585 Coloplast Alterna Uro Bag 375 ml 10-55 mm แป้นพร้อมถุงปัสสาวะ (20 pcs/bx)', unit:'ชิ้น', sku:'700187', barcode:'5701234567890', old:1290.5, promo:1099.75, period:'1–15 ธ.ค. 69' },
+  { label:'โปรแบบข้อความ: ซื้อ 2 แถม 1', name:'Wego Syringe/Medicare (Luer Slip) 100 x 10 ml', unit:'ชิ้น', sku:'701288', barcode:'8859876543210', old:14, text:'ซื้อ 2 แถม 1', period:'1–15 ธ.ค. 69' },
+  { label:'โปรแบบข้อความยาว: ซื้อครบ 500 ลด 50', name:'ATZ ไม้ค้ำรักแร้ อะลูมิเนียม (L) FT-1000 (ระดับ134.5-154.8cm/115kg)', unit:'ชิ้น', sku:'701686', barcode:'8856543210987', old:690, text:'ซื้อครบ 500 ลด 50', period:'1–15 ธ.ค. 69' },
+];
+
+/* ราคา → ส่วนจำนวนเต็ม/ทศนิยม + ขนาดตัวเลขตามจำนวนหลัก (ลอจิกเดียวกับที่จะใช้ในหน้า Promotion) */
+function fmtMoney(n){
+  const [i, d] = Number(n).toFixed(2).split('.');
+  return { int: Number(i).toLocaleString('en-US'), dec: d === '00' ? '' : '.' + d };
+}
+function pricePt(m){
+  const chars = m.int.replace(',', '').length + (m.int.includes(',') ? .4 : 0) + (m.dec ? 1.3 : 0);
+  return chars <= 3.2 ? 26 : chars <= 4.6 ? 21 : chars <= 5.8 ? 17 : 14;
+}
+
+/* ---------- ตัวสร้างลายตกแต่ง (SVG viewBox 170×151 ≈ ป้าย 4.5×4 cm) ---------- */
+const SVG = (inner) => `<svg viewBox="0 0 170 151" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
+const starPoints = (cx, cy, ro, ri, n) => Array.from({ length: n * 2 }, (_, i) => {
+  const r = i % 2 ? ri : ro, a = Math.PI * i / n - Math.PI / 2;
+  return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1);
+}).join(' ');
+const saw = (() => { const p = ['0,66']; for (let x = 0; x <= 170; x += 8.5) p.push(x + ',' + ((x / 8.5) % 2 ? 58 : 66)); p.push('170,151', '0,151'); return p.join(' '); })();
+const SCISSORS = '<svg class="sc" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 21 21M8.2 15.8 21 3"/></svg>';
+
+const DESIGNS = [
+  { no:1,  theme:'nv', name:'การ์ดน้ำเงิน',        ink:'มาก',  note:'พื้นน้ำเงินเต็มใบ · ป้าย <b>NEW</b> ทรงเม็ดยาสีส้ม · ราคาโปรอยู่ในกล่องส้มมน อ่านง่ายที่สุดในชุดน้ำเงิน' },
+  { no:2,  theme:'nv', name:'แถบหัวส้ม',           ink:'มาก',  note:'แถบส้มเต็มความกว้างด้านบนใส่ <b>NEW</b> + ช่วงวัน · ตัวป้ายน้ำเงิน ราคาโปรเป็นตัวเลขส้ม' },
+  { no:3,  theme:'nv', name:'สายคาดราคา',          ink:'มาก',  note:'ริบบิ้น <b>NEW</b> ปลายหางเหยี่ยว · แถบส้มพาดเต็มความกว้างหลังแถวราคา' },
+  { no:4,  theme:'nv', name:'ขอบฟันปลา',           ink:'มาก',  note:'ครึ่งบนน้ำเงิน ครึ่งล่างส้มขอบฟันปลา · ราคาและบาร์โค้ดอยู่บนพื้นส้ม', deco: SVG(`<polygon style="fill:var(--or)" points="${saw}"/>`) },
+  { no:5,  theme:'nv', name:'ราคาในดาวระเบิด',     ink:'มาก',  note:'ราคาโปรอยู่ในดาวระเบิดสีส้ม (starburst) · <b>NEW</b> เป็นกรอบเส้นส้ม',
+    promoDeco: SVG(`<polygon style="fill:var(--or)" points="${starPoints(85, 75.5, 84, 60, 14)}"/>`) },
+  { no:6,  theme:'nv', name:'แถบข้างแนวตั้ง',      ink:'มาก',  note:'แถบส้มแคบทางซ้าย ตัวอักษร <b>NEW</b> หมุนแนวตั้ง · ราคามีเส้นใต้ส้ม' },
+  { no:7,  theme:'nv', name:'ตั๋ว + ก้อนตั๋วส้ม',   ink:'มาก',  note:'ตั๋ว/คูปอง มีรอยบากสองข้างและเส้นประตัดตั๋ว · ก้อนส้มด้านล่างรองบาร์โค้ด', deco: SVG(`<rect y="106" width="170" height="45" style="fill:var(--or)"/><line x1="8" y1="106" x2="162" y2="106" style="stroke:var(--nv-d);stroke-width:1.1;stroke-dasharray:3 2.2"/><circle cx="0" cy="106" r="5.5" fill="#fff"/><circle cx="170" cy="106" r="5.5" fill="#fff"/>`) },
+  { no:8,  theme:'nv', name:'กรอบคู่ + แท็บ NEW',   ink:'มาก',  note:'กรอบส้มนอก น้ำเงินใน · แท็บ <b>NEW</b> ห้อยจากขอบบน', deco:'<div style="position:absolute;inset:.1cm;background:var(--nv);border-radius:.12cm"></div>' },
+  { no:9,  theme:'nv', name:'ป้ายแท็ก',            ink:'มาก',  note:'ราคาโปรเป็นป้ายแท็กส้มมีรูร้อยเชือก · <b>NEW</b> กรอบเส้นส้ม' },
+  { no:10, theme:'nv', name:'ไล่สีพระอาทิตย์ตก',    ink:'มาก',  note:'ไล่สีน้ำเงิน → ส้ม ตัวหนังสือขาว · ราคาในแคปซูลขาว (ถ้าต้องการลายเรียบกว่า ดูแบบ 01)' },
+  { no:11, theme:'wh', name:'แถบส้มบนสุด',         ink:'น้อย',  note:'พื้นขาว แถบส้มด้านบนใส่ <b>NEW</b> ตัวใหญ่ · ราคาเป็นตัวเลขส้มเข้ม ขอบล่างส้มบาง' },
+  { no:12, theme:'wh', name:'ครึ่งล่างส้มทึบ',      ink:'กลาง', note:'บล็อกส้มทึบครึ่งล่างรองราคา · วงกลม <b>NEW</b> มุมขวาบน' },
+  { no:13, theme:'wh', name:'กรอบมนหนา + สติกเกอร์', ink:'กลาง', note:'กรอบส้มหนามุมมน · สติกเกอร์ <b>NEW</b> เอียง −8° คาบมุม' },
+  { no:14, theme:'wh', name:'ดาว NEW! ข้างราคา',    ink:'น้อย',  note:'ดาวระเบิด <b>NEW!</b> ซ้ายแถวราคา · ราคาโปรอยู่ในพิลส้มมุมมน',
+    newDeco: SVG(`<polygon style="fill:var(--or)" points="${starPoints(85, 75.5, 84, 64, 12)}"/>`) },
+  { no:15, theme:'wh', name:'แถบข้างส้ม + ตัวเลขมีขอบ', ink:'น้อย', note:'แถบส้มแนวตั้ง <b>NEW</b> · ตัวเลขราคาส้มขอบน้ำเงินแบบสติกเกอร์' },
+  { no:16, theme:'wh', name:'สามเหลี่ยมมุมขวา',     ink:'น้อย',  note:'สามเหลี่ยมส้มมุมขวาบน <b>NEW</b> ตามแนวเฉียง · ราคามีเส้นใต้ส้ม', deco: SVG('<polygon points="134,0 170,0 170,36" style="fill:var(--or-d)"/>'), newFree:true },
+  { no:17, theme:'wh', name:'กรอบคูปองเส้นประ',     ink:'น้อย',  note:'กรอบเส้นประสีส้ม มีสัญลักษณ์กรรไกรตัดคูปอง · <b>NEW</b> เป็นพิลเส้นประ', deco:'<div class="cp"></div>' + SCISSORS },
+  { no:18, theme:'wh', name:'คลื่นส้มด้านล่าง',     ink:'กลาง', note:'คลื่นสีส้มด้านล่าง บาร์โค้ดบนแผ่นขาว · ส่วนบนโล่ง ชื่อเห็นชัด', deco: SVG('<path style="fill:var(--or)" d="M0,104 C28,92 58,112 92,102 C125,92 150,108 170,98 L170,151 L0,151 Z"/>') },
+  { no:19, theme:'wh', name:'มินิมอล + ไฮไลต์',     ink:'น้อยที่สุด', note:'ขอบส้มบาง พื้นขาวล้วน · ไฮไลต์ส้มอ่อนหลังตัวเลขราคา — ประหยัดหมึกที่สุด' },
+  { no:20, theme:'wh', name:'วงกลมราคาด้านขวา',     ink:'น้อย',  note:'ราคาโปรอยู่ในวงกลมส้ม ชื่อเต็มความกว้างด้านบน · <b>ตัวเลขเล็กลงเมื่อราคา 4 หลัก</b>' },
+];
+
+const esc = (s) => String(s).replace(/[<>&"]/g, m => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;' }[m]));
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+/* ป้าย 1 ใบ — โครง DOM เดียวกันทุกแบบ ต่างกันที่ CSS (.vN) กับลายตกแต่ง */
+function buildLabel(d, s) {
+  const isText = !!s.text;
+  const m = isText ? null : fmtMoney(s.promo);
+  const o = fmtMoney(s.old);
+  const promo = isText
+    ? `<span class="pl-promo is-text">${d.promoDeco || ''}${esc(s.text)}</span>`
+    : `<span class="pl-promo" style="--pf:${pricePt(m)}pt">${d.promoDeco || ''}<span class="cur">฿</span><b class="hl">${m.int}</b>${m.dec ? `<i class="dec">${m.dec}</i>` : ''}</span>`;
+  return el(`<div class="pl v${d.no}">
+    <div class="pl-deco">${d.deco || ''}</div>
+    <div class="pl-head">
+      <span class="pl-new">${d.newDeco || ''}<span>${d.no === 14 ? 'NEW!' : 'NEW'}</span></span>
+      <span class="pl-period">${esc(s.period)}</span>
+    </div>
+    <div class="pl-body">
+      <div class="pl-nameRow"><div class="pl-name">${esc(s.name)}</div></div>
+      <div class="pl-prices">
+        <span class="pl-left"><span class="pl-old"><s>฿${o.int}${o.dec}</s></span><span class="pl-unit">ต่อ${esc(s.unit)}</span></span>
+        ${promo}
+      </div>
+    </div>
+    <div class="pl-foot"><div class="pl-bar"><div class="bars"></div><span class="num">${esc(s.sku)} · ${esc(s.barcode)}</span></div></div>
+  </div>`);
+}
+
+/* วัดจริง: ชื่อไม่ถูกตัด · ไม่ล้นป้าย · ชื่อ/ราคา/แผ่นบาร์โค้ดไม่ทับกัน · บาร์โค้ดกว้างเต็ม 3.28 cm และอยู่ในป้าย · มีคำ NEW */
+function measure(label, d) {
+  const z = zoom, box = label.getBoundingClientRect();
+  const r = (sel) => { const e = label.querySelector(sel); return e ? e.getBoundingClientRect() : null; };
+  const inside = (a) => a && a.left >= box.left - .6 && a.right <= box.right + .6 && a.top >= box.top - .6 && a.bottom <= box.bottom + .6;
+  const hit = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.2;
+  const nameEl = label.querySelector('.pl-name');
+  const nameClipped = nameEl.scrollHeight > nameEl.clientHeight + 1;
+  const name = r('.pl-name'), promo = r('.pl-promo'), old = r('.pl-old'), unit = r('.pl-unit'), bar = r('.pl-bar'), bars = r('.pl-bar .bars'), nw = r('.pl-new'), period = r('.pl-period');
+  const parts = [name, promo, old, unit, bar, period].concat(d.newFree ? [] : [nw]);
+  const out = parts.some(p => p && !inside(p));
+  const overlap = hit(name, promo) || hit(name, old) || hit(name, unit) || hit(name, bar) || hit(promo, bar) || hit(old, bar) || hit(unit, bar) || hit(promo, old) || hit(promo, unit)
+    || (!d.newFree && (hit(nw, name) || hit(nw, promo) || hit(nw, old) || hit(nw, unit) || hit(nw, period)));
+  const barOk = bars && Math.abs(bars.width / z - 3.28 * 37.7953) < 1.2 && inside(bars);
+  const hasNew = /NEW/.test(label.textContent);
+  const ok = !nameClipped && !out && !overlap && barOk && hasNew;
+  return { ok, nameClipped, out, overlap, barOk, hasNew };
+}
+
+const grid = document.getElementById('grid');
+const cards = [];
+DESIGNS.forEach(d => {
+  const card = el(`<div class="card" data-theme="${d.theme}">
+    <div class="card-head">
+      <span class="card-no">${String(d.no).padStart(2, '0')}</span>
+      <span class="card-name">${d.name}</span>
+      <span class="chip ${d.theme}">${d.theme === 'nv' ? 'ส้ม-น้ำเงิน' : 'ส้ม-ขาว'}</span>
+      <span class="chip ink">หมึก ${d.ink}</span>
+      <span class="fit-badge"></span>
+    </div>
+    <p class="card-note">${d.note}</p>
+    <div class="stage"><div class="scaler"></div></div>
+  </div>`);
+  grid.appendChild(card);
+  cards.push({ d, card, scaler: card.querySelector('.scaler'), badge: card.querySelector('.fit-badge') });
+});
+
+let current = SAMPLES[0], zoom = 2, onlyFit = false, theme = 'all';
+
+function render() {
+  document.body.style.setProperty('--z', zoom);
+  for (const c of cards) {
+    c.scaler.innerHTML = '';
+    c.scaler.appendChild(buildLabel(c.d, current));
+    c.scaler.style.transform = `scale(${zoom})`;
+    c.scaler.style.width = '4.5cm'; c.scaler.style.height = '4cm';
+    c.card.querySelector('.stage').style.height = `calc(4cm * ${zoom} + 24px)`;
+  }
+  requestAnimationFrame(() => {
+    for (const c of cards) {
+      const m = measure(c.scaler.querySelector('.pl'), c.d);
+      c.badge.className = 'fit-badge ' + (m.ok ? 'is-fit' : 'is-over');
+      c.badge.textContent = m.ok ? '✅ ผ่านครบ' : m.nameClipped ? '⚠️ ชื่อถูกตัด' : m.out ? '⚠️ ล้นออกนอกป้าย' : m.overlap ? '⚠️ ซ้อนทับกัน' : !m.barOk ? '⚠️ บาร์โค้ดไม่ครบ' : '⚠️ ไม่มีคำ NEW';
+      c.card.dataset.fit = m.ok ? '1' : '0';
+    }
+    applyFilter();
+  });
+}
+
+function applyFilter() {
+  for (const c of cards) {
+    const hideTheme = theme !== 'all' && c.d.theme !== theme;
+    const hideFit = onlyFit && c.card.dataset.fit !== '1';
+    c.card.style.display = (hideTheme || hideFit) ? 'none' : '';
+  }
+}
+
+const sel = document.getElementById('sample');
+SAMPLES.forEach((s, i) => sel.appendChild(el(`<option value="${i}">${esc(s.label)}</option>`)));
+sel.addEventListener('change', () => { current = SAMPLES[Number(sel.value)]; render(); });
+document.querySelectorAll('.ctrl button[data-z]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.ctrl button[data-z]').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); zoom = Number(b.dataset.z); render();
+}));
+document.querySelectorAll('.ctrl button[data-t]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.ctrl button[data-t]').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); theme = b.dataset.t; applyFilter();
+}));
+document.getElementById('only-fit').addEventListener('click', (e) => {
+  onlyFit = !onlyFit; e.target.classList.toggle('on', onlyFit);
+  e.target.textContent = onlyFit ? 'แสดงทุกแบบ' : 'แสดงเฉพาะแบบที่ผ่าน'; applyFilter();
+});
+
+/* ตารางสรุป — ไล่ทุกตัวอย่าง × ทุกแบบแล้ววัดจริง (ไม่ได้กรอกผลไว้ล่วงหน้า) */
+function buildSummary() {
+  const keep = current;
+  const results = SAMPLES.map(s => { current = s; render(); return cards.map(c => measure(c.scaler.querySelector('.pl'), c.d).ok); });
+  current = keep; render();
+  const t = document.getElementById('summary');
+  const head = `<thead><tr><th>ตัวอย่างทดสอบ</th>${DESIGNS.map(d => `<th title="${esc(d.name)}">${d.no}</th>`).join('')}</tr></thead>`;
+  const body = `<tbody>${SAMPLES.map((s, i) => `<tr><td>${esc(s.label)}</td>${results[i].map(ok => `<td class="${ok ? 'yes' : 'no'}">${ok ? '✅' : '✕'}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const totals = DESIGNS.map((_, j) => results.filter(r => r[j]).length);
+  const foot = `<tfoot><tr><td>ผ่านกี่ตัวอย่าง (จาก ${SAMPLES.length})</td>${totals.map(n => `<td>${n}</td>`).join('')}</tr></tfoot>`;
+  t.innerHTML = head + body + foot;
+  window.__summary = { totals, results };
+}
+
+render();
+document.fonts.ready.then(() => { render(); buildSummary(); window.__ready = true; });
+</script>
+</body>
+</html>

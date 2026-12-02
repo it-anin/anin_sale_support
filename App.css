@@ -164,6 +164,23 @@ body {
   min-height: 66px;
 }
 
+/* จอแคบ (< 700px): 8 ปุ่ม × 72px + ช่องไฟ = 660px กว้างกว่าจอมือถือ — เดิมแถวถูกจัดกลางแล้วซ่อนส่วนที่ล้นทั้งสองข้าง
+   (.hero-header เป็น overflow-x: hidden) ทำให้ปุ่มซ้ายสุด/ขวาสุด (Price, Pending, Promotion) กดไม่ได้เลยบนมือถือ
+   → ให้แถวเลื่อนแนวนอนได้ เริ่มจากปุ่มแรก · ค่าเดียวกับที่ Edit Price ใช้บนมือถืออยู่แล้ว (editprice/EditPricePage.css)
+   padding/margin ติดลบเว้นที่ให้เงาปุ่มไม่โดนตัด โดยไม่ทำให้ความสูงรวมของ hero เปลี่ยน */
+@media (max-width: 700px) {
+  .search-nav-row {
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: thin;
+    height: 88px;
+    min-height: 88px;
+    padding: 6px 0 16px;
+    margin: -6px auto -16px;
+  }
+}
+
 /* กล่องค้นหาที่ย้ายลงมาอยู่เหนือตาราง */
 .table-search-row {
   max-width: 800px;

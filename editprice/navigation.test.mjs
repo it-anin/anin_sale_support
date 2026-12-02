@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(readFileSync(new URL('../pageAccess.tsx', im
 const exports = {};
 vm.runInNewContext(compiled, { exports, require: createRequire(import.meta.url) });
 const { PageNavRow, DEFAULT_VISIBILITY, PageVisibilityContext, PurchasingNavigationContext, PageNotificationContext } = exports;
-const handlers = Object.fromEntries(['pricetag', 'druglabel', 'stockcheck', 'customerhistory', 'outbound', 'salesupport', 'pendingdocs'].map(id => [id, () => {}]));
+const handlers = Object.fromEntries(['pricetag', 'druglabel', 'stockcheck', 'customerhistory', 'outbound', 'salesupport', 'pendingdocs', 'promotion'].map(id => [id, () => {}]));
 
 function navigation(purchasing, current = 'pricetag', visibility = {}) {
   return renderToStaticMarkup(createElement(PageVisibilityContext.Provider, { value: { ...DEFAULT_VISIBILITY, ...visibility } },
@@ -21,11 +21,11 @@ function navigation(purchasing, current = 'pricetag', visibility = {}) {
       createElement(PageNotificationContext.Provider, { value: { salesupport: 2 } }, createElement(PageNavRow, { current, handlers })))));
 }
 
-test('purchasing sees Edit Price in exactly the Label slot on every allowed page, with seven buttons', () => {
+test('purchasing sees Edit Price in exactly the Label slot on every allowed page, with eight buttons', () => {
   for (const current of ['pricetag', 'stockcheck', 'salesupport', 'editprice']) {
     const html = navigation(true, current, { editprice: true, druglabel: false });
     const labels = [...html.matchAll(/class="page-nav-label">([^<]+)/g)].map(match => match[1]);
-    assert.deepEqual(labels, ['Price', 'Edit Price', 'Stock', 'Customer', 'Outbound', 'Support', 'Pending']);
+    assert.deepEqual(labels, ['Price', 'Edit Price', 'Stock', 'Customer', 'Outbound', 'Support', 'Pending', 'Promotion']);
     const editButton = html.match(/<button[^>]+title="เปรียบเทียบและปรับราคา"[^>]*>/)?.[0];
     assert.ok(editButton);
     assert.ok(!editButton.includes('disabled'));

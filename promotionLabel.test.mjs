@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { transformWithEsbuild } from 'vite';
+
+const tsPath = fileURLToPath(new URL('./promotionLabel.ts', import.meta.url));
+const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
+const {
+  buildPromotionLabelHtml, buildPromotionSheetHtml, escapeHtml, priceFontPt, textFontPt,
+  PROMOTION_LABEL_CSS, PROMOTION_PRINT_PAGE_CSS,
+} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const label = (extra = {}) => ({
+  name: 'Antacil 1x10 (แผง)', unit: 'แผง', sku: '100098', barcode: '8851234567890', barcodeSrc: PNG,
+  period: '1–15 ธ.ค. 69', oldPrice: '15', promoPrice: { int: '12', dec: '' }, promoText: '', ...extra,
+});
+
+test('ป้ายราคาโปร: มีคำว่า NEW · ช่วงวัน · ราคาปกติขีดฆ่า · ราคาโปร · หน่วย · รูปบาร์โค้ด · SKU+เลขบาร์โค้ด', () => {
+  const html = buildPromotionLabelHtml(label());
+  assert.ok(html.includes('<span>NEW</span>'), 'ทุกป้ายต้องมีคำว่า NEW');
+  assert.ok(html.includes('1–15 ธ.ค. 69'));
+  assert.ok(html.includes('<s>฿15</s>'));
+  assert.ok(html.includes('<b class="hl">12</b>'));
+  assert.ok(html.includes('ต่อแผง'));
+  assert.ok(html.includes('<img class="bars" src="data:image/png;base64,'));
+  assert.ok(html.includes('100098 · 8851234567890'));
+  assert.ok(!html.includes('class="dec"'), 'ราคาเต็มบาทไม่มีทศนิยม');
+  assert.ok(html.includes('style="--pf:26pt"'));
+});
+
+test('ราคามีสตางค์: แสดงทศนิยมเล็ก และลดขนาดตัวเลขตามจำนวนหลัก', () => {
+  const html = buildPromotionLabelHtml(label({ promoPrice: { int: '1,099', dec: '.75' }, oldPrice: '1,290.50' }));
+  assert.ok(html.includes('<b class="hl">1,099</b><i class="dec">.75</i>'));
+  assert.ok(html.includes('<s>฿1,290.50</s>'));
+  assert.ok(html.includes('style="--pf:17pt"'));
+});
+
+test('priceFontPt: 26/21/17/14pt ตามจำนวนหลัก (ตรงกับที่วัดในแกลเลอรี) — เครื่องหมายจุลภาคนับ 0.4 หลัก ทศนิยมนับ 1.3 หลัก', () => {
+  assert.equal(priceFontPt('12', ''), 26);
+  assert.equal(priceFontPt('999', ''), 26);
+  assert.equal(priceFontPt('49', '.50'), 21, '2 + 1.3 = 3.3 หลัก');
+  assert.equal(priceFontPt('4,290', ''), 21, '4 + 0.4 = 4.4 หลัก');
+  assert.equal(priceFontPt('1,099', '.75'), 17, '4 + 0.4 + 1.3 = 5.7 หลัก — ราคา 4 หลักมีสตางค์ที่ผ่านการวัดในแกลเลอรี');
+  assert.equal(priceFontPt('12,345', ''), 17);
+  assert.equal(priceFontPt('12,345', '.50'), 14);
+  assert.equal(priceFontPt('123,456', ''), 14);
+});
+
+test('โปรแบบข้อความ: ใช้ .is-text และขนาดตามความยาว · ไม่มีเครื่องหมาย ฿ ของราคาโปร', () => {
+  const html = buildPromotionLabelHtml(label({ promoPrice: null, promoText: 'ซื้อ 2 แถม 1' }));
+  assert.ok(html.includes('<span class="pl-promo is-text" style="--pf:11pt">ซื้อ 2 แถม 1</span>'));
+  assert.ok(!html.includes('class="cur"'));
+  assert.equal(textFontPt('ซื้อครบ 500 ลด 50'), 11, 'ตัวอย่างที่วัดในแกลเลอรี (11pt 2 บรรทัด) ต้องไม่ถูกลดขนาด');
+  assert.equal(textFontPt('x'.repeat(26)), 11);
+  assert.equal(textFontPt('x'.repeat(27)), 9);
+  assert.equal(textFontPt('x'.repeat(40)), 9);
+  assert.equal(textFontPt('x'.repeat(41)), 7.5);
+  assert.equal(textFontPt('x'.repeat(57)), 6.5);
+});
+
+test('ข้อมูลที่ไม่มี: ไม่วาดราคาขีดฆ่า/หน่วย/รูปบาร์โค้ด แต่ยังมีป้ายครบ (NEW, ชื่อ, ราคาโปร, SKU)', () => {
+  const html = buildPromotionLabelHtml(label({ oldPrice: '', unit: '', barcode: '', barcodeSrc: '' }));
+  assert.ok(!html.includes('pl-old'));
+  assert.ok(!html.includes('pl-unit'));
+  assert.ok(!html.includes('<img'));
+  assert.ok(html.includes('<span class="num">100098</span>'));
+  assert.ok(html.includes('NEW') && html.includes('class="pl-name"') && html.includes('class="pl-promo"'));
+});
+
+test('กัน HTML injection: ทุกค่าที่มาจากข้อมูลถูก escape (ชื่อ/หน่วย/SKU/ข้อความโปร/ช่วงวัน/เลขบาร์โค้ด)', () => {
+  const evil = '<img src=x onerror=alert(1)>"&\'';
+  const html = buildPromotionLabelHtml(label({ name: evil, unit: evil, sku: evil, barcode: evil, promoPrice: null, promoText: evil, period: evil, oldPrice: evil }));
+  assert.ok(!html.includes('<img src=x'), 'ต้องไม่มี tag ที่ฝังมาจากข้อมูล');
+  assert.ok(!/onerror=alert\(1\)>/.test(html.replace(/&lt;img src=x onerror=alert\(1\)&gt;/g, '')));
+  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;&quot;&amp;&#39;'));
+  assert.equal(escapeHtml(null), '');
+  assert.equal(escapeHtml(undefined), '');
+  assert.equal(escapeHtml(5), '5');
+});
+
+test('รูปบาร์โค้ดรับเฉพาะ data URL ของรูป — ค่าอื่นไม่ถูกใส่ใน src', () => {
+  for (const bad of ['javascript:alert(1)', 'https://evil.example/x.png', 'data:text/html;base64,PHNjcmlwdD4=', 'data:image/png;base64,AAAA"onerror="x', '//evil/x.png']) {
+    assert.ok(!buildPromotionLabelHtml(label({ barcodeSrc: bad })).includes('<img'), bad);
+  }
+  assert.ok(buildPromotionLabelHtml(label({ barcodeSrc: 'data:image/jpeg;base64,/9j/4AAQ' })).includes('<img'));
+});
+
+test('CSS ตัวป้าย: ไม่มี @page (inject ในหน้าหลักได้) · ไม่ชนคลาส FROZEN ของป้ายราคา · บาร์โค้ดสูง .82cm + quiet zone .27cm', () => {
+  assert.ok(!PROMOTION_LABEL_CSS.includes('@page'), '@page ในเอกสารหลักจะไปทับการพิมพ์ของหน้า Price');
+  assert.ok(!PROMOTION_LABEL_CSS.includes('@media print'));
+  for (const frozen of ['.lbl-', '.label-print', '.print-only', '.label-preview', '.live-preview-panel']) {
+    assert.ok(!PROMOTION_LABEL_CSS.includes(frozen), `ห้ามแตะ ${frozen}`);
+    assert.ok(!PROMOTION_PRINT_PAGE_CSS.includes(frozen), `ห้ามแตะ ${frozen}`);
+  }
+  assert.match(PROMOTION_LABEL_CSS, /\.pl\{[^}]*width:4\.5cm;height:4cm/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-bar \.bars\{[^}]*height:\.82cm/, 'ห้ามลดความสูงบาร์โค้ด (แท่งแคบสุดต้อง ≥ 0.19 มม.)');
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-bar\{[^}]*padding:\.03cm \.27cm \.035cm/);
+  assert.match(PROMOTION_LABEL_CSS, /print-color-adjust:exact/);
+  assert.match(PROMOTION_LABEL_CSS, /-webkit-print-color-adjust:exact/);
+});
+
+test('CSS หน้าพิมพ์: A4 แนวนอน margin .5cm (เท่าหน้า Price) · รีเซ็ต margin ของ body · พิมพ์พื้นสีโดยไม่ต้องติ๊ก Background graphics', () => {
+  assert.match(PROMOTION_PRINT_PAGE_CSS, /@page\{size:A4 landscape;margin:\.5cm\}/);
+  assert.match(PROMOTION_PRINT_PAGE_CSS, /html,body\{margin:0;padding:0/);
+  assert.match(PROMOTION_PRINT_PAGE_CSS, /print-color-adjust:exact/);
+  assert.match(PROMOTION_PRINT_PAGE_CSS, /\.sheet\{display:flex;flex-wrap:wrap/);
+});
+
+test('buildPromotionSheetHtml: เอกสารเต็ม — doctype, ฟอนต์, CSS หน้าพิมพ์ก่อนตัวป้าย, ป้ายครบทุกใบตามลำดับ', () => {
+  const fonts = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">';
+  const labels = ['<div class="pl">A</div>', '<div class="pl">B</div>', '<div class="pl">C</div>'];
+  const html = buildPromotionSheetHtml(labels, fonts);
+  assert.ok(html.startsWith('<!doctype html><html lang="th"><head><meta charset="UTF-8">'));
+  assert.ok(html.includes(fonts));
+  assert.ok(html.indexOf('@page') < html.indexOf('.pl-bar'));
+  assert.ok(html.includes('<div class="sheet"><div class="pl">A</div><div class="pl">B</div><div class="pl">C</div></div>'));
+  assert.ok(html.endsWith('</body></html>'));
+  assert.ok(buildPromotionSheetHtml([], '').includes('<div class="sheet"></div>'));
+});

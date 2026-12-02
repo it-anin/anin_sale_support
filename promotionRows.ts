@@ -1,0 +1,314 @@
+/**
+ * ตรรกะบริสุทธิ์ของหน้า Promotion (เพิ่ม 2026-12-01) — ช่วงวัน, จัดกลุ่ม, ค้นหา, รูปแบบราคา/วันที่, ตะกร้าป้าย
+ *
+ * ไฟล์นี้ต้องไม่ import อะไร: เทสต์โหลดผ่าน esbuild เป็น data: URL (แบบเดียวกับ priceSyncHealth.ts)
+ *
+ * ⚠️ "วันนี้" ทุกที่ = วันที่เวลาไทย (UTC+7) ไม่ใช่วันของเครื่องผู้ใช้ — โปรหมดตอนเที่ยงคืนเวลาไทย
+ *    (beg_date/end_date เป็นวันที่ล้วนไม่มีเวลา เทียบเป็นข้อความ YYYY-MM-DD ได้ตรง ๆ)
+ */
+
+/** 1 แถวของ view v_promotion_items = โปร × สินค้า × หน่วย (ราคาปกติ/บาร์โค้ดมาจาก products ผ่าน view) */
+export interface PromotionItem {
+  sys_promotion_id: number;
+  sys_item_id: number;
+  sys_unit_id: number;
+  promo_code: string | null;
+  promo_name: string | null;
+  beg_date: string;
+  end_date: string;
+  wizard_id: number | null;
+  result_type: string | null;
+  priority_no: number | null;
+  sku: string;
+  item_name: string | null;
+  unit: string | null;
+  buy_qty: number | null;
+  free_qty: number | null;
+  limit_qty: number | null;
+  promo_price: number | null;
+  promo_text: string | null;
+  every_day: boolean | null;
+  all_branch: boolean | null;
+  all_member: boolean | null;
+  notify_at: string;
+  barcode: string | null;
+  price: number | null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** วันที่ (YYYY-MM-DD) ตามเวลาไทย */
+export function bangkokToday(now: number | Date = Date.now()): string {
+  const ms = typeof now === 'number' ? now : now.getTime();
+  return new Date(ms + BANGKOK_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** อยู่ในช่วงโปรหรือไม่ — นับทั้งวันเริ่มและวันสิ้นสุด (สิ้นสุด 31 ธ.ค. = ยังแสดงตลอดวันที่ 31 หายตอน 00:00 ของ 1 ม.ค.) */
+export function isInRange(item: { beg_date: string; end_date: string }, today: string): boolean {
+  return item.beg_date <= today && today <= item.end_date;
+}
+
+/** ใหม่ = เวลา notify_at ของแถวมาหลังจากที่โปรไฟล์นี้กดรับทราบครั้งล่าสุด (seenMs = 0 ถ้าไม่เคยกด) */
+export function isNewItem(item: { notify_at: string }, seenMs: number): boolean {
+  const notified = Date.parse(item.notify_at);
+  return Number.isFinite(notified) && notified > seenMs;
+}
+
+export const promotionKey = (item: Pick<PromotionItem, 'sys_promotion_id' | 'sys_item_id' | 'sys_unit_id'>): string =>
+  `${item.sys_promotion_id}:${item.sys_item_id}:${item.sys_unit_id}`;
+
+function parseDay(value: string): { y: number; m: number; d: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const y = Number(match[1]), m = Number(match[2]), d = Number(match[3]);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return { y, m, d };
+}
+
+/** จำนวนวันที่เหลือหลังวันนี้ (0 = วันนี้เป็นวันสุดท้าย) · วันที่ผิดรูป → null */
+export function daysLeft(endDate: string, today: string): number | null {
+  const end = parseDay(endDate), now = parseDay(today);
+  if (!end || !now) return null;
+  return Math.round((Date.UTC(end.y, end.m - 1, end.d) - Date.UTC(now.y, now.m - 1, now.d)) / DAY_MS);
+}
+
+export function describeDaysLeft(days: number | null): string {
+  if (days === null) return '';
+  if (days <= 0) return 'สิ้นสุดวันนี้';
+  return `เหลือ ${days} วัน`;
+}
+
+const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const beYear2 = (y: number) => String((y + 543) % 100).padStart(2, '0');
+
+/**
+ * ช่วงวันของโปรบนป้าย/หัวกลุ่ม (พ.ศ. 2 หลัก) — ย่อให้สั้นที่สุดเท่าที่ไม่กำกวม
+ * 1–15 ธ.ค. 69 · 20 ธ.ค. – 10 ม.ค. 70 → "20 ธ.ค. 69 – 10 ม.ค. 70" · วันเดียว "1 ธ.ค. 69"
+ */
+export function formatPromoRange(beg: string, end: string): string {
+  const b = parseDay(beg), e = parseDay(end);
+  if (!b || !e) return `${beg} – ${end}`;
+  const bm = THAI_MONTHS[b.m - 1], em = THAI_MONTHS[e.m - 1];
+  if (b.y === e.y && b.m === e.m) {
+    return b.d === e.d ? `${b.d} ${bm} ${beYear2(b.y)}` : `${b.d}–${e.d} ${bm} ${beYear2(b.y)}`;
+  }
+  if (b.y === e.y) return `${b.d} ${bm} – ${e.d} ${em} ${beYear2(b.y)}`;
+  return `${b.d} ${bm} ${beYear2(b.y)} – ${e.d} ${em} ${beYear2(e.y)}`;
+}
+
+/**
+ * รูปแบบราคาเป็นบาท: ทศนิยมแสดงเฉพาะเมื่อไม่ใช่ .00 (15 → "15", 1099.75 → "1,099.75")
+ * ⚠️ ไม่ใช้ Math.floor แบบป้ายราคาหน้า Price — ราคาโปรมีสตางค์ได้ (49.50 ตัดเป็น 49 = ป้ายผิด)
+ */
+export function formatMoney(value: number): { int: string; dec: string; text: string } {
+  const [rawInt, rawDec] = Number(value).toFixed(2).split('.');
+  const int = Number(rawInt).toLocaleString('en-US');
+  const dec = rawDec === '00' ? '' : `.${rawDec}`;
+  return { int, dec, text: `${int}${dec}` };
+}
+
+// รูปแบบโปรที่รายงาน R17.101/R17.103 ถอดรหัสได้ (PROWIZARDID) — ที่เหลือแสดงเป็น "รูปแบบ N"
+const WIZARD_NAMES: Record<number, string> = {
+  11: 'ซื้อสินค้า ครบมูลค่า',
+  12: 'ซื้อสินค้า ครบมูลค่า ตามช่วง',
+  13: 'ซื้อสินค้า ครบมูลค่า ตาม Item',
+  21: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม',
+  22: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม ตามช่วง',
+  23: 'ซื้อสินค้า ครบจำนวน ตาม Item',
+};
+export function wizardName(id: number | null | undefined): string {
+  if (id == null) return '';
+  return WIZARD_NAMES[id] ?? `รูปแบบ ${id}`;
+}
+
+// ── ข้อความแบนเนอร์ "ตรวจโปรโมชั่นล้มเหลว" (ตัดสินด้วย evaluatePriceSync ใน priceSyncHealth.ts — ใช้ชนิดโครงเดียวกัน) ──
+export interface PromotionSyncProblemLike { kind: 'error' | 'stale'; since: string | null }
+
+function formatThaiTime(iso: string): string {
+  return new Date(iso).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
+}
+function elapsedText(ms: number): string {
+  const days = Math.floor(ms / DAY_MS);
+  if (days >= 1) return `${days} วัน`;
+  return `${Math.max(1, Math.floor(ms / (60 * 60 * 1000)))} ชั่วโมง`;
+}
+
+/** รายละเอียดสำหรับ tooltip ของแถบเตือน — ตัวแถบเองแสดงแค่ข้อความสั้น */
+export function describePromotionProblem(problem: PromotionSyncProblemLike, now: number = Date.now()): string {
+  const advice = 'ข้อมูลโปรโมชั่นที่เห็นอาจไม่ใช่ล่าสุด · แจ้งผู้ดูแลระบบ';
+  if (problem.kind === 'error') {
+    const when = problem.since && Number.isFinite(Date.parse(problem.since)) ? ` (${formatThaiTime(problem.since)})` : '';
+    return `รอบตรวจโปรโมชั่นล่าสุดล้มเหลว${when} — ${advice}`;
+  }
+  const checked = Date.parse(problem.since ?? '');
+  if (!Number.isFinite(checked)) return `ยังไม่เคยตรวจโปรโมชั่นสำเร็จ — ${advice}`;
+  return `ไม่ได้ตรวจโปรโมชั่นมาแล้ว ${elapsedText(now - checked)} (ตรวจสำเร็จล่าสุด ${formatThaiTime(problem.since as string)}) — ${advice}`;
+}
+
+export type PromoValue =
+  | { kind: 'price'; price: number }
+  | { kind: 'text'; text: string }
+  | { kind: 'none' };
+
+/** สิ่งที่ลงช่อง Promotion และป้าย — ราคามาก่อนข้อความ · ไม่มีทั้งคู่ = ปริ้นไม่ได้ (ห้ามปล่อยป้ายว่าง) */
+export function promoValue(item: Pick<PromotionItem, 'promo_price' | 'promo_text'>): PromoValue {
+  if (typeof item.promo_price === 'number' && Number.isFinite(item.promo_price)) return { kind: 'price', price: item.promo_price };
+  const text = (item.promo_text ?? '').trim();
+  return text ? { kind: 'text', text } : { kind: 'none' };
+}
+
+export const canPrint = (item: Pick<PromotionItem, 'promo_price' | 'promo_text'>): boolean => promoValue(item).kind !== 'none';
+
+export interface PromotionWarning {
+  code: 'price-not-lower' | 'no-barcode' | 'no-price' | 'no-unit' | 'not-all-branch' | 'not-every-day' | 'not-all-member';
+  /** warn = ควรตรวจก่อนพิมพ์ · info = ข้อมูลประกอบ */
+  level: 'warn' | 'info';
+  text: string;
+}
+
+export function itemWarnings(item: PromotionItem): PromotionWarning[] {
+  const out: PromotionWarning[] = [];
+  const promo = promoValue(item);
+  if (promo.kind === 'price' && item.price != null && promo.price >= item.price) {
+    out.push({ code: 'price-not-lower', level: 'warn', text: 'ราคาโปรไม่ต่ำกว่าราคาปกติ — ตรวจสอบก่อนพิมพ์' });
+  }
+  if (!item.barcode) out.push({ code: 'no-barcode', level: 'warn', text: 'ไม่พบบาร์โค้ดของสินค้า/หน่วยนี้ในตารางสินค้า — ป้ายจะไม่มีบาร์โค้ด' });
+  if (item.price == null) out.push({ code: 'no-price', level: 'warn', text: 'ไม่พบราคาปกติในตารางสินค้า — ป้ายจะไม่มีราคาขีดฆ่า' });
+  if (item.sys_unit_id === 0) out.push({ code: 'no-unit', level: 'info', text: 'โปรนี้ไม่ระบุหน่วยสินค้า' });
+  if (item.all_branch === false) out.push({ code: 'not-all-branch', level: 'info', text: 'โปรนี้ใช้เฉพาะบางสาขา' });
+  if (item.every_day === false) out.push({ code: 'not-every-day', level: 'info', text: 'โปรนี้ใช้เฉพาะบางวันของสัปดาห์' });
+  if (item.all_member === false) out.push({ code: 'not-all-member', level: 'info', text: 'โปรนี้เฉพาะสมาชิกบางกลุ่ม' });
+  return out;
+}
+
+/** ข้อเท็จจริงจาก ProMaxx ที่ใช้อธิบายแถวที่ยังไม่มีราคา/ข้อความโปร (ไม่ใช่ข้อความที่พิมพ์ได้) */
+export function describeFacts(item: Pick<PromotionItem, 'buy_qty' | 'free_qty' | 'limit_qty'>): string {
+  const parts: string[] = [];
+  if (item.buy_qty != null) parts.push(`จำนวนที่ต้องซื้อ ${item.buy_qty}`);
+  if (item.free_qty != null) parts.push(`จำนวนแถม ${item.free_qty}`);
+  if (item.limit_qty != null) parts.push(`จำกัด ${item.limit_qty}`);
+  return parts.join(' · ');
+}
+
+/** ค้นหาแบบทุกคำต้องเจอ (ไม่สนตัวพิมพ์) ใน SKU / ชื่อ / หน่วย / ชื่อ-รหัสโปร / บาร์โค้ด */
+export function matchesQuery(item: PromotionItem, query: string): boolean {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = [item.sku, item.item_name, item.unit, item.promo_name, item.promo_code, item.barcode]
+    .map(value => (value ?? '').toLowerCase()).join(' ');
+  return tokens.every(token => haystack.includes(token));
+}
+
+export interface PromotionGroup {
+  id: number;
+  code: string | null;
+  name: string | null;
+  wizardId: number | null;
+  begDate: string;
+  endDate: string;
+  priority: number | null;
+  rows: PromotionItem[];
+  newCount: number;
+}
+
+const compareNullsLast = (a: number | null, b: number | null) =>
+  a === b ? 0 : a == null ? 1 : b == null ? -1 : a - b;
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * เฉพาะแถวที่อยู่ในช่วงโปรวันนี้ + ตรงคำค้น แล้วจัดกลุ่มตามโปร
+ * เรียงกลุ่มตามความสำคัญ (PRIORITYNO ต่ำ = มาก่อน · ไม่มีค่า = ท้ายสุด) แล้วรหัสโปร · แถวในกลุ่มเรียงตาม SKU
+ * โปรที่หมดวันแล้ว (end_date < วันนี้) และโปรที่ยังไม่ถึงวันเริ่มไม่ปรากฏ — เรียกซ้ำเมื่อวันเปลี่ยนก็พอ ไม่ต้องดึงข้อมูลใหม่
+ */
+export function groupItems(items: PromotionItem[], today: string, query: string, seenMs: number): PromotionGroup[] {
+  const byPromotion = new Map<number, PromotionGroup>();
+  for (const item of items) {
+    if (!isInRange(item, today) || !matchesQuery(item, query)) continue;
+    let group = byPromotion.get(item.sys_promotion_id);
+    if (!group) {
+      group = {
+        id: item.sys_promotion_id, code: item.promo_code, name: item.promo_name, wizardId: item.wizard_id,
+        begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0,
+      };
+      byPromotion.set(item.sys_promotion_id, group);
+    }
+    group.rows.push(item);
+    if (isNewItem(item, seenMs)) group.newCount++;
+  }
+  const groups = [...byPromotion.values()];
+  for (const group of groups) {
+    group.rows.sort((a, b) => compareText(a.sku, b.sku) || a.sys_item_id - b.sys_item_id || a.sys_unit_id - b.sys_unit_id);
+  }
+  return groups.sort((a, b) => compareNullsLast(a.priority, b.priority) || a.id - b.id);
+}
+
+export interface PromotionSummary { promotions: number; rows: number; printable: number; fresh: number }
+
+export function summarize(groups: PromotionGroup[]): PromotionSummary {
+  let rows = 0, printable = 0, fresh = 0;
+  for (const group of groups) {
+    rows += group.rows.length;
+    fresh += group.newCount;
+    for (const row of group.rows) if (canPrint(row)) printable++;
+  }
+  return { promotions: groups.length, rows, printable, fresh };
+}
+
+// ── ตะกร้าป้าย (เลือกหลายรายการ + จำนวนป้ายต่อแถว) ──
+export interface PromotionCart {
+  /** คีย์แถว (promotionKey) ที่ติ๊กไว้ */
+  selected: string[];
+  /** จำนวนป้ายต่อแถว (ไม่มีคีย์ = 1) */
+  qty: Record<string, number>;
+}
+
+export const MAX_LABELS_PER_ROW = 99;
+export const EMPTY_CART: PromotionCart = { selected: [], qty: {} };
+
+export function normalizeQty(value: unknown): number {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, MAX_LABELS_PER_ROW);
+}
+
+/** อ่านค่าจาก localStorage อย่างระวัง — รูปแบบผิด/เป็นค่าอื่น = ตะกร้าว่าง ไม่ throw */
+export function parseCart(raw: string | null | undefined): PromotionCart {
+  if (!raw) return EMPTY_CART;
+  try {
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return EMPTY_CART;
+    const selected = Array.isArray(data.selected) ? [...new Set<string>(data.selected.filter((key: unknown): key is string => typeof key === 'string'))] : [];
+    const qty: Record<string, number> = {};
+    if (data.qty && typeof data.qty === 'object') {
+      for (const [key, value] of Object.entries(data.qty)) qty[key] = normalizeQty(value);
+    }
+    return { selected, qty };
+  } catch {
+    return EMPTY_CART;
+  }
+}
+
+/**
+ * ตัดคีย์ที่ไม่มีแถวอยู่ในช่วงโปรวันนี้แล้ว (หมดอายุ/ถูกลบ) — เรียก "หลังโหลดรายการสำเร็จเท่านั้น"
+ * โหลดล้มเหลวแล้วเรียกฟังก์ชันนี้ด้วยรายการว่าง = ล้างตะกร้าของผู้ใช้ทิ้งโดยไม่มีเหตุ
+ * คืนอ็อบเจ็กต์เดิมถ้าไม่มีอะไรเปลี่ยน (React จะไม่เรนเดอร์ซ้ำ)
+ */
+export function pruneCart(cart: PromotionCart, validKeys: ReadonlySet<string>): PromotionCart {
+  const selected = cart.selected.filter(key => validKeys.has(key));
+  const qtyKeys = Object.keys(cart.qty);
+  const qty: Record<string, number> = {};
+  for (const key of qtyKeys) if (validKeys.has(key)) qty[key] = cart.qty[key];
+  if (selected.length === cart.selected.length && Object.keys(qty).length === qtyKeys.length) return cart;
+  return { selected, qty };
+}
+
+/** จำนวนป้ายรวมของแถวที่ติ๊กไว้ (นับเฉพาะแถวที่ปริ้นได้) */
+export function countLabels(cart: PromotionCart, rowsByKey: ReadonlyMap<string, PromotionItem>): number {
+  let total = 0;
+  for (const key of cart.selected) {
+    const row = rowsByKey.get(key);
+    if (row && canPrint(row)) total += cart.qty[key] ?? 1;
+  }
+  return total;
+}

@@ -110,6 +110,7 @@ interface Props {
   onGoOutbound: () => void;
   onGoSaleSupport: () => void;
   onGoPendingDocs: () => void;
+  onGoPromotion: () => void;
   /** Profile.branch ของคนที่ล็อกอิน */
   userBranch?: string;
   /** คลังสินค้า / จัดซื้อ — เห็นใบค้างส่งของทุกสาขา */
@@ -117,7 +118,7 @@ interface Props {
 }
 
 export function PendingDocsPage({
-  onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGoCustomerHistory, onGoOutbound, onGoSaleSupport, onGoPendingDocs,
+  onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGoCustomerHistory, onGoOutbound, onGoSaleSupport, onGoPendingDocs, onGoPromotion,
   userBranch, canSeeAll,
 }: Props) {
   const isStoreBranch = (STORE_BRANCH_CODES as readonly string[]).includes(userBranch ?? '');
@@ -371,7 +372,7 @@ export function PendingDocsPage({
             </>
           )}
         </div>
-        <PageNavRow current="pendingdocs" handlers={{ pricetag: onGoPriceTag, druglabel: onGoDrugLabel, stockcheck: onGoStockCheck, customerhistory: onGoCustomerHistory, outbound: onGoOutbound, salesupport: onGoSaleSupport, pendingdocs: onGoPendingDocs }} />
+        <PageNavRow current="pendingdocs" handlers={{ pricetag: onGoPriceTag, druglabel: onGoDrugLabel, stockcheck: onGoStockCheck, customerhistory: onGoCustomerHistory, outbound: onGoOutbound, salesupport: onGoSaleSupport, pendingdocs: onGoPendingDocs, promotion: onGoPromotion }} />
       </div>
     </div>
   );

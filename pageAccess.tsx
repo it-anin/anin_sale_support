@@ -10,7 +10,8 @@ export type PageId =
   | 'customerhistory'
   | 'outbound'
   | 'salesupport'
-  | 'pendingdocs';
+  | 'pendingdocs'
+  | 'promotion';
 
 export interface PageNavDef {
   id: PageId;
@@ -85,6 +86,16 @@ const IconDocClock = (
   </Svg>
 );
 
+// โปรโมชั่น: เหรียญตรา + เครื่องหมาย % (ไม่ใช้รูปแท็กเพราะปุ่ม Price ใช้อยู่แล้ว กันสับสน)
+const IconPercent = (
+  <Svg>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M15.6 8.4 8.4 15.6" />
+    <circle cx="9" cy="9" r="1.35" />
+    <circle cx="15" cy="15" r="1.35" />
+  </Svg>
+);
+
 // ขอคืนเงิน: ลูกศรย้อนกลับรอบเหรียญ · ขนส่ง: จุดเริ่ม → ปักหมุดปลายทาง
 // (ไม่ใช้รูปรถบรรทุกเพราะปุ่ม Outbound ใช้อยู่แล้ว กันสับสน)
 const IconRefund = (
@@ -119,6 +130,7 @@ export const PAGE_NAV: PageNavDef[] = [
   { id: 'outbound',        icon: IconTruck, label: 'Outbound', title: 'เบิกสินค้าด่วน' },
   { id: 'salesupport',     icon: IconBell,  label: 'Support',  title: 'SaleSupport' },
   { id: 'pendingdocs',     icon: IconDocClock, label: 'Pending', title: 'เอกสารที่ยังไม่กดส่ง' },
+  { id: 'promotion',       icon: IconPercent, label: 'Promotion', title: 'โปรโมชั่น' },
 ];
 
 const EDIT_PRICE_NAV: PageNavDef = {
@@ -140,6 +152,7 @@ export const DEFAULT_VISIBILITY: PageVisibility = {
   outbound: true,
   salesupport: true,
   pendingdocs: true,
+  promotion: true,
 };
 
 export const PageVisibilityContext = createContext<PageVisibility>(DEFAULT_VISIBILITY);

@@ -3,3 +3,5 @@
 run-pending-docs-agent.bat text eol=crlf
 # Price Agent uses the same Windows wrapper requirements.
 run-price-agent.bat text eol=crlf
+# Promotion Agent uses the same Windows wrapper requirements.
+run-promotion-agent.bat text eol=crlf

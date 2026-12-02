@@ -1,0 +1,240 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { transformWithEsbuild } from 'vite';
+
+// promotionRows.ts ไม่ import อะไร → แปลงด้วย esbuild แล้วโหลดผ่าน data: URL ได้ตรง ๆ (แบบเดียวกับ priceSyncHealth)
+const tsPath = fileURLToPath(new URL('./promotionRows.ts', import.meta.url));
+const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
+const rows = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const {
+  bangkokToday, isInRange, isNewItem, promotionKey, daysLeft, describeDaysLeft, formatPromoRange, formatMoney, wizardName,
+  promoValue, canPrint, itemWarnings, describeFacts, matchesQuery, groupItems, summarize,
+  normalizeQty, parseCart, pruneCart, countLabels, EMPTY_CART, MAX_LABELS_PER_ROW, describePromotionProblem,
+} = rows;
+
+const item = (extra = {}) => ({
+  sys_promotion_id: 7, sys_item_id: 501, sys_unit_id: 9, promo_code: 'PR-007', promo_name: 'โปรปีใหม่',
+  beg_date: '2026-12-01', end_date: '2026-12-31', wizard_id: 23, result_type: 'F', priority_no: 2,
+  sku: '100001', item_name: 'Antacil 1x10', unit: 'แผง', buy_qty: null, free_qty: null, limit_qty: null,
+  promo_price: 12, promo_text: null, every_day: true, all_branch: true, all_member: true,
+  notify_at: '2026-12-01T00:00:00+07:00', barcode: '8851234567890', price: 15, ...extra,
+});
+
+test('bangkokToday: วันที่เวลาไทย — เปลี่ยนวันที่ UTC 17:00 ไม่ขึ้นกับ timezone เครื่อง', () => {
+  assert.equal(bangkokToday(Date.parse('2026-12-01T16:59:59Z')), '2026-12-01');
+  assert.equal(bangkokToday(Date.parse('2026-12-01T17:00:00Z')), '2026-12-02');
+  assert.equal(bangkokToday(new Date('2026-12-31T17:00:00Z')), '2027-01-01');
+  assert.equal(bangkokToday(Date.parse('2026-12-01T00:00:00+07:00')), '2026-12-01');
+  assert.match(bangkokToday(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('isInRange: วันเริ่มและวันสิ้นสุดนับรวม · เมื่อวานหมดแล้ว · พรุ่งนี้ยังไม่เริ่ม', () => {
+  const promo = { beg_date: '2026-12-01', end_date: '2026-12-15' };
+  assert.equal(isInRange(promo, '2026-11-30'), false, 'ก่อนวันเริ่ม ซ่อน');
+  assert.equal(isInRange(promo, '2026-12-01'), true, 'วันเริ่มแสดง');
+  assert.equal(isInRange(promo, '2026-12-15'), true, 'วันสิ้นสุดยังแสดงตลอดวัน');
+  assert.equal(isInRange(promo, '2026-12-16'), false, 'ผ่านเที่ยงคืนของวันสิ้นสุด = เอาออก');
+  assert.equal(isInRange({ beg_date: '2026-12-09', end_date: '2026-12-09' }, '2026-12-09'), true, 'โปรวันเดียว');
+});
+
+test('isNewItem: ใหม่เมื่อ notify_at มาหลังเวลารับทราบ · ไม่เคยรับทราบ = 0 · ค่าผิดรูปไม่ใหม่', () => {
+  const seen = Date.parse('2026-12-02T10:00:00Z');
+  assert.equal(isNewItem({ notify_at: '2026-12-02T10:00:01Z' }, seen), true);
+  assert.equal(isNewItem({ notify_at: '2026-12-02T10:00:00Z' }, seen), false, 'เท่ากัน = รับทราบแล้ว');
+  assert.equal(isNewItem({ notify_at: '2026-12-01T00:00:00Z' }, seen), false);
+  assert.equal(isNewItem({ notify_at: '2026-12-01T00:00:00Z' }, 0), true, 'ไม่เคยกดรับทราบ');
+  assert.equal(isNewItem({ notify_at: '1970-01-01T00:00:00Z' }, 0), false, 'แถว seed รอบแรก (epoch) ไม่ใหม่');
+  assert.equal(isNewItem({ notify_at: 'ไม่ใช่วันที่' }, 0), false);
+});
+
+test('promotionKey ครบสามส่วน — หน่วยต่างกัน = คนละแถว', () => {
+  assert.equal(promotionKey(item()), '7:501:9');
+  assert.notEqual(promotionKey(item()), promotionKey(item({ sys_unit_id: 10 })));
+});
+
+test('daysLeft / describeDaysLeft: นับตามวันที่ปฏิทิน ข้ามเดือน/ปีและปีอธิกสุรทินได้', () => {
+  assert.equal(daysLeft('2026-12-15', '2026-12-15'), 0);
+  assert.equal(daysLeft('2026-12-16', '2026-12-15'), 1);
+  assert.equal(daysLeft('2027-01-01', '2026-12-30'), 2);
+  assert.equal(daysLeft('2028-03-01', '2028-02-28'), 2, '2028 มี 29 ก.พ.');
+  assert.equal(daysLeft('2026-12-14', '2026-12-15'), -1);
+  assert.equal(daysLeft('ผิดรูป', '2026-12-15'), null);
+  assert.equal(describeDaysLeft(0), 'สิ้นสุดวันนี้');
+  assert.equal(describeDaysLeft(1), 'เหลือ 1 วัน');
+  assert.equal(describeDaysLeft(14), 'เหลือ 14 วัน');
+  assert.equal(describeDaysLeft(null), '');
+});
+
+test('formatPromoRange: ย่อช่วงวัน (พ.ศ. 2 หลัก) ตามเดือน/ปีที่ซ้ำกัน', () => {
+  assert.equal(formatPromoRange('2026-12-01', '2026-12-15'), '1–15 ธ.ค. 69');
+  assert.equal(formatPromoRange('2026-12-09', '2026-12-09'), '9 ธ.ค. 69');
+  assert.equal(formatPromoRange('2026-11-20', '2026-12-10'), '20 พ.ย. – 10 ธ.ค. 69');
+  assert.equal(formatPromoRange('2026-12-01', '2027-01-31'), '1 ธ.ค. 69 – 31 ม.ค. 70');
+  assert.equal(formatPromoRange('2026-01-05', '2026-01-06'), '5–6 ม.ค. 69');
+  assert.equal(formatPromoRange('x', 'y'), 'x – y', 'ผิดรูปไม่ throw');
+});
+
+test('formatMoney: แสดงสตางค์เมื่อมี (ไม่ใช้ Math.floor แบบป้าย Price) · คั่นหลักพัน', () => {
+  assert.deepEqual(formatMoney(15), { int: '15', dec: '', text: '15' });
+  assert.deepEqual(formatMoney(49.5), { int: '49', dec: '.50', text: '49.50' });
+  assert.deepEqual(formatMoney(1099.75), { int: '1,099', dec: '.75', text: '1,099.75' });
+  assert.deepEqual(formatMoney(4290), { int: '4,290', dec: '', text: '4,290' });
+  assert.equal(formatMoney(0).text, '0');
+  assert.equal(formatMoney(0.1 + 0.2).text, '0.30', 'ปัดเศษทศนิยมลอยตัวให้ 2 ตำแหน่ง');
+});
+
+test('wizardName: 6 แบบที่ R17 ถอดรหัสได้ · อื่น ๆ เป็น "รูปแบบ N" · ไม่มีค่า = ว่าง', () => {
+  assert.equal(wizardName(23), 'ซื้อสินค้า ครบจำนวน ตาม Item');
+  assert.equal(wizardName(11), 'ซื้อสินค้า ครบมูลค่า');
+  assert.equal(wizardName(99), 'รูปแบบ 99');
+  assert.equal(wizardName(null), '');
+  assert.equal(wizardName(undefined), '');
+});
+
+test('promoValue/canPrint: ราคามาก่อนข้อความ · ราคา 0 ใช้ได้ · ไม่มีทั้งคู่ปริ้นไม่ได้', () => {
+  assert.deepEqual(promoValue(item({ promo_price: 12, promo_text: 'ซื้อ 2 แถม 1' })), { kind: 'price', price: 12 });
+  assert.deepEqual(promoValue(item({ promo_price: null, promo_text: '  ซื้อ 2 แถม 1 ' })), { kind: 'text', text: 'ซื้อ 2 แถม 1' });
+  assert.deepEqual(promoValue(item({ promo_price: 0, promo_text: null })), { kind: 'price', price: 0 });
+  assert.deepEqual(promoValue(item({ promo_price: null, promo_text: '   ' })), { kind: 'none' });
+  assert.deepEqual(promoValue(item({ promo_price: NaN, promo_text: null })), { kind: 'none' });
+  assert.equal(canPrint(item({ promo_price: null, promo_text: null })), false);
+  assert.equal(canPrint(item({ promo_price: 0 })), true);
+  assert.equal(canPrint(item({ promo_price: null, promo_text: 'ลด 10%' })), true);
+});
+
+test('itemWarnings: ราคาโปรไม่ต่ำกว่าปกติ/ไม่มีบาร์โค้ด/ไม่มีราคาปกติ เป็น warn · เงื่อนไขสาขา-วัน-สมาชิกเป็น info', () => {
+  const codes = value => itemWarnings(value).map(w => `${w.level}:${w.code}`);
+  assert.deepEqual(codes(item()), []);
+  assert.deepEqual(codes(item({ promo_price: 15 })), ['warn:price-not-lower']);
+  assert.deepEqual(codes(item({ promo_price: 20 })), ['warn:price-not-lower']);
+  assert.deepEqual(codes(item({ barcode: null })), ['warn:no-barcode']);
+  assert.deepEqual(codes(item({ barcode: '' })), ['warn:no-barcode']);
+  assert.deepEqual(codes(item({ price: null })), ['warn:no-price']);
+  assert.deepEqual(codes(item({ price: null, promo_price: 20 })), ['warn:no-price'], 'ไม่มีราคาปกติ = เทียบไม่ได้');
+  assert.deepEqual(codes(item({ sys_unit_id: 0, barcode: null, price: null })), ['warn:no-barcode', 'warn:no-price', 'info:no-unit']);
+  assert.deepEqual(codes(item({ all_branch: false, every_day: false, all_member: false })),
+    ['info:not-all-branch', 'info:not-every-day', 'info:not-all-member']);
+  assert.deepEqual(codes(item({ all_branch: null, every_day: null, all_member: null })), [], 'ไม่รู้ค่า ≠ ไม่ใช่ทั้งหมด');
+  assert.deepEqual(codes(item({ promo_price: null, promo_text: 'ซื้อ 2 แถม 1' })), [], 'โปรแบบข้อความไม่เทียบราคา');
+});
+
+test('describeFacts: สรุปจำนวนซื้อ/แถม/จำกัด จาก ProMaxx เป็นข้อความประกอบ', () => {
+  assert.equal(describeFacts({ buy_qty: 2, free_qty: 1, limit_qty: null }), 'จำนวนที่ต้องซื้อ 2 · จำนวนแถม 1');
+  assert.equal(describeFacts({ buy_qty: null, free_qty: null, limit_qty: 3 }), 'จำกัด 3');
+  assert.equal(describeFacts({ buy_qty: null, free_qty: null, limit_qty: null }), '');
+});
+
+test('matchesQuery: ทุกคำต้องเจอ ไม่สนตัวพิมพ์ ค้นได้ทั้ง SKU/ชื่อ/หน่วย/ชื่อโปร/รหัสโปร/บาร์โค้ด', () => {
+  const row = item();
+  assert.equal(matchesQuery(row, ''), true);
+  assert.equal(matchesQuery(row, '   '), true);
+  assert.equal(matchesQuery(row, '100001'), true);
+  assert.equal(matchesQuery(row, 'ANTACIL'), true);
+  assert.equal(matchesQuery(row, 'antacil แผง'), true);
+  assert.equal(matchesQuery(row, 'antacil กล่อง'), false, 'ทุกคำต้องเจอ');
+  assert.equal(matchesQuery(row, 'ปีใหม่'), true);
+  assert.equal(matchesQuery(row, 'pr-007'), true);
+  assert.equal(matchesQuery(row, '8851234567890'), true);
+  assert.equal(matchesQuery(item({ item_name: null, unit: null, promo_name: null, promo_code: null, barcode: null }), 'abc'), false);
+});
+
+test('groupItems: เฉพาะโปรที่อยู่ในช่วงวันนี้ จัดกลุ่มตามโปร เรียงตามความสำคัญแล้วรหัส · แถวเรียงตาม SKU', () => {
+  const items = [
+    item({ sys_promotion_id: 7, sys_item_id: 502, sku: '100002', priority_no: 2 }),
+    item({ sys_promotion_id: 7, sys_item_id: 501, sku: '100001', priority_no: 2 }),
+    item({ sys_promotion_id: 3, sys_item_id: 600, sku: '100600', priority_no: 1, promo_name: 'โปรสำคัญ' }),
+    item({ sys_promotion_id: 9, sys_item_id: 700, sku: '100700', priority_no: null, promo_name: 'ไม่มีความสำคัญ' }),
+    item({ sys_promotion_id: 4, sys_item_id: 800, sku: '100800', beg_date: '2026-12-20', end_date: '2026-12-31' }), // ยังไม่เริ่ม
+    item({ sys_promotion_id: 5, sys_item_id: 900, sku: '100900', beg_date: '2026-11-01', end_date: '2026-11-30' }), // หมดแล้ว
+  ];
+  const groups = groupItems(items, '2026-12-10', '', 0);
+  assert.deepEqual(groups.map(g => g.id), [3, 7, 9]);
+  assert.deepEqual(groups[1].rows.map(r => r.sku), ['100001', '100002']);
+  assert.equal(groups[0].name, 'โปรสำคัญ');
+  assert.equal(groups.flatMap(g => g.rows).length, 4);
+});
+
+test('groupItems ข้ามเที่ยงคืนเวลาไทย: ของวันสิ้นสุดหายไปเอง และของวันเริ่มโผล่ขึ้นมา โดยไม่ต้องดึงข้อมูลใหม่', () => {
+  const items = [
+    item({ sys_promotion_id: 1, sku: 'A', beg_date: '2026-12-01', end_date: '2026-12-15' }),
+    item({ sys_promotion_id: 2, sku: 'B', beg_date: '2026-12-16', end_date: '2026-12-31' }),
+  ];
+  assert.deepEqual(groupItems(items, '2026-12-15', '', 0).map(g => g.id), [1], 'วันสิ้นสุด: ยังแสดง');
+  assert.deepEqual(groupItems(items, '2026-12-16', '', 0).map(g => g.id), [2], 'ผ่านเที่ยงคืน: โปรเดิมหาย โปรใหม่ขึ้น');
+  assert.deepEqual(groupItems(items, '2027-01-01', '', 0), [], 'หมดทุกโปร = ว่าง ไม่ใช่ error');
+});
+
+test('groupItems: คำค้นซ่อนกลุ่มที่ไม่มีแถวตรง · นับแถวใหม่ต่อกลุ่ม', () => {
+  const items = [
+    item({ sys_promotion_id: 1, sys_item_id: 1, sku: 'A1', item_name: 'Alpha', notify_at: '2026-12-05T00:00:00Z' }),
+    item({ sys_promotion_id: 1, sys_item_id: 2, sku: 'A2', item_name: 'Beta', notify_at: '2026-12-01T00:00:00Z' }),
+    item({ sys_promotion_id: 2, sys_item_id: 3, sku: 'B1', item_name: 'Gamma', notify_at: '2026-12-06T00:00:00Z' }),
+  ];
+  const seen = Date.parse('2026-12-02T00:00:00Z');
+  const all = groupItems(items, '2026-12-10', '', seen);
+  assert.deepEqual(all.map(g => [g.id, g.rows.length, g.newCount]), [[1, 2, 1], [2, 1, 1]]);
+  const filtered = groupItems(items, '2026-12-10', 'gamma', seen);
+  assert.deepEqual(filtered.map(g => g.id), [2]);
+  assert.deepEqual(groupItems(items, '2026-12-10', 'ไม่มีสินค้านี้', seen), []);
+});
+
+test('summarize: จำนวนโปร/แถว/แถวที่ปริ้นได้/แถวใหม่', () => {
+  const groups = groupItems([
+    item({ sys_promotion_id: 1, sys_item_id: 1, notify_at: '2026-12-05T00:00:00Z' }),
+    item({ sys_promotion_id: 1, sys_item_id: 2, promo_price: null, promo_text: null, notify_at: '2026-12-05T00:00:00Z' }),
+    item({ sys_promotion_id: 2, sys_item_id: 3, notify_at: '2026-11-01T00:00:00Z' }),
+  ], '2026-12-10', '', Date.parse('2026-12-01T00:00:00Z'));
+  assert.deepEqual(summarize(groups), { promotions: 2, rows: 3, printable: 2, fresh: 2 });
+  assert.deepEqual(summarize([]), { promotions: 0, rows: 0, printable: 0, fresh: 0 });
+});
+
+test('normalizeQty: จำนวนป้าย 1–99 เป็นจำนวนเต็มเสมอ', () => {
+  assert.equal(normalizeQty(3), 3);
+  assert.equal(normalizeQty('5'), 5);
+  assert.equal(normalizeQty(2.9), 2);
+  assert.equal(normalizeQty(0), 1);
+  assert.equal(normalizeQty(-4), 1);
+  assert.equal(normalizeQty('abc'), 1);
+  assert.equal(normalizeQty(null), 1);
+  assert.equal(normalizeQty(1000), MAX_LABELS_PER_ROW);
+});
+
+test('parseCart: ค่าใน localStorage ผิดรูปแบบ = ตะกร้าว่าง ไม่ throw · กรองคีย์ซ้ำ/ชนิดผิด', () => {
+  assert.equal(parseCart(null), EMPTY_CART);
+  assert.equal(parseCart(''), EMPTY_CART);
+  assert.equal(parseCart('{ไม่ใช่ json'), EMPTY_CART);
+  assert.equal(parseCart('123'), EMPTY_CART);
+  assert.equal(parseCart('null'), EMPTY_CART);
+  assert.deepEqual(parseCart(JSON.stringify({ selected: ['1:2:3', '1:2:3', 5, '4:5:6'], qty: { '1:2:3': 4, '4:5:6': 'x', '9:9:9': 500 } })),
+    { selected: ['1:2:3', '4:5:6'], qty: { '1:2:3': 4, '4:5:6': 1, '9:9:9': 99 } });
+  assert.deepEqual(parseCart(JSON.stringify({ selected: 'ไม่ใช่อาร์เรย์', qty: 7 })), { selected: [], qty: {} });
+});
+
+test('pruneCart: ตัดคีย์ที่ไม่อยู่ในรายการแล้ว · ไม่มีอะไรเปลี่ยน = คืนอ็อบเจ็กต์เดิม (กัน re-render)', () => {
+  const cart = { selected: ['1:1:1', '2:2:2'], qty: { '1:1:1': 3, '2:2:2': 2, '3:3:3': 5 } };
+  const pruned = pruneCart(cart, new Set(['1:1:1']));
+  assert.deepEqual(pruned, { selected: ['1:1:1'], qty: { '1:1:1': 3 } });
+  const same = { selected: ['1:1:1'], qty: { '1:1:1': 3 } };
+  assert.equal(pruneCart(same, new Set(['1:1:1', '9:9:9'])), same);
+  assert.deepEqual(pruneCart(cart, new Set()), { selected: [], qty: {} });
+});
+
+test('countLabels: นับเฉพาะแถวที่ติ๊กและปริ้นได้ × จำนวนป้าย (ไม่มีจำนวน = 1)', () => {
+  const a = item({ sys_item_id: 1 }), b = item({ sys_item_id: 2, promo_price: null, promo_text: null }), c = item({ sys_item_id: 3 });
+  const byKey = new Map([a, b, c].map(row => [promotionKey(row), row]));
+  const cart = { selected: [promotionKey(a), promotionKey(b), promotionKey(c), 'หายไปแล้ว'], qty: { [promotionKey(a)]: 3 } };
+  assert.equal(countLabels(cart, byKey), 4, 'a×3 + c×1 (b ปริ้นไม่ได้ และคีย์ที่หายไม่นับ)');
+  assert.equal(countLabels(EMPTY_CART, byKey), 0);
+});
+
+test('describePromotionProblem: ข้อความ tooltip ของแถบเตือน แยกรอบล้ม/ไม่ได้ตรวจเกินกำหนด/ไม่เคยตรวจ', () => {
+  const now = Date.parse('2026-12-03T10:00:00Z');
+  assert.match(describePromotionProblem({ kind: 'error', since: '2026-12-03T01:05:00Z' }, now), /^รอบตรวจโปรโมชั่นล่าสุดล้มเหลว \(.*\) — ข้อมูลโปรโมชั่นที่เห็นอาจไม่ใช่ล่าสุด/);
+  assert.match(describePromotionProblem({ kind: 'error', since: null }, now), /^รอบตรวจโปรโมชั่นล่าสุดล้มเหลว — /);
+  assert.match(describePromotionProblem({ kind: 'stale', since: null }, now), /^ยังไม่เคยตรวจโปรโมชั่นสำเร็จ/);
+  assert.match(describePromotionProblem({ kind: 'stale', since: '2026-12-01T01:05:00Z' }, now), /ไม่ได้ตรวจโปรโมชั่นมาแล้ว 2 วัน/);
+  assert.match(describePromotionProblem({ kind: 'stale', since: '2026-12-03T05:00:00Z' }, now), /ไม่ได้ตรวจโปรโมชั่นมาแล้ว 5 ชั่วโมง/);
+  assert.ok(!describePromotionProblem({ kind: 'stale', since: null }, now).includes('ราคา'), 'ต้องไม่หลุดข้อความของ Price');
+});

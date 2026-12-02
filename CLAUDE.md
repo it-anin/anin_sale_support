@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> 📌 **เอกสารนี้ถูกย่อ (2569-08-18)** — รายละเอียด deep-dive ของบางฟีเจอร์ถูกย้ายออกไปเป็นไฟล์แยก อ่านเมื่อจำเป็นแทนที่จะโหลดทุกเซสชัน: [`docs/database.md`](docs/database.md) (ตาราง/CSV-XLSX format), [`docs/salesupport.md`](docs/salesupport.md) (หน้า Sale Support), [`druglabel/CLAUDE.md`](druglabel/CLAUDE.md) (หน้าฉลากยา — โหลดอัตโนมัติเมื่อทำงานในโฟลเดอร์นั้น) ไม่มีเนื้อหาใดถูกลบ แค่ย้ายที่เก็บ
+> 📌 **เอกสารนี้ถูกย่อ (2569-08-18)** — รายละเอียด deep-dive ของบางฟีเจอร์ถูกย้ายออกไปเป็นไฟล์แยก อ่านเมื่อจำเป็นแทนที่จะโหลดทุกเซสชัน: [`docs/database.md`](docs/database.md) (ตาราง/CSV-XLSX format), [`docs/salesupport.md`](docs/salesupport.md) (หน้า Sale Support), [`docs/promotion.md`](docs/promotion.md) (หน้า Promotion — ป้ายราคาโปรโมชั่น), [`druglabel/CLAUDE.md`](druglabel/CLAUDE.md) (หน้าฉลากยา — โหลดอัตโนมัติเมื่อทำงานในโฟลเดอร์นั้น) ไม่มีเนื้อหาใดถูกลบ แค่ย้ายที่เก็บ
 
 ## Supabase Free Plan — โควต้าและการแจ้งเตือน
 
@@ -48,6 +48,7 @@ npm run build     # TypeScript compile + Vite build
 npm run preview   # Preview production build
 npm run test:edit-price # สูตรเปรียบเทียบ/ส่งออกและปุ่มนำทาง Edit Price
 npm run test:price-agent # Price Agent, cache และ SQL/RLS/คิวงานใน PostgreSQL จำลอง
+npm run test:promotion # Promotion: SQL/RLS บน PGlite, Agent, ตรรกะหน้า/โหลดรายการ/ป้าย (ไม่เชื่อม MSSQL/Supabase จริง)
 npx vercel --prod # Deploy to Vercel (ปกติไม่ต้องรัน — ดูด้านล่าง)
 ```
 
@@ -62,11 +63,11 @@ npx vercel --prod # Deploy to Vercel (ปกติไม่ต้องรัน
 
 **Price Agent update (2026-11-10):** `price-agent.mjs` reads MSSQL R05.106 **only at 08:00 Asia/Bangkok once daily, or on an explicit Admin badge request** (`request_price_refresh`). `PRICE_POLL_SECONDS` is retired. Startup/navigation/focus/idle status polling never query MSSQL. Daily claims and manual completions persist in `price_sync`; failed attempts do not repeatedly SELECT. `usePriceSync.ts` observes status and provides the Admin badge action; `priceCache.ts` refreshes saved products without losing quantities/locations. Install/re-run `price-agent-setup.sql`, restart the Agent, and follow `วิธีติดตั้ง-agent-ราคา.md`. The shared `swap_products_from_import()` performs an atomic barcode diff and preserves `log_price_changes()`. Stop the legacy R05.106 writer and never re-run its old swap SQL over this version. Historical full-table swap descriptions below are superseded. Stock/Pending keep their existing behavior. Tests: `npm run test:price-agent`.
 
-**แบนเนอร์ "ตรวจราคาล้มเหลว" (2026-11-18):** หน้า Price แสดงแถบแดงใต้ hero เมื่อ `price_sync.last_error` มีค่า (รอบล่าสุดล้ม) หรือ `last_checked_at` เก่ากว่า **25 ชั่วโมง**/ไม่เคยตรวจ — ตรรกะอยู่ `priceSyncHealth.ts` (เทส `npm run test:price-agent`), ต่อที่ `usePriceSync.ts` (`syncProblem`), JSX/CSS `.price-sync-alert` — **ไม่เพิ่มคำขอ Supabase** (ใช้แถวสถานะที่เว็บอ่านอยู่แล้ว + timer ฝั่งเบราว์เซอร์ทุก 60 วินาทีที่ setState เฉพาะตอนสถานะเปลี่ยน) ข้อความบนแถบคงสั้นตามที่ผู้ใช้กำหนด รายละเอียดอยู่ใน `title` ห้ามเอาไปใส่ใน `.tagline-row` (สูงคงที่ + เลื่อนแนวนอนบนมือถือ คำเตือนหลุดจอได้) · CSV ผ่าน Admin ที่สำเร็จล้าง `last_error` และขยับ `last_checked_at` ด้วย แถบจึงหายแม้ Agent ยังพัง (ตั้งใจ — ข้อมูลสดแล้ว) · **เหตุที่ทำ:** 2026-11-18 สิทธิ์ SQL Server ของ `web_readonly` ถูกถอนเมื่อแก้ GRANT ให้โปรเจ็คอื่น → รอบ 08:00 ของ Price ล้ม (`SELECT permission was denied on 'ITEMGROUPL1'`) แล้วไม่มีใครรู้ · **บัญชี `web_readonly` ใช้ร่วม Agent 3 ตัว รวม 14 ตาราง — แก้สิทธิ์แล้วต้องรัน query ตรวจ** ดู [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md)
+**แบนเนอร์ "ตรวจราคาล้มเหลว" (2026-11-18):** หน้า Price แสดงแถบแดงใต้ hero เมื่อ `price_sync.last_error` มีค่า (รอบล่าสุดล้ม) หรือ `last_checked_at` เก่ากว่า **25 ชั่วโมง**/ไม่เคยตรวจ — ตรรกะอยู่ `priceSyncHealth.ts` (เทส `npm run test:price-agent`), ต่อที่ `usePriceSync.ts` (`syncProblem`), JSX/CSS `.price-sync-alert` — **ไม่เพิ่มคำขอ Supabase** (ใช้แถวสถานะที่เว็บอ่านอยู่แล้ว + timer ฝั่งเบราว์เซอร์ทุก 60 วินาทีที่ setState เฉพาะตอนสถานะเปลี่ยน) ข้อความบนแถบคงสั้นตามที่ผู้ใช้กำหนด รายละเอียดอยู่ใน `title` ห้ามเอาไปใส่ใน `.tagline-row` (สูงคงที่ + เลื่อนแนวนอนบนมือถือ คำเตือนหลุดจอได้) · CSV ผ่าน Admin ที่สำเร็จล้าง `last_error` และขยับ `last_checked_at` ด้วย แถบจึงหายแม้ Agent ยังพัง (ตั้งใจ — ข้อมูลสดแล้ว) · **เหตุที่ทำ:** 2026-11-18 สิทธิ์ SQL Server ของ `web_readonly` ถูกถอนเมื่อแก้ GRANT ให้โปรเจ็คอื่น → รอบ 08:00 ของ Price ล้ม (`SELECT permission was denied on 'ITEMGROUPL1'`) แล้วไม่มีใครรู้ · **บัญชี `web_readonly` ใช้ร่วม Agent 4 ตัว (Price/Stock/Pending/Promotion) รวม 18 ตาราง — แก้สิทธิ์แล้วต้องรัน query ตรวจ** ดู [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md)
 
-React app with eight page IDs and seven navigation buttons per profile. The purchasing-only `editprice` page replaces the `druglabel` navigation slot. Existing pages share `App.css` and Supabase; Edit Price adds scoped CSS and processes files locally.
+React app with nine page IDs and eight navigation buttons per profile (the eighth, **Promotion**, was added 2026-12-01 at the user's direct request and is visible to every profile). The purchasing-only `editprice` page replaces the `druglabel` navigation slot. Existing pages share `App.css` and Supabase; Edit Price adds scoped CSS and processes files locally.
 
-`currentPage` state in `App.tsx`: `'pricetag' | 'druglabel' | 'editprice' | 'stockcheck' | 'customerhistory' | 'outbound' | 'salesupport' | 'pendingdocs'`
+`currentPage` state in `App.tsx`: `'pricetag' | 'druglabel' | 'editprice' | 'stockcheck' | 'customerhistory' | 'outbound' | 'salesupport' | 'pendingdocs' | 'promotion'`
 
 **Key files — ป้ายราคา (Price Tag):**
 - `App.tsx` — entire price-tag app: types, state, Supabase fetch, search, QR generation, print logic, JSX + page switcher
@@ -76,7 +77,7 @@ React app with eight page IDs and seven navigation buttons per profile. The purc
 - `price-agent-setup.sql` — `price_sync`, คิว Admin/claim รายวัน และ incremental `swap_products_from_import()`; รันใน Supabase แล้วรีสตาร์ท Agent
 - `usePriceSync.ts` / `priceCache.ts` — รับสถานะข้ามหน้า รีเฟรชเฉพาะเมื่อ version เปลี่ยน และคงจำนวนป้าย/ชั้นวางของสินค้าที่เลือก
 - `priceSyncHealth.ts` / `priceSyncHealth.test.mjs` — ตัดสินแบนเนอร์ "ตรวจราคาล้มเหลว" (รอบล่าสุดล้ม หรือไม่ได้ตรวจเกิน 25 ชม.) เป็นฟังก์ชันบริสุทธิ์ ไม่ import อะไร (เทสโหลดผ่าน esbuild → data: URL)
-- [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md) — 14 ตารางที่ Agent Price/Stock/Pending ต้องอ่าน + query ตรวจ + สคริปต์ GRANT + บันทึกเหตุการณ์ 2026-11-18
+- [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md) — 18 ตารางที่ Agent Price/Stock/Pending/Promotion ต้องอ่าน + query ตรวจ + สคริปต์ GRANT + บันทึกเหตุการณ์ 2026-11-18
 - `run-price-agent.bat` / `วิธีติดตั้ง-agent-ราคา.md` — เปิด Price Agent แยกจาก launcher Stock/Pending; BAT ต้องเป็น CRLF
 - `AnimatedLogo.tsx` — `AnimatedLogoText` component: letter-by-letter blur-in logo animation (ใช้ในทุกหน้า)
 - `supabase.ts` — shared Supabase client (root dir, not src/)
@@ -160,12 +161,21 @@ React app with eight page IDs and seven navigation buttons per profile. The purc
 
 > รายละเอียด/hazard ดูหัวข้อ "Pending Docs — ตรวจสอบเอกสารค้าง" ด้านล่าง
 
+**Key files — โปรโมชั่น (Promotion, เพิ่ม 2026-12-01):** รายละเอียด/สถานะ/ข้อห้ามเต็มที่ [`docs/promotion.md`](docs/promotion.md)
+- `PromotionPage.tsx` / `PromotionPage.css` (scope `.promo-page`) — ตาราง SKU / NAME / Price / Promotion (ส้มไฮไลต์) / จำนวนป้าย / พรีวิว+พิมพ์ จัดกลุ่มตามโปร เฉพาะโปรที่อยู่ในช่วงวันนี้ (เวลาไทย)
+- `usePromotionSync.ts` — mount ที่ `App.tsx` **เหนือด่านล็อกอิน**: สถานะซิงค์ + จุดแดงที่ปุ่ม + `today` เวลาไทย + `acknowledge` + `requestRefresh` (Admin)
+- `promotionRows.ts` / `promotionData.ts` / `promotionLabel.ts` / `promotionPrint.ts` — ตรรกะบริสุทธิ์ / โหลดรายการ `.range()` / markup+CSS ป้าย 4.5×4 ซม. / พิมพ์ผ่าน popup (เทส `npm run test:promotion`)
+- `promotion-agent.mjs` + `run-promotion-agent.bat` (CRLF) + `วิธีติดตั้ง-agent-โปรโมชั่น.md` — SELECT-only ProMaxx เวลา **08:05 น.** ไทย หรือคำขอ Admin · `promotion-setup.sql` — ตาราง/view/RPC (รันใน Supabase SQL Editor)
+- `public/promotion-label-designs.html` — แกลเลอรีป้าย 20 แบบ (ส้ม-น้ำเงิน 01–10 · ส้ม-ขาว 11–20) **รอผู้ใช้เลือก "แบบที่ N"** (ตอนนี้ใช้แบบที่ 11 ชั่วคราว)
+- 🚨 **ราคาโปร = ระดับราคา 9 ของ R05.105** (ผู้ใช้ยืนยัน 2026-12-01 — `promo_price` มาจาก `ITEMPRICELEVEL` `LEVELNO = 9` ค่าอยู่ที่ `FMLPRICE` ซึ่งเป็น**สูตรราคา** ตัวเลข / `+N` / `-N` / `±N%` จากราคาระดับ 0: `computeLevelPrice()` ใน `promotion-agent.mjs` คำนวณเหมือนช่อง "ราคาขาย" ของรายงาน) · **อ่านเฉพาะระดับ 9 และ 0 — ระดับ 4 = ราคาทุน ห้ามอ่าน/ห้ามส่งขึ้น Supabase** (เทสตรวจเลข `LEVELNO` ใน SQL + รัน SQL จริงบน SQLite ยืนยันว่าทุนไม่หลุด) · แถวที่ไม่มีราคาระดับ 9 หรือสูตรใช้ไม่ได้พิมพ์ไม่ได้ · ห้ามเดาตารางราคาหรือเอาราคาปกติ/ราคาทุนมาแทน · `promo_text` ยังไม่มีที่มา (NULL) · **ยังไม่เคยเทียบกับ MSSQL จริง** ต้องรัน `--dry-run` ที่ร้านเทียบกับ R05.105 ก่อนเปิดใช้ (รายละเอียดใน `docs/promotion.md`)
+- ห้ามแตะโค้ด FROZEN ของป้ายราคา (`.lbl-*`, `.label-print`, `.print-only`, `generateBarcode`) · **`PROMOTION_LABEL_CSS` ห้ามมี `@page`** (ถูก inject เข้าหน้าหลักเพื่อพรีวิว จะไปทับการพิมพ์ของหน้า Price) · ปุ่ม Promotion ไม่มีแถวใน `app_page_settings` (`DEFAULT_VISIBILITY.promotion = true` ทุกรหัส)
+
 **Design galleries (public/*.html):** ไฟล์ HTML เลือกดีไซน์ (เปิดผ่าน dev server เช่น `/outbound-btn-designs.html`) — ใช้เทียบแบบก่อนใส่จริง ไม่ได้ import เข้าแอป
 
 ## Edit Price — เปรียบเทียบทุนและคำนวณราคาขายใหม่ (เพิ่ม 2569-11-10)
 
 - **สิทธิ์:** เฉพาะ `PURCHASING` เห็น Edit Price แทน Label ในช่องเดิมทุกหน้า รหัสอื่นคง Label และสิทธิ์เดิม `App.tsx` เปิด `effectiveVisibility.editprice` เฉพาะจัดซื้อและตรวจรหัสซ้ำก่อน render; `DEFAULT_VISIBILITY.editprice` เป็น `false` เสมอ รหัสอื่นต้องเปิดหน้านี้ไม่ได้แม้ค่าตั้งค่ากลางเก่าจะมี `editprice: true`
-- **Navigation:** `PurchasingNavigationContext` ส่ง callback จาก App ให้ `PageNavRow` แทน `druglabel` ด้วย `EDIT_PRICE_NAV` เฉพาะจัดซื้อ ไม่เพิ่มปุ่มที่แปด ไม่แก้ Label ใน `PAGE_NAV` กลาง และไม่เพิ่ม row ใน `app_page_settings`; `NavHandlers` ยังเป็นเมนูปกติผ่าน `Exclude<PageId, 'editprice'>` เมื่อ logout/login เป็นรหัสอื่นขณะอยู่ Edit Price ต้องกลับไปหน้าที่รหัสใหม่เปิดได้โดยไม่ mount Edit Price ก่อน
+- **Navigation:** `PurchasingNavigationContext` ส่ง callback จาก App ให้ `PageNavRow` แทน `druglabel` ด้วย `EDIT_PRICE_NAV` เฉพาะจัดซื้อ ไม่เพิ่มปุ่มให้ Edit Price (ใช้ช่อง Label เดิม — ปุ่มที่ 8 ของแถบเป็นของ Promotion) ไม่แก้ Label ใน `PAGE_NAV` กลาง และไม่เพิ่ม row ใน `app_page_settings`; `NavHandlers` ยังเป็นเมนูปกติผ่าน `Exclude<PageId, 'editprice'>` เมื่อ logout/login เป็นรหัสอื่นขณะอยู่ Edit Price ต้องกลับไปหน้าที่รหัสใหม่เปิดได้โดยไม่ mount Edit Price ก่อน
 - **Workflow (ปรับแหล่ง Master 2026-11-11):** โหลด Product Master จาก Supabase ตาราง `product_master` เดียวกับปุ่มอัปโหลด SaleSupport + เลือกไฟล์ R05.105 → เปรียบเทียบ/กรอง/ตรวจราคา/ส่งออกในหน้าเดียวตามดีไซน์ 14 ไม่เปิดให้อัปโหลด Master แยกใน Edit Price ส่วน R05.105 รองรับ `.xlsx` / `.xls` / `.csv` อ่านเฉพาะชีตแรก แถวแรกเป็นหัวตาราง อ่านด้วย `XLSX.read(buffer, { type: 'array', raw: true })` และแปลงชีตด้วย `sheet_to_json(..., { raw: false })` เพื่อรักษา SKU ที่มีเลขศูนย์นำหน้า ชื่อ state ภายใน `promaxx` และ mapping คงเดิม
 
 | แหล่งข้อมูล | คอลัมน์ที่ใช้ |
@@ -245,6 +255,9 @@ React app with eight page IDs and seven navigation buttons per profile. The purc
 | `customer_history` (id, purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key, uploaded_at) | read-only (ไม่มี public write) | มี PII (เบอร์โทร/ชื่อลูกค้า) · upload เป็น incremental ผ่าน `upload-customer-history.mjs` |
 | `pending_transfers` (sys_tran_no pk, doc_no, doc_date, from_branch, to_branch, item_count, items jsonb, synced_at) | **anon read-only** | snapshot ใบโอนค้างส่ง — เขียนผ่าน RPC `replace_pending_transfers(p_rows, p_hash)` (**service_role เท่านั้น**, 1 transaction) จาก Agent **เฉพาะตอนข้อมูลเปลี่ยน** · ไม่ publish realtime |
 | `pending_docs_sync` (1 แถว `id=1`: refresh_requested_at, last_success_at, last_checked_at, data_hash, last_error, last_error_at, row_count) | **anon read-only** | ตัวกลางเว็บ↔Agent · เว็บขอข้อมูลสดผ่าน RPC `request_pending_docs_refresh(p_auto)` (anon, throttle คนสั่ง 10 วิ / กลับมาที่แท็บ 2 นาที — **ทางเดียวที่ทำให้ Agent ถาม MSSQL**) · ตรวจแล้วเหมือนเดิม Agent เรียก `mark_pending_docs_unchanged(p_hash)` (service_role) แทนการส่งทั้งชุด · publish realtime **ตารางนี้ตารางเดียว** |
+| `promotion_sync` (id=1: data_hash, data_version, row_count, promo_count, skipped_promotions, last_success_at, last_checked_at, last_error, request_id/completed_request_id, last_scheduled_date) | **anon read-only** | เว็บเข้าคิวผ่าน `request_promotion_refresh()` เท่านั้น (ค้าง 1 คำขอ, throttle 10 วิ) · Agent-only RPC: `sync_promotion_items`/`mark_promotion_unchanged`/`complete_promotion_refresh`/`claim_promotion_scheduled_run` · publish Realtime |
+| `promotion_items` (PK `(sys_promotion_id, sys_item_id, sys_unit_id)`, วันเริ่ม/สิ้นสุด, ราคาโปร/ข้อความโปร, `notify_at`) | **anon read-only** | ไม่เก็บราคาปกติ — เว็บอ่านผ่าน view `v_promotion_items` (join `products` ด้วย SKU+หน่วย, `security_invoker`, ระบุคอลัมน์เอง) · **ไม่ publish Realtime** · ผลซิงค์ว่างได้ (โปรหมดทุกตัวเป็นเรื่องปกติ) |
+| `promotion_seen` (profile_id pk CHECK 6 รหัส, last_seen_at) | **anon read-only** | เขียนได้ทาง RPC `mark_promotions_seen` เท่านั้น (ต่างจาก `price_change_seen`) · publish Realtime · CHECK ต้องตรงกับ `PROFILES` ใน `auth.ts` (มีเทสเทียบ) |
 | SaleSupport tables (`ss_orders`, `ss_backorders`, `ss_request_items`, `ss_new_products`, `ss_tickets`, `product_master`, `ss_suppliers`) | anon `for all` | ดูรายละเอียดที่ [`docs/salesupport.md`](docs/salesupport.md) |
 
 ### 🚨 `void supabase.from(...)` = คำสั่งไม่เคยถูกส่ง (บั๊กจริง 2569-08-18)
@@ -476,7 +489,7 @@ Cart and scan history survive browser close / power loss — no need to re-scan 
 
 - **โทนสีหลักเปลี่ยนจากทองเป็นฟ้าแล้ว**: hero header พื้น `#4891db` + คลื่น SVG ด้านล่าง, น้ำเงินเข้ม `#2d6cad`, ฟ้าอ่อน `#eaf3fc`
 - โลโก้ทุกหน้าใช้ `<AnimatedLogoText text="..." />` (font Lilita One) — ตัวอักษรทยอย blur-in ทีละตัว
-- ปุ่มนำทางระหว่างหน้า: `.page-nav-card` การ์ดโปร่งขาว 72×66px มีไอคอน+ป้ายชื่อ อยู่ใน hero ของทุกหน้า (7 ปุ่ม: ป้ายราคา / ฉลากยา / สต๊อค / ประวัติ / เบิกด่วน / ซัพพอร์ต / เอกสารค้าง) — หน้าปัจจุบันใส่ `.page-nav-card--active`
+- ปุ่มนำทางระหว่างหน้า: `.page-nav-card` การ์ดโปร่งขาว 72×66px มีไอคอน+ป้ายชื่อ อยู่ใน hero ของทุกหน้า (8 ปุ่ม: ป้ายราคา / ฉลากยา / สต๊อค / ประวัติ / เบิกด่วน / ซัพพอร์ต / เอกสารค้าง / โปรโมชั่น) — หน้าปัจจุบันใส่ `.page-nav-card--active`
 - **ไอคอนปุ่มนำทางเป็น inline SVG แบบเส้น ไม่ใช่ emoji แล้ว** (2026-07-28, ดีไซน์ "Line Regular" จาก `public/nav-icon-designs.html`) — `PAGE_NAV[].icon` เป็น `ReactNode` (JSX `<svg>`) ไม่ใช่ string · สไตล์คุมจาก `.page-nav-icon svg` ใน App.css: `stroke: currentColor` + `stroke-width: 1.75` + 21×21px → **ไอคอนเปลี่ยนสีตามปุ่มเอง** (ขาวบนพื้นฟ้า → `#2d6cad` ตอน hover/active) ไม่ต้องเขียน CSS แยกต่อสถานะ
 - ~~ไอคอนชุดเดียวกันถูกใช้ซ้ำใน modal ตั้งค่าเปิด/ปิดหน้า (`.page-toggle-icon svg`)~~ — modal นั้นถูกถอดออก 2569-09-25 ไอคอน `PAGE_NAV[].icon` เหลือใช้ที่ปุ่มนำทางจุดเดียว
 - เปลี่ยนหน้า → panel เล่นอนิเมชั่น fadeIn
@@ -555,7 +568,7 @@ Each panel has a close (✕) button and includes product name in subheader.
 - Agent อ่านแถวสถานะใน Supabase ทุก 30 วิ (`REQUEST_POLL_MS` — ไม่แตะ MSSQL) เก็บตกคำขอที่ realtime ไม่ส่งมา: หลุดชั่วคราว / firewall ร้านบล็อก websocket / `pending_docs_sync` ไม่อยู่ใน publication (SUBSCRIBED แต่ไม่มี event เลย) · อ่านไม่ได้ = **ไม่ถาม MSSQL เผื่อไว้** (ไม่งั้น Supabase ล่ม = ถาม MSSQL ทุก 30 วิ) log เฉพาะตอนสถานะเปลี่ยน
 - คำขอที่จบด้วย error ไม่ถูกลองซ้ำทุก 30 วิ (`lastRequestMs` จำไว้แล้ว) — ลองใหม่เมื่อมีคนขอใหม่ หรือ Agent รีสตาร์ท (`unansweredRequestMs` ไม่นับ `last_error_at`)
 
-- 🚨 **MSSQL ของ ProMaxx: SELECT เท่านั้น ห้ามเพิ่ม/แก้ไข/สร้างอะไรเด็ดขาด** (ผู้ใช้สั่ง — ข้อมูลต้องเปลี่ยนผ่าน ProMaxx ที่เป็น POS หลักเท่านั้น) · ไม่สร้าง view/index/procedure/ตารางพักใน MSSQL · ทุกอย่างที่ต้อง "เก็บ" อยู่ฝั่ง Supabase · `assertReadOnlySql()` ปฏิเสธ SQL ที่ไม่ใช่ SELECT คำสั่งเดียว · ตอนรันจริงใช้ login `web_readonly` (GRANT SELECT 7 ตาราง — 6 ตารางของ R16.150 + `WAREHOUSE`) — ทดสอบสิทธิ์ด้วย `fn_my_permissions` **ห้ามลองเขียนจริง** · ⚠️ **login นี้ใช้ร่วมกับ Agent Stock และ Price ด้วย (รวม 14 ตาราง ไม่ใช่ 7)** แก้ GRANT แล้วต้องรัน query ตรวจ — [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md)
+- 🚨 **MSSQL ของ ProMaxx: SELECT เท่านั้น ห้ามเพิ่ม/แก้ไข/สร้างอะไรเด็ดขาด** (ผู้ใช้สั่ง — ข้อมูลต้องเปลี่ยนผ่าน ProMaxx ที่เป็น POS หลักเท่านั้น) · ไม่สร้าง view/index/procedure/ตารางพักใน MSSQL · ทุกอย่างที่ต้อง "เก็บ" อยู่ฝั่ง Supabase · `assertReadOnlySql()` ปฏิเสธ SQL ที่ไม่ใช่ SELECT คำสั่งเดียว · ตอนรันจริงใช้ login `web_readonly` (GRANT SELECT 7 ตาราง — 6 ตารางของ R16.150 + `WAREHOUSE`) — ทดสอบสิทธิ์ด้วย `fn_my_permissions` **ห้ามลองเขียนจริง** · ⚠️ **login นี้ใช้ร่วมกับ Agent Stock, Price และ Promotion ด้วย (รวม 18 ตาราง ไม่ใช่ 7)** แก้ GRANT แล้วต้องรัน query ตรวจ — [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md)
 - 🚨 **ห้ามให้เบราว์เซอร์ต่อ MSSQL / เปิดพอร์ต 1433 ออกอินเทอร์เน็ต / ทำ API ในร้านแล้วเปิด tunnel** — ผู้ใช้เลือกแบบ Agent ต่อออกอย่างเดียว (ไม่มีช่องเข้าร้าน) แล้ว · MSSQL แจ้งตอนข้อมูลเปลี่ยนเองไม่ได้ถ้าไม่เปิด Change Tracking/Trigger ซึ่งผิดกฎข้อบน จึงใช้วิธี "ไปถาม"
 - ⚠️ **Express ใช้ทรัพยากรร่วมกับ POS ทุกสาขา** (CPU ≤ 4 core, RAM cache ~1.4 GB) — throttle ใน `request_pending_docs_refresh` คือด่านจริงด่านเดียว (anon key สาธารณะ ใครก็เรียกได้): คนสั่ง (เปิดหน้า/🔄) 10 วิ · อัตโนมัติ (`p_auto` = กลับมาที่แท็บ) ผ่านเฉพาะตอน `greatest(คำขอ, success, checked)` เก่ากว่า **2 นาที** → ไปกด "ส่ง" ใน ProMaxx แล้วกลับมาเห็นผลเอง แต่สลับหน้าต่างไปมาถี่ๆ ไม่ถามซ้ำ (มีเทสกันลดต่ำกว่า 1 นาที · ไม่นับ `last_error_at` — Agent เขียนด้วยนาฬิกาเครื่องตัวเอง) · SQL จำกัด `PENDING_TRANSFER_DAYS` (90) และกรองใน SQL เอง — รายงาน R16.150 ตัวจริงดึงใบโอนทุกใบตั้งแต่เริ่มระบบแล้วค่อยกรองใน ProMaxx ห้ามลอกไปตรงๆ
   - ⚠️ ถามแต่ละครั้งยังรัน `TRANSFER_SQL` เต็มชุด — query "ลายนิ้วมือ" ใน MSSQL แทบไม่ประหยัด เพราะส่วนที่หนักคือหาใบ TB ใน 90 วัน + `NOT EXISTS` ซึ่งต้องทำเหมือนกัน และจะเป็น SQL อีกชุดที่ผู้ใช้ต้องตรวจกับ R16.150 ใหม่ · ส่วนที่เบาลงคือจำนวนครั้ง (0 เมื่อไม่มีคนเปิด) + ฝั่ง Supabase/เว็บ (ไม่แทนที่ตาราง ไม่โหลดซ้ำ)
@@ -599,7 +612,7 @@ Each panel has a close (✕) button and includes product name in subheader.
 ## Page Navigation
 
 - ปุ่มนำทางทุกหน้าใช้ component กลาง `<PageNavRow current=... handlers=... />` จาก `pageAccess.tsx` (เดิม hardcode 6 ปุ่ม `.page-nav-card` ซ้ำทุกไฟล์ — ย้ายมารวมที่ `PAGE_NAV` config)
-- หน้าเดิมรับ props ครบชุด: `onGoPriceTag`, `onGoDrugLabel`, `onGoStockCheck`, `onGoCustomerHistory`, `onGoOutbound`, `onGoSaleSupport`, `onGoPendingDocs` → ประกอบเป็น object `handlers` ส่งให้ `PageNavRow`; `EditPricePage` รับ `handlers: NavHandlers` จาก App โดยตรง
+- หน้าเดิมรับ props ครบชุด: `onGoPriceTag`, `onGoDrugLabel`, `onGoStockCheck`, `onGoCustomerHistory`, `onGoOutbound`, `onGoSaleSupport`, `onGoPendingDocs`, `onGoPromotion` → ประกอบเป็น object `handlers` ส่งให้ `PageNavRow`; `EditPricePage` รับ `handlers: NavHandlers` จาก App โดยตรง
 - `PageId` union + `currentPage` type import จาก `pageAccess.tsx` (ไม่ inline ใน App.tsx แล้ว)
 - เพิ่มหน้าทั่วไป: เพิ่มใน `PageId` union + `PAGE_NAV` array (`pageAccess.tsx` — `icon` ต้องเป็น JSX `<svg>` ห่อด้วย `<Svg>` helper ไม่ใช่ emoji), เพิ่ม prop `onGoXxx` + ส่งใน `handlers` ทุกหน้า, เพิ่ม row ใน `app_page_settings` (SQL), และเพิ่มการ render หน้าใน `App.tsx`
 - **ปุ่มลิงก์ฟอร์มภายนอกบน Hero (เพิ่ม 2569-11-23):** 2 ปุ่มกลมมุมซ้ายบนของ Hero ทุกหน้า — **แบบฟอร์มขอคืนเงิน** ([Refund_Request_Form](https://it-anin.github.io/Refund_Request_Form/)) และ **แบบฟอร์มขออนุมัติขนส่ง** ([transport_request_form](https://it-anin.github.io/transport_request_form/)) · ดีไซน์ "Expanding Rail" แบบที่ 9 จาก `public/hero-link-btn-designs.html` (ปกติวงกลมไอคอน 40px ชี้เมาส์/โฟกัสคีย์บอร์ดแล้วขยายโชว์ชื่อ) · **แก้ชื่อ/URL/เพิ่มลิงก์ที่ `EXTERNAL_LINKS` ใน `pageAccess.tsx` ที่เดียว** · ทุกโปรไฟล์เห็นเหมือนกัน ไม่ผูกกับ `PAGE_NAV`/`app_page_settings`/`effectiveVisibility` · เทส `npm run test:hero-links`
@@ -614,9 +627,9 @@ Each panel has a close (✕) button and includes product name in subheader.
 
 | รหัส | ปุ่มที่เปิดใช้งาน | ปุ่มที่แสดงแบบ disabled 01 |
 |---|---|---|
-| SRC / KKL / SSS | Price / Label / Stock / Customer / Outbound / Support / Pending | ไม่มี |
-| WAREHOUSE (คลังสินค้า) | Price / Stock / Outbound / Support / Pending | Label / Customer |
-| PURCHASING (จัดซื้อ) | Price / Edit Price / Stock / Support | Customer / Pending / Outbound |
+| SRC / KKL / SSS | Price / Label / Stock / Customer / Outbound / Support / Pending / Promotion | ไม่มี |
+| WAREHOUSE (คลังสินค้า) | Price / Stock / Outbound / Support / Pending / Promotion | Label / Customer |
+| PURCHASING (จัดซื้อ) | Price / Edit Price / Stock / Support / Promotion | Customer / Pending / Outbound |
 
 เพิ่ม 2569-11-10: `PURCHASING` เห็น **Edit Price** แทน Label ในช่องเดิม เปิดหน้า `editprice` ได้โดยเฉพาะรหัสนี้ผ่าน `PurchasingNavigationContext` + `effectiveVisibility` รหัสอื่นคงปุ่มและสิทธิ์ Label เดิม ไม่เพิ่มแถวใน `app_page_settings` เพราะเป็นสิทธิ์เฉพาะรหัสและประมวลผลไฟล์บนเครื่อง รายละเอียด: [`docs/edit-price.md`](docs/edit-price.md)
 

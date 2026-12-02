@@ -1,0 +1,540 @@
+/**
+ * Promotion feed: SELECT ProMaxx MSSQL เวลา 08:05 น. (Asia/Bangkok) วันละครั้ง หรือเมื่อ Admin กด "อัปเดตข้อมูลโปรโมชั่น"
+ * เปิดหน้า/สลับหน้า/focus/เริ่ม Agent นอกเวลา **ไม่** ทำให้ SELECT MSSQL (ProMaxx เป็น SQL Server Express ที่ POS ใช้ร่วมกัน)
+ * ใช้ login อ่านอย่างเดียวตัวเดียวกับ Pending/Stock/Price — แต่ละ Agent ล้มได้โดยไม่ลากกัน (สถานะคนละตารางคนละ Task)
+ *
+ * ที่มาของ SQL: R17.103.REP (รายงานสินค้าที่นำมาจัดโปรโมชั่น — ทั้งหมด) เฉพาะก้อน SELECTITEMTYPE = 'I' (สินค้าเดี่ยว)
+ * และ 'L' (รายการ) · ก้อน 'A' (ทั้งร้าน) / 'G' (กลุ่มสินค้า) ไม่มี SKU เจาะจง → ไม่ดึง แต่นับจำนวนโปรที่ข้าม
+ * ราคาปกติไม่ดึงจาก MSSQL (ใช้ products.price ตัวเดียวกับป้าย Price ผ่าน view ฝั่ง Supabase — ผู้ใช้เลือกแล้ว 2026-12-01)
+ *
+ * 💰 ราคาโปร = ITEMPRICELEVEL ระดับ 9 (ผู้ใช้ยืนยัน 2026-12-01 พร้อม R05.105.REP) ค่าอยู่ที่ FMLPRICE ซึ่งเป็น "สูตรราคา" ไม่ใช่
+ *    ตัวเลขล้วน: ตัวเลข / +N / -N / ±N% จากราคาระดับ 0 — computeLevelPrice คำนวณเหมือนช่อง "ราคาขาย" (compute_4) ของ R05.105
+ *    🚨 อ่านเฉพาะระดับ 0 กับ 9 · ระดับ 4 = ราคาทุน ห้ามอ่านและห้ามส่งขึ้น Supabase (ตารางที่ anon อ่านได้) — มีเทสตรวจเลข LEVELNO ใน SQL
+ *    ราคาแยกสาขา (ITEMPRICELEVELONBRANCH) ยังไม่อ่านตามรายงาน R05.105 — --dry-run นับสินค้า FONEPRICEALLBRANCH = 0 ให้ตรวจ
+ *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync, appendFileSync, statSync, renameSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { assertReadOnlySql, buildMssqlConfig, readEnvValue } from './mssql-readonly.mjs';
+
+// ระดับราคาของ ITEMPRICELEVEL ที่อ่าน: 9 = ราคาโปร (ผู้ใช้ยืนยัน 2026-12-01) · 0 = ราคาตั้งต้นของสูตร %/+/- ของระดับ 9
+// 🚨 ห้ามเพิ่มระดับอื่น — ระดับ 4 = ราคาทุน · ตัวเลขถูกเขียนลงข้อความ SQL ตรง ๆ (ไม่ใช้พารามิเตอร์) เทสจึงตรวจชุดระดับที่อ่านได้
+export const PROMO_PRICE_LEVEL = 9;
+export const BASE_PRICE_LEVEL = 0;
+
+// สองก้อนต่างกันแค่ที่มาของ (สินค้า, หน่วย): 'I' อยู่ใน PROSELECTITEM เอง · 'L' อยู่ใน PROSELECTITEMLIST
+// หน่วยต้องเป็นคู่ที่มีอยู่จริงใน ITEMUNIT (เหมือน R17 และ PRICE_SQL) · FUSED/FShowOnReport/DEPOSIT กรองใน JS (buildPromotionRows)
+// เพื่อให้ --dry-run บอกได้ว่าตัดไปกี่แถว · ห้ามมี ';' และคำเขียนอย่าง UPDATE/INTO แม้ในสตริง — assertReadOnlySql ปฏิเสธ
+// ราคาระดับ 9/0 ใช้ scalar subquery (แบบเดียวกับ free_qty, R17 และ Stock) — ไม่คูณจำนวนแถวแม้ ITEMPRICELEVEL มีแถวซ้ำ
+// FMLPRICE เป็น char(400) (มีช่องว่างท้าย) ส่งดิบให้ JS ตัดช่องว่างและคำนวณสูตร · PRICE ส่งเป็นข้อความเก็บทศนิยมเดิม
+const ITEM_COLUMNS = `P.SYSPROMOTIONID AS sys_promotion_id,
+       P.PROMOTIONID AS promo_code,
+       P.PROMOTIONNAME AS promo_name,
+       CONVERT(char(10), P.BEGDATE, 23) AS beg_date,
+       CONVERT(char(10), P.ENDDATE, 23) AS end_date,
+       P.PROWIZARDID AS wizard_id,
+       P.PRORESULTTYPE AS result_type,
+       P.PRIORITYNO AS priority_no,
+       CAST(P.COUNTINGQUANTITY AS varchar(40)) AS buy_qty,
+       CAST(P.LIMITSAMEITEM AS varchar(40)) AS limit_qty,
+       P.FEVERYDAY AS every_day,
+       P.FALLBRANCH AS all_branch,
+       P.FALLMEMBERTYPE AS all_member,
+       S.SELECTITEMNO AS select_item_no,
+       I.SYSITEMID AS sys_item_id,
+       I.ITEMID AS sku,
+       I.ITEMNAME AS item_name,
+       I.FUSED AS item_used,
+       I.FSHOWONREPORT AS item_on_report,
+       I.FONEPRICEALLBRANCH AS one_price_all_branch,
+       IU.SYSUNITID AS sys_unit_id,
+       UN.UNITNAME AS unit,
+       (SELECT CAST(SUM(F.QUANTITY) AS varchar(40)) FROM PROFREEITEM F
+         WHERE F.SYSPROMOTIONID = P.SYSPROMOTIONID AND F.SYSITEMID = I.SYSITEMID) AS free_qty,
+       (SELECT MAX(PL.FMLPRICE) FROM ITEMPRICELEVEL PL
+         WHERE PL.SYSITEMID = I.SYSITEMID AND PL.SYSUNITID = IU.SYSUNITID AND PL.LEVELNO = ${PROMO_PRICE_LEVEL}) AS price_formula,
+       (SELECT CAST(MAX(PL.PRICE) AS varchar(40)) FROM ITEMPRICELEVEL PL
+         WHERE PL.SYSITEMID = I.SYSITEMID AND PL.SYSUNITID = IU.SYSUNITID AND PL.LEVELNO = ${BASE_PRICE_LEVEL}) AS level0_price,
+       CAST(NULL AS varchar(200)) AS promo_text`;
+
+export const PROMOTION_SQL = `
+SELECT ${ITEM_COLUMNS}
+FROM PROMOTION P
+JOIN PROSELECTITEM S ON S.SYSPROMOTIONID = P.SYSPROMOTIONID AND S.SELECTITEMTYPE = 'I'
+JOIN ITEMS I ON I.SYSITEMID = S.SYSITEMID
+LEFT JOIN ITEMUNIT IU ON IU.SYSITEMID = I.SYSITEMID AND IU.SYSUNITID = S.SYSUNITID
+LEFT JOIN UNITNAME UN ON UN.SYSUNITID = IU.SYSUNITID
+WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
+UNION ALL
+SELECT ${ITEM_COLUMNS}
+FROM PROMOTION P
+JOIN PROSELECTITEM S ON S.SYSPROMOTIONID = P.SYSPROMOTIONID AND S.SELECTITEMTYPE = 'L'
+JOIN PROSELECTITEMLIST L ON L.SYSPROMOTIONID = S.SYSPROMOTIONID AND L.SELECTITEMNO = S.SELECTITEMNO
+JOIN ITEMS I ON I.SYSITEMID = L.SYSITEMID
+LEFT JOIN ITEMUNIT IU ON IU.SYSITEMID = I.SYSITEMID AND IU.SYSUNITID = L.SYSUNITID
+LEFT JOIN UNITNAME UN ON UN.SYSUNITID = IU.SYSUNITID
+WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
+`;
+
+// โปรที่ใช้งานอยู่แต่ทำป้ายไม่ได้ (ทั้งร้าน 'A' หรือมีส่วนที่เป็นกลุ่มสินค้า 'G') — หน้าเว็บแจ้งจำนวนนี้ ไม่แสดงในตาราง
+export const PROMOTION_SKIPPED_SQL = `
+SELECT COUNT(*) AS skipped
+FROM PROMOTION P
+WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
+  AND (P.FALLITEM = 'A'
+       OR EXISTS (SELECT 1 FROM PROSELECTITEM S WHERE S.SYSPROMOTIONID = P.SYSPROMOTIONID AND S.SELECTITEMTYPE = 'G'))
+`;
+
+const LOG_FILE = new URL('./promotion-agent.log', import.meta.url);
+let envFile;
+function getEnv(name) {
+  if (process.env[name]) return process.env[name].trim();
+  if (envFile === undefined) {
+    try { envFile = readFileSync(new URL('./.env', import.meta.url), 'utf8'); }
+    catch { envFile = ''; }
+  }
+  return readEnvValue(envFile, name);
+}
+
+export function loadPromotionConfig(env = getEnv, { requireSupabase = true } = {}) {
+  const names = ['MSSQL_SERVER', 'MSSQL_DATABASE', 'MSSQL_USER', 'MSSQL_PASSWORD'];
+  if (requireSupabase) names.push('SUPABASE_SERVICE_KEY');
+  const missing = names.filter(name => !env(name));
+  if (missing.length) throw new Error(`Missing ${missing.join(', ')} in environment/.env`);
+  const mssql = buildMssqlConfig(env);
+  mssql.requestTimeout = 60_000;
+  mssql.options.appName = 'anin-promotion-agent';
+  return {
+    mssql,
+    serviceKey: env('SUPABASE_SERVICE_KEY'),
+    supabaseUrl: env('SUPABASE_URL') || env('VITE_SUPABASE_URL') || 'https://eogqnedbdpjuptwlqudn.supabase.co',
+  };
+}
+
+const text = value => String(value ?? '').trim();
+const textOrNull = value => text(value) || null;
+const intOrNull = value => { const n = Number.parseInt(value, 10); return Number.isFinite(n) ? n : null; };
+const numOrNull = value => {
+  if (value == null || text(value) === '') return null;
+  const n = Number.parseFloat(value);
+  return Number.isFinite(n) ? n : null;
+};
+const flagOrNull = value => (value == null || text(value) === '' ? null : Number(value) === 1);
+const DEPOSIT_SKUS = new Set(['DEPOSIT', 'DEPOSIT-NV']);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// ตัวเลขทศนิยมแบบที่ ProMaxx กรอกได้: 495 · 432.92 · .5 · 5. (ไม่รับ 1,200 / 1e3 / ข้อความอื่น) — ตัดช่องว่างรอบข้างก่อน
+const DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const decimalOrNull = value => {
+  const t = text(value);
+  return DECIMAL_RE.test(t) ? Number(t) : null;
+};
+const displayNumber = value => {
+  const n = decimalOrNull(value);
+  return n === null ? text(value) : String(n);
+};
+// ปัด 2 ตำแหน่งแบบครึ่งขึ้น (บวก EPSILON กัน 1.005 → 1.00 จากเศษทศนิยมลอยตัว) — รายงาน R05.105 แสดง #,##0.00
+const round2 = value => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * ราคาจาก ITEMPRICELEVEL.FMLPRICE ของระดับ > 0 — ตรรกะเดียวกับช่อง "ราคาขาย" (compute_4) ใน R05.105.REP:
+ *   ตัวเลขล้วน → ค่านั้น · มี % → ฐาน × (1 + ตัวเลขหน้า % / 100) (`-10%` = ลด 10%, `10%` ไม่มีเครื่องหมายคือบวก 10%)
+ *   ขึ้นต้น + → ฐาน + ตัวเลข · ขึ้นต้น - → ฐาน − ตัวเลข   (ฐาน = ราคาระดับ 0 ของสินค้า×หน่วยเดียวกัน)
+ * คืน { price, kind } — kind: 'empty' ว่าง/ไม่มีราคาระดับนี้ · 'number' ตัวเลขล้วน · 'formula' มี % + - ·
+ *   'invalid' อ่านไม่ออก / สูตรแต่ไม่มีฐาน / ผลไม่เกิน 0
+ * สูตรต้องมีฐาน (ราคาระดับ 0 > 0) — ฐาน 0 คือยังไม่ได้ตั้งราคา คำนวณต่อได้ผลมั่ว (รายงานเองยังแสดงให้ แต่ป้ายต้องไม่พิมพ์ตัวเลขนั้น)
+ * ราคาที่คืนต้องเป็นจำนวนจำกัดและมากกว่า 0 ไม่งั้น price = null (ปุ่มพิมพ์ปิด) — ดีกว่าพิมพ์ป้ายผิด
+ */
+export function computeLevelPrice(formula, base = null) {
+  const f = text(formula); // FMLPRICE เป็น char(400) มีช่องว่างท้าย
+  if (!f) return { price: null, kind: 'empty' };
+  const baseValue = base == null ? null : decimalOrNull(base);
+  const baseUsable = baseValue !== null && baseValue > 0;
+  let value = null;
+  let kind = 'formula';
+  const percentAt = f.indexOf('%');
+  if (percentAt >= 0) {
+    const percent = decimalOrNull(f.slice(0, percentAt));
+    if (percent !== null && baseUsable) value = baseValue * (1 + percent / 100);
+  } else if (f[0] === '+' || f[0] === '-') {
+    const amount = decimalOrNull(f.slice(1));
+    if (amount !== null && baseUsable) value = f[0] === '+' ? baseValue + amount : baseValue - amount;
+  } else {
+    kind = 'number';
+    value = decimalOrNull(f);
+  }
+  const price = value !== null && Number.isFinite(value) ? round2(value) : null;
+  return price !== null && price > 0 ? { price, kind } : { price: null, kind: 'invalid' };
+}
+
+const SAMPLE_LIMITS = { formula: 3, number: 3, invalid: 2 };
+
+/**
+ * แถวดิบจาก MSSQL → แถวของตาราง promotion_items
+ * • ตัดสินค้าที่ไม่ใช้งาน (FUSED/FSHOWONREPORT ≠ 1) และ DEPOSIT เหมือน Stock/Price แล้วนับจำนวนที่ตัดให้ --dry-run
+ * • หน่วย NULL → 0 (PK ห้าม NULL) · รายการเดียวกันซ้ำในหลายกลุ่มของโปรเดียวกันรวมเป็นแถวเดียว (เก็บ SELECTITEMNO ต่ำสุด)
+ *   แล้วนับจำนวน — ไม่ throw แบบ Price เพราะถ้า throw โปรที่ซ้ำแบบนี้จะทำให้ล้มทุกรอบตลอดไป
+ * • แถวผิดรูป (ไม่มีรหัสโปร/สินค้า/SKU/วันที่) → throw ไม่ส่งทั้งชุด เก็บข้อมูลเดิมไว้
+ * • promo_price = computeLevelPrice(price_formula ระดับ 9, level0_price) — ค่าดิบของสูตร/ราคาระดับ 0 ไม่ถูกส่งขึ้น Supabase
+ *   สถิติราคา (priced/byNumber/byFormula/noLevel9/invalidPrice/branchPriced) นับจากแถวสุดท้ายที่เก็บไว้ ไม่ใช่แถวดิบที่ซ้ำ
+ *   samples = ตัวอย่างไม่เกิน 8 แถว (สูตร 3 · ตัวเลข 3 · ใช้ไม่ได้ 2) ให้ --dry-run เทียบกับหน้าจอ R05.105
+ */
+export function buildPromotionRows(rawRows) {
+  const stats = {
+    total: rawRows.length, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0,
+    priced: 0, byNumber: 0, byFormula: 0, noLevel9: 0, invalidPrice: 0, branchPriced: 0,
+  };
+  const candidates = [];
+  for (const raw of rawRows) {
+    const sku = text(raw.sku);
+    if (DEPOSIT_SKUS.has(sku)) { stats.deposit++; continue; }
+    if (Number(raw.item_used) !== 1 || Number(raw.item_on_report) !== 1) { stats.inactive++; continue; }
+    const sysPromotionId = intOrNull(raw.sys_promotion_id), sysItemId = intOrNull(raw.sys_item_id);
+    const begDate = text(raw.beg_date), endDate = text(raw.end_date);
+    if (sysPromotionId == null || sysItemId == null || !sku || !DATE_RE.test(begDate) || !DATE_RE.test(endDate)) {
+      throw new Error(`Promotion row is missing promotion/item id, SKU or date (promotion ${text(raw.promo_code) || sysPromotionId}); snapshot was not sent`);
+    }
+    const sysUnitId = intOrNull(raw.sys_unit_id) ?? 0;
+    if (sysUnitId === 0) stats.withoutUnit++;
+    const price = computeLevelPrice(raw.price_formula, raw.level0_price);
+    candidates.push({
+      order: intOrNull(raw.select_item_no) ?? Number.MAX_SAFE_INTEGER,
+      // meta ใช้นับสถิติ/ตัวอย่างของ --dry-run เท่านั้น ไม่ถูกส่งขึ้น Supabase (ค่าดิบของสูตรและราคาระดับ 0 อยู่ที่นี่ที่เดียว)
+      meta: {
+        kind: price.kind, formula: text(raw.price_formula), level0: displayNumber(raw.level0_price),
+        branchPriced: raw.one_price_all_branch != null && text(raw.one_price_all_branch) !== '' && Number(raw.one_price_all_branch) === 0,
+      },
+      row: {
+        sys_promotion_id: sysPromotionId, sys_item_id: sysItemId, sys_unit_id: sysUnitId,
+        promo_code: textOrNull(raw.promo_code), promo_name: textOrNull(raw.promo_name),
+        beg_date: begDate, end_date: endDate,
+        wizard_id: intOrNull(raw.wizard_id), result_type: textOrNull(raw.result_type), priority_no: intOrNull(raw.priority_no),
+        sku, item_name: text(raw.item_name).split(/[\r\n]/)[0].trim() || null, unit: textOrNull(raw.unit),
+        buy_qty: numOrNull(raw.buy_qty), free_qty: numOrNull(raw.free_qty), limit_qty: numOrNull(raw.limit_qty),
+        promo_price: price.price, promo_text: textOrNull(raw.promo_text),
+        every_day: flagOrNull(raw.every_day), all_branch: flagOrNull(raw.all_branch), all_member: flagOrNull(raw.all_member),
+      },
+    });
+  }
+  candidates.sort((a, b) => a.order - b.order);
+  const keyOf = row => `${row.sys_promotion_id}|${row.sys_item_id}|${row.sys_unit_id}`;
+  const byKey = new Map();
+  const metaByKey = new Map();
+  for (const { row, meta } of candidates) {
+    const key = keyOf(row);
+    if (byKey.has(key)) { stats.merged++; continue; }
+    byKey.set(key, row);
+    metaByKey.set(key, meta);
+  }
+  const rows = [...byKey.values()].sort((a, b) =>
+    a.sys_promotion_id - b.sys_promotion_id || a.sys_item_id - b.sys_item_id || a.sys_unit_id - b.sys_unit_id);
+  const buckets = { formula: [], number: [], invalid: [] };
+  for (const row of rows) {
+    const meta = metaByKey.get(keyOf(row));
+    if (row.promo_price != null) stats.priced++;
+    if (meta.branchPriced) stats.branchPriced++;
+    if (meta.kind === 'number') stats.byNumber++;
+    else if (meta.kind === 'formula') stats.byFormula++;
+    else if (meta.kind === 'empty') stats.noLevel9++;
+    else stats.invalidPrice++;
+    const bucket = buckets[meta.kind]; // 'empty' (ไม่มีระดับ 9) ไม่มี bucket — ไม่ต้องเป็นตัวอย่าง
+    if (bucket && bucket.length < SAMPLE_LIMITS[meta.kind]) {
+      bucket.push({ sku: row.sku, unit: row.unit, level0: meta.level0, formula: meta.formula, price: row.promo_price });
+    }
+  }
+  const samples = [...buckets.formula, ...buckets.number, ...buckets.invalid];
+  return { rows, stats, samples };
+}
+
+/** hash ครอบทั้งแถวและจำนวนโปรที่ข้าม — จำนวนที่ข้ามเปลี่ยนต้องไม่ถูกมองว่า "ข้อมูลเหมือนเดิม" */
+export function promotionHash(rows, skipped = 0) {
+  return createHash('sha256').update(JSON.stringify({ rows, skipped })).digest('hex');
+}
+
+function checkResult(result) {
+  if (result.error) {
+    const err = new Error(result.error.message);
+    err.name = 'SupabaseError';
+    throw err;
+  }
+  return result.data;
+}
+
+export async function pushPromotionSnapshot(client, rows, skipped = 0, requestId = '0') {
+  const hash = promotionHash(rows, skipped);
+  // เทียบกับ hash ฝั่งเซิร์ฟเวอร์ทุกครั้ง (รีสตาร์ท Agent ไม่ส่งชุดเดิมซ้ำ) · ข้อมูลเหมือนเดิมไม่ส่งชุดข้อมูลเลย
+  const unchanged = checkResult(await client.rpc('mark_promotion_unchanged', { p_hash: hash, p_request_id: requestId }));
+  if (unchanged === true) return { changed: false, hash };
+  checkResult(await client.rpc('sync_promotion_items', { p_rows: rows, p_hash: hash, p_skipped: skipped, p_request_id: requestId }));
+  return { changed: true, hash };
+}
+
+/** วันที่ (YYYY-MM-DD) ตามเวลาไทย — ส่งให้ SQL เป็นข้อความ ไม่ส่ง JS Date (driver ตีความเป็น UTC แล้ววันเลื่อน 7 ชม.) */
+export function bangkokDate(now = new Date()) {
+  return new Date(now.getTime() + 7 * 60 * 60_000).toISOString().slice(0, 10);
+}
+
+/** เวลาไทยคงที่ UTC+07:00 · มีสิทธิ์เฉพาะนาที 08:05 (เหลื่อมจาก Price 08:00 ไม่ให้สองงานชน SQL Server ตัวเดียวกัน) */
+export function scheduledPromotionDate(now = new Date()) {
+  const local = new Date(now.getTime() + 7 * 60 * 60_000);
+  return local.getUTCHours() === 8 && local.getUTCMinutes() === 5 ? local.toISOString().slice(0, 10) : null;
+}
+
+/** จัดคิวงานรายวัน/Admin ทีละงาน ยุบคำขอซ้ำ (ลอกจาก createPriceJobs — เปลี่ยนเฉพาะเวลา) */
+export function createPromotionJobs({ claimDaily, syncOnce, scheduledDate = scheduledPromotionDate }) {
+  let running = null;
+  let queuedRequest = 0n;
+  let queuedDay = null;
+  let lastStartedRequest = 0n;
+  let lastCompletedRequest = 0n;
+  let consideredDay = null;
+  let stopped = false;
+  function drain() {
+    if (running || stopped) return running ?? Promise.resolve();
+    running = (async () => {
+      while (!stopped && (queuedRequest > 0n || queuedDay)) {
+        const request = queuedRequest, day = queuedDay;
+        queuedRequest = 0n;
+        queuedDay = null;
+        if (request > lastStartedRequest) lastStartedRequest = request;
+        let daily = false;
+        if (day) {
+          try { daily = await claimDaily(day); }
+          catch (err) {
+            consideredDay = null; // ลองจองใหม่ได้เฉพาะภายในนาทีนั้น
+            if (!request) throw err;
+          }
+        }
+        if (stopped) break;
+        if (daily || request > 0n) await syncOnce({ requestId: request.toString(), day: daily ? day : null });
+      }
+    })().finally(() => { running = null; });
+    return running;
+  }
+  return {
+    observe(row) {
+      const requested = BigInt(row.request_id ?? 0), completed = BigInt(row.completed_request_id ?? 0);
+      if (completed > lastCompletedRequest) lastCompletedRequest = completed;
+      if (lastCompletedRequest >= queuedRequest) queuedRequest = 0n;
+      if (requested > lastCompletedRequest && requested > lastStartedRequest && requested > queuedRequest) queuedRequest = requested;
+      return drain();
+    },
+    tick(now = new Date()) {
+      const day = scheduledDate(now);
+      if (day && day !== consideredDay) { consideredDay = day; queuedDay = day; }
+      return drain();
+    },
+    async stop() { stopped = true; queuedRequest = 0n; queuedDay = null; await running; },
+  };
+}
+
+/** ส่งผลผิดพลาดของคำขอ Admin เข้า Supabase ซ้ำได้หลังเน็ตหลุด โดยไม่ SELECT MSSQL ซ้ำ */
+export function createPromotionFailureReporter(client) {
+  const pending = new Map();
+  const complete = async (requestId, message) => {
+    checkResult(await client.rpc('complete_promotion_refresh', { p_request_id: requestId, p_error: message }));
+    pending.delete(requestId);
+  };
+  return {
+    async report(requestId, message) {
+      if (requestId !== '0') pending.set(requestId, message);
+      await complete(requestId, message);
+    },
+    async flush() {
+      for (const [requestId, message] of pending) await complete(requestId, message);
+    },
+  };
+}
+
+function log(message) {
+  const line = `[${new Date().toISOString()}] ${message}`;
+  console.log(line);
+  try {
+    if (statSync(LOG_FILE, { throwIfNoEntry: false })?.size > 5 * 1024 * 1024) {
+      renameSync(LOG_FILE, new URL('./promotion-agent.previous.log', import.meta.url));
+    }
+    appendFileSync(LOG_FILE, line + '\n', 'utf8');
+  } catch { /* ถ้าโฟลเดอร์เขียนไม่ได้ยังมี console */ }
+}
+
+/** การเชื่อมต่อ MSSQL — ส่ง @today เป็น VarChar(10) 'YYYY-MM-DD' และผ่านด่าน SELECT-only ก่อนทุกคำสั่ง */
+export function createSource(config, sql) {
+  let pool;
+  const close = async () => {
+    const current = pool;
+    pool = undefined;
+    if (current) await current.close().catch(() => {});
+  };
+  return {
+    async fetch(today) {
+      try {
+        if (!pool) {
+          pool = new sql.ConnectionPool(config.mssql);
+          pool.on('error', err => log(`MSSQL connection: ${err.code ?? err.name}`));
+          await pool.connect();
+        }
+        const run = async statement => {
+          const request = pool.request();
+          request.input('today', sql.VarChar(10), today);
+          return (await request.query(assertReadOnlySql(statement))).recordset;
+        };
+        const items = await run(PROMOTION_SQL);
+        const skipped = Number((await run(PROMOTION_SKIPPED_SQL))[0]?.skipped ?? 0);
+        return { items, skipped: Number.isFinite(skipped) ? skipped : 0 };
+      } catch (err) {
+        await close();
+        throw err;
+      }
+    },
+    close,
+  };
+}
+
+const WIZARD_NAMES = {
+  11: 'ซื้อสินค้า ครบมูลค่า', 12: 'ซื้อสินค้า ครบมูลค่า ตามช่วง', 13: 'ซื้อสินค้า ครบมูลค่า ตาม Item',
+  21: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม', 22: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม ตามช่วง', 23: 'ซื้อสินค้า ครบจำนวน ตาม Item',
+};
+
+/**
+ * สรุปสำหรับ --dry-run: บอกว่าร้านใช้โปรรูปแบบไหนจริง (พร้อมจำนวนที่ได้ราคาโปรต่อรูปแบบ) ตัวเลขที่ถูกตัด/รวม ความครอบคลุมของราคาระดับ 9
+ * และตัวอย่างแถว (ระดับ 0 · FMLPRICE ระดับ 9 → ราคาโปร) ให้ผู้ใช้เทียบกับหน้าจอ R05.105 ก่อนเปิดใช้จริง
+ */
+export function describeDryRun({ rows, stats, skipped, samples = [] }, hash) {
+  const byWizard = new Map();
+  for (const row of rows) {
+    const entry = byWizard.get(row.wizard_id) ?? { rows: 0, priced: 0 };
+    entry.rows++;
+    if (row.promo_price != null) entry.priced++;
+    byWizard.set(row.wizard_id, entry);
+  }
+  const wizards = [...byWizard].sort((a, b) => b[1].rows - a[1].rows)
+    .map(([id, entry]) => `${id ?? '?'} ${WIZARD_NAMES[id] ?? 'รูปแบบอื่น'} × ${entry.rows} (มีราคา ${entry.priced})`).join(' · ') || '-';
+  const promos = new Set(rows.map(row => row.sys_promotion_id)).size;
+  const lines = [
+    `Dry run: ${rows.length} rows from ${promos} promotions; ${skipped} promotions skipped (ทั้งร้าน/กลุ่มสินค้า); hash ${hash}; no Supabase writes`,
+    `  รูปแบบโปร (แถว): ${wizards}`,
+    `  ดึงมา ${stats.total} แถว · ตัดสินค้าที่ไม่ใช้งาน (FUSED/FShowOnReport) ${stats.inactive} · ตัด DEPOSIT ${stats.deposit} · รวมแถวซ้ำ ${stats.merged} · ไม่ระบุหน่วย ${stats.withoutUnit}`,
+    `  ราคาโปร (ระดับ ${PROMO_PRICE_LEVEL}): คำนวณได้ ${stats.priced}/${rows.length} (ตัวเลขตรง ${stats.byNumber} · สูตร %/+/- ${stats.byFormula}) · `
+      + `ไม่มีระดับ ${PROMO_PRICE_LEVEL}/ว่าง ${stats.noLevel9} · ใช้ไม่ได้ ${stats.invalidPrice} (อ่านสูตรไม่ออก/สูตรไม่มีราคาระดับ ${BASE_PRICE_LEVEL}/ผลไม่เกิน 0) · `
+      + `มีข้อความโปร ${rows.filter(row => row.promo_text).length}`,
+  ];
+  if (stats.branchPriced) {
+    lines.push(`  ⚠️ ${stats.branchPriced} แถวเป็นสินค้าที่ราคาแยกสาขา (FONEPRICEALLBRANCH = 0) — ราคาระดับ ${PROMO_PRICE_LEVEL} ที่อ่านเป็นของตารางกลางตามรายงาน R05.105 ตรวจกับ ProMaxx ก่อนเปิดใช้`);
+  }
+  if (samples.length) {
+    lines.push(`  ตัวอย่าง (เทียบกับ R05.105 ระดับ ${PROMO_PRICE_LEVEL}): SKU · หน่วย · ราคาระดับ ${BASE_PRICE_LEVEL} · FMLPRICE ระดับ ${PROMO_PRICE_LEVEL} → ราคาโปร`);
+    for (const sample of samples) {
+      lines.push(`    ${sample.sku} · ${sample.unit ?? '-'} · ${sample.level0 || '-'} · ${sample.formula || '-'} → ${sample.price ?? 'ไม่มีราคา'}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/** SQL ตัวเดียวกับที่ Agent ใช้ พร้อมตัวแปร @today — ก๊อปไปวางใน SSMS ได้ทันที (หัว DECLARE เป็นข้อความพิมพ์ ไม่ได้ส่งไป MSSQL) */
+export function sqlForSsms(today = bangkokDate()) {
+  return `DECLARE @today varchar(10) = '${today}';\n${assertReadOnlySql(PROMOTION_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_SKIPPED_SQL).trim()}\n`;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  if (argv.some(arg => !['--print-sql', '--dry-run', '--once', '--help'].includes(arg))) {
+    throw new Error('Usage: node promotion-agent.mjs [--print-sql | --dry-run | --once]');
+  }
+  if (argv.includes('--help')) {
+    console.log('node promotion-agent.mjs [--print-sql | --dry-run | --once]\nDefault: MSSQL at 08:05 Asia/Bangkok or an Admin refresh request. Navigation never requests a query.');
+    return;
+  }
+  if (argv.includes('--print-sql')) { console.log(sqlForSsms()); return; }
+  const dryRun = argv.includes('--dry-run'), once = argv.includes('--once');
+  const config = loadPromotionConfig(getEnv, { requireSupabase: !dryRun });
+  // พิมพ์ SQL/help ได้ก่อน npm install โดยไม่ต้องมี credentials และไม่ต่อ DB
+  const [{ default: sql }, { createClient }] = await Promise.all([import('mssql'), import('@supabase/supabase-js')]);
+  const source = createSource(config, sql);
+  const client = dryRun ? null : createClient(config.supabaseUrl, config.serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(60_000) }) },
+  });
+  const failures = client && createPromotionFailureReporter(client);
+  const stop = new AbortController();
+  const shutdown = () => stop.abort();
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  let jobs, channel, scheduleTimer, queueTimer;
+  try {
+    if (client) {
+      const status = checkResult(await client.from('promotion_sync').select('*').eq('id', 1).single());
+      if (!status || !Object.hasOwn(status, 'request_id') || !Object.hasOwn(status, 'last_scheduled_date')) {
+        throw new Error('Run the latest promotion-setup.sql in Supabase first');
+      }
+    }
+    const syncOnce = async ({ requestId = '0', day = null } = {}) => {
+      try {
+        const started = Date.now();
+        const { items, skipped } = await source.fetch(bangkokDate());
+        const built = buildPromotionRows(items);
+        if (dryRun) {
+          console.log(describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped))); // built มี samples ติดมาด้วย
+        } else {
+          const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
+          log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
+          if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
+          if (built.stats.invalidPrice) log(`Promo price unusable for ${built.stats.invalidPrice} rows (level ${PROMO_PRICE_LEVEL} formula unreadable, no level ${BASE_PRICE_LEVEL} base price, or result <= 0) — rows kept without a price`);
+        }
+      } catch (err) {
+        log(`${err.name ?? 'Error'}${err.code ? ` ${err.code}` : ''}: ${err.message}`);
+        if (dryRun) throw err;
+        // ข้อความที่เว็บเห็นเป็นข้อความสั้นของเราเอง — ห้ามส่งข้อความดิบของ driver (มีชื่อเครื่อง/IP ใน LAN) ขึ้นตารางที่ anon อ่านได้
+        const message = err.name === 'SupabaseError'
+          ? 'บันทึกข้อมูลโปรโมชั่นไม่สำเร็จ ดู log ที่เครื่อง Agent'
+          : 'อ่านข้อมูลโปรโมชั่นจาก MSSQL ไม่สำเร็จ ดู log ที่เครื่อง Agent';
+        try {
+          await failures.report(requestId, message);
+        } catch { log('Could not save Agent error status'); }
+        if (once) process.exitCode = 1;
+      }
+    };
+    log(`Promotion Agent started (${dryRun ? 'dry-run' : once ? 'once' : '08:05 Asia/Bangkok + Admin request; no interval SELECT'})`);
+    if (dryRun || once) { await syncOnce(); return; }
+
+    jobs = createPromotionJobs({
+      claimDaily: async day => checkResult(await client.rpc('claim_promotion_scheduled_run', { p_run_date: day })),
+      syncOnce,
+    });
+    let reading = false;
+    const checkQueue = async () => {
+      if (reading || stop.signal.aborted) return;
+      reading = true;
+      try {
+        await failures.flush();
+        const status = checkResult(await client.from('promotion_sync').select('request_id,completed_request_id').eq('id', 1).single());
+        void jobs.observe(status).catch(err => log(`Request: ${err.message}`));
+      } catch (err) { log(`Could not read Supabase request queue: ${err.message}`); }
+      finally { reading = false; }
+    };
+    channel = client.channel('promotion-agent-requests')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'promotion_sync', filter: 'id=eq.1' },
+        payload => { if (!stop.signal.aborted) void jobs.observe(payload.new).catch(err => log(`Request: ${err.message}`)); })
+      .subscribe(state => { if (state === 'SUBSCRIBED') void checkQueue(); });
+    const tick = () => { void jobs.tick().catch(err => log(`Daily schedule: ${err.message}`)); };
+    // timer เหล่านี้ดูแค่นาฬิกา/คิวใน Supabase — ไม่ SELECT MSSQL เว้นแต่ถึง 08:05 และจองรอบสำเร็จ หรือมีคำขอ Admin ค้างอยู่
+    // คิว 30 วินาที (Price ใช้ 10) เป็นแค่ตัวเก็บตกเมื่อ Realtime หลุด · คำขอ Admin ปกติมาถึงทันทีทาง Realtime
+    scheduleTimer = setInterval(tick, 1000);
+    queueTimer = setInterval(() => { void checkQueue(); }, 30_000);
+    tick();
+    await checkQueue();
+    if (!stop.signal.aborted) await new Promise(resolveStop => stop.signal.addEventListener('abort', resolveStop, { once: true }));
+  } finally {
+    clearInterval(scheduleTimer);
+    clearInterval(queueTimer);
+    if (channel) await client.removeChannel(channel);
+    if (jobs) await jobs.stop();
+    process.removeListener('SIGINT', shutdown);
+    process.removeListener('SIGTERM', shutdown);
+    await source.close();
+  }
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  main().catch(err => { log(`Promotion Agent stopped: ${err.message}`); process.exitCode = 1; });
+}
