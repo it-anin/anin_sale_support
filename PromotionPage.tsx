@@ -226,7 +226,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
           <>
             {promotion.skippedPromotions > 0 && (
               <div className="promo-note" role="note">
-                ℹ️ มี {promotion.skippedPromotions.toLocaleString()} โปรโมชั่นแบบ “ทั้งร้าน / กลุ่มสินค้า” ที่ไม่ระบุสินค้าเจาะจง จึงไม่แสดงในตารางป้ายนี้ (ดูได้ใน ProMaxx)
+                ℹ️ มี {promotion.skippedPromotions.toLocaleString()} โปรโมชั่นที่ไม่แสดงในตารางป้ายนี้ — โปรแบบ “ทั้งร้าน / กลุ่มสินค้า” ที่ไม่ระบุสินค้าเจาะจง และโปรแบบ “แถมสินค้า” (เช่น ซื้อครบมูลค่า แถมสินค้า, ซื้อ 1 แถม 1) ที่ไม่ใช้ป้ายราคา (ดูได้ใน ProMaxx)
               </div>
             )}
 

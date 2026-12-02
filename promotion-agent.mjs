@@ -12,6 +12,10 @@
  *    🚨 อ่านเฉพาะระดับ 0 กับ 9 · ระดับ 4 = ราคาทุน ห้ามอ่านและห้ามส่งขึ้น Supabase (ตารางที่ anon อ่านได้) — มีเทสตรวจเลข LEVELNO ใน SQL
  *    ราคาแยกสาขา (ITEMPRICELEVELONBRANCH) ยังไม่อ่านตามรายงาน R05.105 — --dry-run นับสินค้า FONEPRICEALLBRANCH = 0 ให้ตรวจ
  *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
+ *
+ * 🎁 โปรแถม = โปรที่มีของแถม (มีแถวใน PROFREEITEM) ไม่ว่ารูปแบบโปรใด → ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: "ซื้อครบมูลค่า แถมสินค้า" และ "ซื้อ 1 แถม 1")
+ *    ผล SSMS ของร้านยืนยันว่า PRORESULTTYPE เป็น 'P' ทุกโปร และ COUNTINGQUANTITY เป็น 1 ทุกโปร (แยกอะไรไม่ได้) — ดู GIFT_PROMOTION_PREDICATE
+ *    Agent ตัดโปรเหล่านี้ก่อนส่งขึ้น Supabase และนับรวมใน "โปรที่ข้าม" (skipped_promotions) ให้เว็บแจ้งจำนวน
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, appendFileSync, statSync, renameSync } from 'node:fs';
@@ -23,6 +27,14 @@ import { assertReadOnlySql, buildMssqlConfig, readEnvValue } from './mssql-reado
 // 🚨 ห้ามเพิ่มระดับอื่น — ระดับ 4 = ราคาทุน · ตัวเลขถูกเขียนลงข้อความ SQL ตรง ๆ (ไม่ใช้พารามิเตอร์) เทสจึงตรวจชุดระดับที่อ่านได้
 export const PROMO_PRICE_LEVEL = 9;
 export const BASE_PRICE_LEVEL = 0;
+
+// 🎁 โปรแถม ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: เริ่มจาก "ซื้อครบมูลค่า แถมสินค้า" แล้วขยายเป็น "ซื้อ 1 แถม 1" ด้วย): ผลประโยชน์ของโปรแบบนี้คือของแถม ไม่ใช่ราคาต่อสินค้า
+// ผล SSMS ของร้าน (โปรทั้งหมด 15 โปรย้อนหลัง): PRORESULTTYPE เป็น 'P' ทุกโปร และ COUNTINGQUANTITY เป็น 1 ทุกโปร → แยกอะไรไม่ได้
+// ตัวแยกที่ใช้ = "มีแถวของแถมใน PROFREEITEM" ไม่ว่ารูปแบบโปร (PROWIZARDID) ใด — ไม่ผูกกับเลขรูปแบบ เพราะโปรแถมมีทั้งรูปแบบ 11 (ครบมูลค่า) และ 21–23 (ซื้อ N แถม M)
+// และกันพลาดรูปแบบใหม่ที่ ProMaxx อาจมี · ผลข้างเคียง: free_qty ของแถวที่เหลือเป็น NULL เสมอ (โปรที่มีของแถมถูกตัดทั้งโปรไปแล้ว)
+// ข้อความ SQL นี้ใช้ทั้งก้อนแถวสินค้า (ติดธง is_gift_promo ให้ JS ตัดทิ้ง) และก้อนนับโปรที่ข้าม จึงต้องเป็นเงื่อนไขเดียวกันเสมอ
+// ห้ามมี ';' และคำเขียน (UPDATE/INTO ฯลฯ) แม้ในสตริง — assertReadOnlySql ปฏิเสธ
+const GIFT_PROMOTION_PREDICATE = 'EXISTS (SELECT 1 FROM PROFREEITEM GF WHERE GF.SYSPROMOTIONID = P.SYSPROMOTIONID)';
 
 // สองก้อนต่างกันแค่ที่มาของ (สินค้า, หน่วย): 'I' อยู่ใน PROSELECTITEM เอง · 'L' อยู่ใน PROSELECTITEMLIST
 // หน่วยต้องเป็นคู่ที่มีอยู่จริงใน ITEMUNIT (เหมือน R17 และ PRICE_SQL) · FUSED/FShowOnReport/DEPOSIT กรองใน JS (buildPromotionRows)
@@ -42,6 +54,7 @@ const ITEM_COLUMNS = `P.SYSPROMOTIONID AS sys_promotion_id,
        P.FEVERYDAY AS every_day,
        P.FALLBRANCH AS all_branch,
        P.FALLMEMBERTYPE AS all_member,
+       CASE WHEN ${GIFT_PROMOTION_PREDICATE} THEN 1 ELSE 0 END AS is_gift_promo,
        S.SELECTITEMNO AS select_item_no,
        I.SYSITEMID AS sys_item_id,
        I.ITEMID AS sku,
@@ -78,13 +91,15 @@ LEFT JOIN UNITNAME UN ON UN.SYSUNITID = IU.SYSUNITID
 WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
 `;
 
-// โปรที่ใช้งานอยู่แต่ทำป้ายไม่ได้ (ทั้งร้าน 'A' หรือมีส่วนที่เป็นกลุ่มสินค้า 'G') — หน้าเว็บแจ้งจำนวนนี้ ไม่แสดงในตาราง
+// โปรที่ใช้งานอยู่แต่ไม่ทำป้าย — หน้าเว็บแจ้งจำนวนนี้ ไม่แสดงในตาราง · นับโปรละ 1 ครั้งแม้เข้าหลายเงื่อนไข (OR):
+//   ทั้งร้าน 'A' · มีส่วนที่เป็นกลุ่มสินค้า 'G' (ไม่มี SKU เจาะจง) · โปรแถม = มีของแถมใน PROFREEITEM (ดู GIFT_PROMOTION_PREDICATE)
 export const PROMOTION_SKIPPED_SQL = `
 SELECT COUNT(*) AS skipped
 FROM PROMOTION P
 WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
   AND (P.FALLITEM = 'A'
-       OR EXISTS (SELECT 1 FROM PROSELECTITEM S WHERE S.SYSPROMOTIONID = P.SYSPROMOTIONID AND S.SELECTITEMTYPE = 'G'))
+       OR EXISTS (SELECT 1 FROM PROSELECTITEM S WHERE S.SYSPROMOTIONID = P.SYSPROMOTIONID AND S.SELECTITEMTYPE = 'G')
+       OR (${GIFT_PROMOTION_PREDICATE}))
 `;
 
 const LOG_FILE = new URL('./promotion-agent.log', import.meta.url);
@@ -173,6 +188,8 @@ const SAMPLE_LIMITS = { formula: 3, number: 3, invalid: 2 };
 
 /**
  * แถวดิบจาก MSSQL → แถวของตาราง promotion_items
+ * • โปรแถม (is_gift_promo = 1 จาก SQL) ไม่ทำป้าย → ข้ามตั้งแต่ต้นลูป (ก่อนเช็คอย่างอื่น: ไม่ปนสถิติ ไม่ทำให้ทั้งชุดล้มเพราะแถวผิดรูปของโปรที่ไม่ใช้)
+ *   แล้วคืนเป็น gifts [{ id, name, rows }] ให้ --dry-run/log รายงานชื่อโปรที่ตัด
  * • ตัดสินค้าที่ไม่ใช้งาน (FUSED/FSHOWONREPORT ≠ 1) และ DEPOSIT เหมือน Stock/Price แล้วนับจำนวนที่ตัดให้ --dry-run
  * • หน่วย NULL → 0 (PK ห้าม NULL) · รายการเดียวกันซ้ำในหลายกลุ่มของโปรเดียวกันรวมเป็นแถวเดียว (เก็บ SELECTITEMNO ต่ำสุด)
  *   แล้วนับจำนวน — ไม่ throw แบบ Price เพราะถ้า throw โปรที่ซ้ำแบบนี้จะทำให้ล้มทุกรอบตลอดไป
@@ -187,7 +204,16 @@ export function buildPromotionRows(rawRows) {
     priced: 0, byNumber: 0, byFormula: 0, noLevel9: 0, invalidPrice: 0, branchPriced: 0,
   };
   const candidates = [];
+  const giftByPromotion = new Map();
   for (const raw of rawRows) {
+    if (Number(raw.is_gift_promo) === 1) {
+      const id = intOrNull(raw.sys_promotion_id);
+      const key = id ?? text(raw.promo_code);
+      const entry = giftByPromotion.get(key) ?? { id, name: text(raw.promo_name) || text(raw.promo_code) || String(key), rows: 0 };
+      entry.rows++;
+      giftByPromotion.set(key, entry);
+      continue;
+    }
     const sku = text(raw.sku);
     if (DEPOSIT_SKUS.has(sku)) { stats.deposit++; continue; }
     if (Number(raw.item_used) !== 1 || Number(raw.item_on_report) !== 1) { stats.inactive++; continue; }
@@ -245,7 +271,8 @@ export function buildPromotionRows(rawRows) {
     }
   }
   const samples = [...buckets.formula, ...buckets.number, ...buckets.invalid];
-  return { rows, stats, samples };
+  const gifts = [...giftByPromotion.values()].sort((a, b) => (a.id ?? Infinity) - (b.id ?? Infinity) || a.name.localeCompare(b.name));
+  return { rows, stats, samples, gifts };
 }
 
 /** hash ครอบทั้งแถวและจำนวนโปรที่ข้าม — จำนวนที่ข้ามเปลี่ยนต้องไม่ถูกมองว่า "ข้อมูลเหมือนเดิม" */
@@ -401,7 +428,7 @@ const WIZARD_NAMES = {
  * สรุปสำหรับ --dry-run: บอกว่าร้านใช้โปรรูปแบบไหนจริง (พร้อมจำนวนที่ได้ราคาโปรต่อรูปแบบ) ตัวเลขที่ถูกตัด/รวม ความครอบคลุมของราคาระดับ 9
  * และตัวอย่างแถว (ระดับ 0 · FMLPRICE ระดับ 9 → ราคาโปร) ให้ผู้ใช้เทียบกับหน้าจอ R05.105 ก่อนเปิดใช้จริง
  */
-export function describeDryRun({ rows, stats, skipped, samples = [] }, hash) {
+export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [] }, hash) {
   const byWizard = new Map();
   for (const row of rows) {
     const entry = byWizard.get(row.wizard_id) ?? { rows: 0, priced: 0 };
@@ -413,13 +440,17 @@ export function describeDryRun({ rows, stats, skipped, samples = [] }, hash) {
     .map(([id, entry]) => `${id ?? '?'} ${WIZARD_NAMES[id] ?? 'รูปแบบอื่น'} × ${entry.rows} (มีราคา ${entry.priced})`).join(' · ') || '-';
   const promos = new Set(rows.map(row => row.sys_promotion_id)).size;
   const lines = [
-    `Dry run: ${rows.length} rows from ${promos} promotions; ${skipped} promotions skipped (ทั้งร้าน/กลุ่มสินค้า); hash ${hash}; no Supabase writes`,
+    `Dry run: ${rows.length} rows from ${promos} promotions; ${skipped} promotions skipped (ทั้งร้าน/กลุ่มสินค้า/โปรแถม); hash ${hash}; no Supabase writes`,
     `  รูปแบบโปร (แถว): ${wizards}`,
     `  ดึงมา ${stats.total} แถว · ตัดสินค้าที่ไม่ใช้งาน (FUSED/FShowOnReport) ${stats.inactive} · ตัด DEPOSIT ${stats.deposit} · รวมแถวซ้ำ ${stats.merged} · ไม่ระบุหน่วย ${stats.withoutUnit}`,
     `  ราคาโปร (ระดับ ${PROMO_PRICE_LEVEL}): คำนวณได้ ${stats.priced}/${rows.length} (ตัวเลขตรง ${stats.byNumber} · สูตร %/+/- ${stats.byFormula}) · `
       + `ไม่มีระดับ ${PROMO_PRICE_LEVEL}/ว่าง ${stats.noLevel9} · ใช้ไม่ได้ ${stats.invalidPrice} (อ่านสูตรไม่ออก/สูตรไม่มีราคาระดับ ${BASE_PRICE_LEVEL}/ผลไม่เกิน 0) · `
       + `มีข้อความโปร ${rows.filter(row => row.promo_text).length}`,
   ];
+  if (gifts.length) {
+    const giftRows = gifts.reduce((sum, gift) => sum + gift.rows, 0);
+    lines.push(`  โปรแถม (มีของแถมใน PROFREEITEM) ไม่ทำป้าย: ${gifts.length} โปร (${giftRows} แถว ไม่ส่งขึ้นตาราง) — ${gifts.map(gift => gift.name).join(' · ')}`);
+  }
   if (stats.branchPriced) {
     lines.push(`  ⚠️ ${stats.branchPriced} แถวเป็นสินค้าที่ราคาแยกสาขา (FONEPRICEALLBRANCH = 0) — ราคาระดับ ${PROMO_PRICE_LEVEL} ที่อ่านเป็นของตารางกลางตามรายงาน R05.105 ตรวจกับ ProMaxx ก่อนเปิดใช้`);
   }
@@ -478,6 +509,7 @@ export async function main(argv = process.argv.slice(2)) {
         } else {
           const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
           log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
+          if (built.gifts.length) log(`Gift promotions not shown as labels (promotions with free items):${built.gifts.map(gift => `${gift.name} (${gift.rows} rows)`).join(' · ')}`);
           if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
           if (built.stats.invalidPrice) log(`Promo price unusable for ${built.stats.invalidPrice} rows (level ${PROMO_PRICE_LEVEL} formula unreadable, no level ${BASE_PRICE_LEVEL} base price, or result <= 0) — rows kept without a price`);
         }
