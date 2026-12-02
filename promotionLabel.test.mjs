@@ -8,7 +8,7 @@ const tsPath = fileURLToPath(new URL('./promotionLabel.ts', import.meta.url));
 const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
 const {
   buildPromotionLabelHtml, buildPromotionSheetHtml, escapeHtml, priceFontPt, textFontPt,
-  PROMOTION_LABEL_CSS, PROMOTION_PRINT_PAGE_CSS,
+  PROMOTION_LABEL_CSS, PROMOTION_PRINT_PAGE_CSS, PROMOTION_LABEL_DECO,
 } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -67,6 +67,36 @@ test('ข้อมูลที่ไม่มี: ไม่วาดราคา
   assert.ok(!html.includes('<img'));
   assert.ok(html.includes('<span class="num">100098</span>'));
   assert.ok(html.includes('NEW') && html.includes('class="pl-name"') && html.includes('class="pl-promo"'));
+});
+
+test('ลายขอบฟันปลา (แบบที่ 4): SVG ฝังทุกป้าย — ซิกแซก 66/58 ทุก 8.5 หน่วยครบ 21 จุด ปิดที่มุมล่างขวา/ซ้าย · ไม่ใช่ <img> และไม่รับค่าจากข้อมูล', () => {
+  const html = buildPromotionLabelHtml(label());
+  assert.ok(html.includes(`<div class="pl-deco">${PROMOTION_LABEL_DECO}</div>`));
+  assert.match(PROMOTION_LABEL_DECO, /^<svg viewBox="0 0 170 151" preserveAspectRatio="none" aria-hidden="true"><polygon style="fill:var\(--or\)" points="[^"]+"\/><\/svg>$/);
+  const points = PROMOTION_LABEL_DECO.match(/points="([^"]+)"/)[1].split(' ').map(point => point.split(',').map(Number));
+  assert.deepEqual(points[0], [0, 66]);
+  const teeth = points.slice(1, -2);
+  assert.equal(teeth.length, 21, 'x = 0, 8.5, 17 … 170');
+  teeth.forEach(([x, y], index) => {
+    assert.equal(x, index * 8.5);
+    assert.equal(y, index % 2 ? 58 : 66, `ฟันซี่ที่ ${index}`);
+  });
+  assert.deepEqual(points.slice(-2), [[170, 151], [0, 151]]);
+  assert.ok(!PROMOTION_LABEL_DECO.includes('<img'));
+  // SVG ในชื่อสินค้าต้องถูก escape — ทั้งป้ายมี <svg> จากลายตกแต่งเพียงอันเดียว
+  assert.equal(buildPromotionLabelHtml(label({ name: '<svg onload=x>' })).match(/<svg/g).length, 1);
+});
+
+test('CSS ดีไซน์แบบที่ 4: พื้นน้ำเงินตัวขาว · NEW พื้นส้ม · ราคา/ราคาปกติ/หน่วยสีเข้มบนพื้นส้ม · เส้นนำตัด ::after เหนือลายส้ม · ไม่เหลือสไตล์ของแบบที่ 11', () => {
+  assert.match(PROMOTION_LABEL_CSS, /\.pl\{background:var\(--nv\);color:#fff\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-new\{background:var\(--or\);color:var\(--nv-d\);padding:\.05cm \.17cm \.035cm;border-radius:\.06cm\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-period\{color:var\(--or-l\)\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-old,\.pl-promo,\.pl-unit\{color:var\(--nv-d\)\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-deco>svg\{position:absolute;inset:0;width:100%;height:100%;display:block\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl::after\{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 \.15mm rgba\(255,255,255,\.75\)\}/);
+  assert.ok(!PROMOTION_LABEL_CSS.includes('linear-gradient(var(--or) 0 .57cm'), 'แถบส้มบนสุดของแบบที่ 11 ต้องไม่เหลือ');
+  assert.ok(!PROMOTION_LABEL_CSS.includes('#cfd8e3'), 'เส้นนำตัดสีเทาของแบบที่ 11 (พื้นขาว) ต้องไม่เหลือ');
+  assert.ok(!PROMOTION_LABEL_CSS.includes('#5b6f90'), 'สีราคาปกติของแบบที่ 11 ต้องไม่เหลือ (บนพื้นส้มต้องใช้สีเข้ม)');
 });
 
 test('กัน HTML injection: ทุกค่าที่มาจากข้อมูลถูก escape (ชื่อ/หน่วย/SKU/ข้อความโปร/ช่วงวัน/เลขบาร์โค้ด)', () => {
