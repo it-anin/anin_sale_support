@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// เทสสัญญาของไฟล์หน้า Promotion (CSS/TSX) — กันพลาดสามเรื่องที่เคยเป็นความเสี่ยงของหน้านี้:
+//   1) CSS ของหน้าหลุดไปกระทบหน้าอื่น (App.css ใช้ร่วมทุกหน้า)  2) @page ในเอกสารหลักไปทับการพิมพ์ของหน้า Price
+//   3) ลอก CSS ป้าย (.pl*) มาแก้ซ้ำ จนพรีวิว ≠ ตัวพิมพ์ · และกฎ "ห้ามถาม MSSQL ตามเวลา" ฝั่งเว็บ
+const read = name => readFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url)), 'utf8');
+const css = read('PromotionPage.css');
+const pageSource = read('PromotionPage.tsx');
+const cardsSource = read('PromotionCards.tsx');
+
+/** ตัวเลือก (selector) ของทุกกฎ รวมกฎที่อยู่ใน @media — ตัดคอมเมนต์ก่อน */
+function selectorsOf(source) {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, '');
+  const found = [];
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const head = match[1].trim();
+    if (head.startsWith('@')) continue; // เช่น @media (...) ที่ตามด้วยกฎซ้อน ถูกจับเฉพาะกฎข้างใน
+    found.push(...head.split(',').map(part => part.trim()).filter(Boolean));
+  }
+  return found;
+}
+
+test('PromotionPage.css: ทุกกฎอยู่ใต้ .promo-page (ไม่หลุดไปกระทบหน้าอื่น)', () => {
+  const selectors = selectorsOf(css);
+  assert.ok(selectors.length > 80, `ต้องอ่านกฎได้ครบ (ได้ ${selectors.length})`);
+  const leaked = selectors.filter(selector => !selector.startsWith('.promo-page'));
+  assert.deepEqual(leaked, [], `ตัวเลือกที่ไม่ขึ้นต้นด้วย .promo-page: ${leaked.join(' | ')}`);
+});
+
+test('PromotionPage.css: ไม่มี @page และไม่แตะ CSS ของป้ายราคา FROZEN (.lbl-* / .label-print / .print-only)', () => {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/@page/.test(code), '@page ในหน้าหลักจะไปทับการพิมพ์ของหน้า Price');
+  assert.ok(!/\.lbl-|\.label-print|\.print-only/.test(code));
+});
+
+test('PromotionPage.css: ไม่นิยาม .pl* ซ้ำ — ป้ายมาจาก promotionLabel.ts ที่เดียว (ที่นี่แค่ย่อ/ขยายด้วย --k ใน .promo-lbl .pl)', () => {
+  const offenders = selectorsOf(css).filter(selector => /\.pl(?![\w-])/.test(selector) && !selector.includes('.promo-lbl'));
+  assert.deepEqual(offenders, [], offenders.join(' | '));
+  const scale = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/\.promo-page \.promo-lbl \.pl\s*\{([^}]*)\}/);
+  assert.ok(scale, 'ต้องมีกฎย่อ/ขยายป้าย .promo-lbl .pl');
+  assert.match(scale[1], /transform:\s*scale\(var\(--k/);
+  assert.match(scale[1], /transform-origin:\s*0 0/);
+});
+
+test('ไฟล์หน้า Promotion ไม่มี timer ถามข้อมูลตามเวลา (กฎ: ห้ามเพิ่มรอบ SELECT ตามเวลาฝั่งเว็บ/Agent)', () => {
+  for (const [name, source] of [['PromotionPage.tsx', pageSource], ['PromotionCards.tsx', cardsSource]]) {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.ok(!/setInterval|setTimeout/.test(code), `${name} ต้องไม่ตั้ง timer`);
+  }
+});
+
+test('PromotionCards.tsx เป็นส่วนแสดงผลล้วน: ไม่แตะ Supabase / localStorage / window.open ของหน้า', () => {
+  const code = cardsSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.ok(!/from '\.\/supabase'|localStorage|window\.open/.test(code));
+});
+
+test('หน้า Promotion: การ์ดและไทล์ใช้ markup ป้ายเดียวกับตัวพิมพ์ (labelHtmlFor) และตัวพิมพ์ยังเป็นหน้าต่างแยก', () => {
+  assert.match(cardsSource, /labelHtmlFor\(row, generateBarcode\)/);
+  assert.match(pageSource, /printPromotionLabels\(entries, generateBarcode\)/);
+  // พรีวิว 🔍 ยังอยู่ (ขยาย ×2 พร้อมคำเตือน) และใช้ markup เดียวกัน
+  assert.match(pageSource, /labelHtmlFor\(preview, generateBarcode\)/);
+});
+
+test('ไทล์ป้าย: เลือกด้วยคีย์บอร์ดได้ (role=checkbox + aria-checked) · การ์ดโปรเปิดด้วย Enter/Space (role=button)', () => {
+  assert.match(cardsSource, /role="checkbox"[\s\S]{0,80}aria-checked=\{selected\}/);
+  assert.match(cardsSource, /role="button"[\s\S]{0,40}tabIndex=\{0\}/);
+  assert.match(cardsSource, /event\.key === 'Enter' \|\| event\.key === ' '/);
+});

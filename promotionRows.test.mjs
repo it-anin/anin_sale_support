@@ -12,6 +12,7 @@ const {
   bangkokToday, isInRange, isNewItem, promotionKey, daysLeft, describeDaysLeft, formatPromoRange, formatMoney, wizardName,
   promoValue, canPrint, itemWarnings, describeFacts, matchesQuery, groupItems, countUnpriced, summarize,
   normalizeQty, parseCart, pruneCart, countLabels, EMPTY_CART, MAX_LABELS_PER_ROW, describePromotionProblem,
+  LABELS_PER_SHEET, sheetCount, summarizeCart, groupSelection, fanSlots,
 } = rows;
 
 const item = (extra = {}) => ({
@@ -281,6 +282,58 @@ test('countLabels: นับเฉพาะแถวที่ติ๊กแล�
   const cart = { selected: [promotionKey(a), promotionKey(b), promotionKey(c), 'หายไปแล้ว'], qty: { [promotionKey(a)]: 3 } };
   assert.equal(countLabels(cart, byKey), 4, 'a×3 + c×1 (b ปริ้นไม่ได้ และคีย์ที่หายไม่นับ)');
   assert.equal(countLabels(EMPTY_CART, byKey), 0);
+});
+
+test('sheetCount: A4 แนวนอน 30 ป้าย/แผ่น ปัดขึ้น · 30 = 1 แผ่น · 31 = 2 แผ่น (ตรงกับที่พิมพ์ PDF จริง)', () => {
+  assert.equal(LABELS_PER_SHEET, 30);
+  assert.equal(sheetCount(0), 0);
+  assert.equal(sheetCount(1), 1);
+  assert.equal(sheetCount(30), 1);
+  assert.equal(sheetCount(31), 2);
+  assert.equal(sheetCount(60), 2);
+  assert.equal(sheetCount(61), 3);
+  assert.equal(sheetCount(-5), 0, 'ค่าติดลบไม่ใช่จำนวนแผ่น');
+  assert.equal(sheetCount(Number.NaN), 0);
+});
+
+test('summarizeCart: ตะกร้าข้ามโปร — นับเฉพาะแถวที่ติ๊กและปริ้นได้ · จำนวนโปรที่มีของ · แผ่น A4 · ตรงกับ countLabels', () => {
+  const a = item({ sys_promotion_id: 1, sys_item_id: 1 });
+  const b = item({ sys_promotion_id: 1, sys_item_id: 2 });
+  const c = item({ sys_promotion_id: 2, sys_item_id: 3 });
+  const noPrice = item({ sys_promotion_id: 2, sys_item_id: 4, promo_price: null, promo_text: null });
+  const byKey = new Map([a, b, c, noPrice].map(row => [promotionKey(row), row]));
+  const cart = {
+    selected: [promotionKey(a), promotionKey(b), promotionKey(c), promotionKey(noPrice), 'หายไปแล้ว'],
+    qty: { [promotionKey(a)]: 20, [promotionKey(c)]: 11 },
+  };
+  // a×20 + b×1 (ไม่มีจำนวน = 1) + c×11 = 32 ป้าย · noPrice ปริ้นไม่ได้ · คีย์ที่หายไปไม่นับ
+  assert.deepEqual(summarizeCart(cart, byKey), { items: 3, labels: 32, promotions: 2, sheets: 2 });
+  assert.equal(summarizeCart(cart, byKey).labels, countLabels(cart, byKey), 'ต้องเท่ากับ countLabels เดิมเสมอ');
+  assert.deepEqual(summarizeCart(EMPTY_CART, byKey), { items: 0, labels: 0, promotions: 0, sheets: 0 });
+  // เลือกจากโปรเดียว = 1 โปร
+  assert.equal(summarizeCart({ selected: [promotionKey(a), promotionKey(b)], qty: {} }, byKey).promotions, 1);
+  // ตะกร้าที่มีแต่แถวปริ้นไม่ได้ = ว่าง (ไม่ใช่ 1 รายการ 0 ป้าย)
+  assert.deepEqual(summarizeCart({ selected: [promotionKey(noPrice)], qty: {} }, byKey), { items: 0, labels: 0, promotions: 0, sheets: 0 });
+});
+
+test('groupSelection: เลือกแล้วในโปรหนึ่ง ๆ — แถวที่ปริ้นได้และติ๊กไว้เท่านั้น · จำนวนป้ายเริ่มต้น 1', () => {
+  const a = item({ sys_item_id: 1 }), b = item({ sys_item_id: 2 }), c = item({ sys_item_id: 3, promo_price: null, promo_text: null }), d = item({ sys_item_id: 4 });
+  const selected = new Set([promotionKey(a), promotionKey(c), promotionKey(d)]);
+  const qty = { [promotionKey(a)]: 3, [promotionKey(d)]: 2, [promotionKey(b)]: 9 };
+  assert.deepEqual(groupSelection([a, b, c], selected, qty), { items: 1, labels: 3 }, 'b ไม่ได้ติ๊ก (แม้มีจำนวน) · c ปริ้นไม่ได้');
+  assert.deepEqual(groupSelection([a, b, c, d], selected, qty), { items: 2, labels: 5 });
+  assert.deepEqual(groupSelection([b, c], selected, qty), { items: 0, labels: 0 });
+  assert.deepEqual(groupSelection([], selected, qty), { items: 0, labels: 0 });
+  assert.deepEqual(groupSelection([a], new Set([promotionKey(a)]), {}), { items: 1, labels: 1 });
+});
+
+test('fanSlots: พัดป้ายบนการ์ดโปร — สูงสุด 3 ใบ · 1 ใบอยู่กลาง · 2 ใบซ้าย-ขวา · ไม่มีป้ายไม่วาดอะไร', () => {
+  assert.deepEqual(fanSlots(0), []);
+  assert.deepEqual(fanSlots(1), ['mid']);
+  assert.deepEqual(fanSlots(2), ['left', 'right']);
+  assert.deepEqual(fanSlots(3), ['left', 'mid', 'right']);
+  assert.deepEqual(fanSlots(40), ['left', 'mid', 'right'], 'โปรที่มีหลายสิบรายการ ก็โชว์แค่ 3 ใบ');
+  assert.deepEqual(fanSlots(-1), []);
 });
 
 test('describePromotionProblem: ข้อความ tooltip ของแถบเตือน แยกรอบล้ม/ไม่ได้ตรวจเกินกำหนด/ไม่เคยตรวจ', () => {
