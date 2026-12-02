@@ -67,7 +67,7 @@ SELECT TOP 20 * FROM PROMOTION WHERE FACTIVE = 1 AND ENDDATE >= CAST(GETDATE() A
 ใช้ `.env` ของ Agent เดิมได้เลย (ค่า `MSSQL_*` และ `SUPABASE_SERVICE_KEY` ชุดเดียวกัน) **ไม่มีตัวแปรใหม่** · ห้ามใส่ service key หรือรหัส MSSQL ในตัวแปรที่ขึ้นต้น `VITE_` และห้าม commit `.env`
 
 ```bat
-git pull origin master
+REM เครื่องร้านใช้ git pull ไม่ได้ — วางไฟล์ promotion-agent.mjs ทับเองก่อน (ดูหัวข้อ "อัปเดต Agent เมื่อมีโค้ดใหม่")
 npm install
 node promotion-agent.mjs --print-sql
 node promotion-agent.mjs --dry-run
@@ -125,10 +125,14 @@ from public.promotion_sync where id = 1;
 
 1. ถ้าผู้พัฒนาบอกว่ารอบนี้ต้องรัน SQL → Supabase SQL Editor → วาง `promotion-setup.sql` ทั้งไฟล์ → Run **ก่อน** (รันซ้ำได้)
    - **รอบ "เงื่อนไขของโปร" (2026-12-02) ต้องรัน SQL** — เพิ่มคอลัมน์ `opt_condition_value` / `opt_discount_item` (ข้อมูลเดิมไม่หาย) · ถ้าลืม: Agent ยังทำงานได้แต่ไม่เก็บสองค่านี้ และเว็บไม่มีบรรทัดเงื่อนไข (ไม่พัง)
-2. ที่เครื่อง Agent: `git status` (ต้องไม่มีไฟล์ modified) → `git pull origin master` → `npm ci`
-3. Task Scheduler → คลิกขวาที่ Task → **End** → **Run**
-4. `promotion-agent.log` ต้องมีบรรทัด `Promotion Agent started` เวลาล่าสุด
-5. **รอบ "เงื่อนไขของโปร":** ก่อนข้อ 3 ให้รัน `node promotion-agent.mjs --dry-run` ที่เครื่อง Agent (รันได้แม้ Agent เปิดค้างอยู่ — Promotion ไม่มี lock และ `--dry-run` ไม่เขียน Supabase แค่อ่าน MSSQL 1 รอบ) ต้องเห็นบรรทัด `ชุดค่าตัวเลือกโปร (รูปแบบ/OPTCONDITIONVALUE/OPTPRODISCITEM …): 21/3/4 × … (1-31 DEC 2026)` แล้วหลังเปิด Agent ให้ Admin กด **อัปเดตข้อมูลโปรโมชั่น** 1 ครั้ง (รอบแรกหลังอัปเดตส่งทั้งชุดหนึ่งครั้งเพราะ hash เปลี่ยน — ปกติ)
+2. **ที่เครื่อง Agent — ใช้ `git pull` ไม่ได้ (ผู้ใช้แจ้ง 2026-12-02) จึงวางไฟล์ทับเอง:**
+   1. Task Scheduler → คลิกขวาที่ Task → **End** (หยุด Agent ก่อนเปลี่ยนไฟล์)
+   2. **ดาวน์โหลดไฟล์ `promotion-agent.mjs`** ตามลิงก์ที่ผู้พัฒนาให้ (ลิงก์ล่าสุดบน master: <https://github.com/it-anin/anin_sale_support/raw/master/promotion-agent.mjs> — คลิกขวา → "บันทึกลิงก์เป็น…" หรือเปิดหน้า `/blob/…` แล้วกดปุ่ม Download raw file) แล้ววางทับไฟล์เดิมในโฟลเดอร์ Agent · ⚠️ ดาวน์โหลดเป็นไฟล์ ไม่ใช่เปิด Notepad แล้วคัดลอกข้อความมาวาง (ภาษาไทยเพี้ยนถ้าบันทึกไม่ใช่ UTF-8)
+   3. ไฟล์ของ Agent โปรโมชั่นมี **ไฟล์เดียวคือ `promotion-agent.mjs`** (ใช้ `mssql-readonly.mjs` ร่วมกับ Agent อื่น ซึ่งไม่เปลี่ยนตั้งแต่ 2026-11-10 · ถ้ารอบไหนมีไฟล์อื่นต้องวางด้วย ผู้พัฒนาจะบอกชื่อไฟล์) · **ไม่ต้อง `npm ci`** ถ้าผู้พัฒนาไม่ได้บอกว่า `package.json` เปลี่ยน · `.env` ไม่ถูกแตะ (ไม่อยู่ใน repo)
+   4. (ไม่บังคับ) ตรวจว่าวางถูกไฟล์ด้วย `certutil -hashfile promotion-agent.mjs SHA256` ต้องตรงกับค่าที่ผู้พัฒนาให้มา — ถ้าไม่ตรง (เช่น คัดลอกข้อความมาวาง) ให้ดูผลข้อ 3 แทน
+3. **ทดสอบแบบอ่านอย่างเดียวก่อนเปิด:** `node promotion-agent.mjs --dry-run` (รันได้แม้ Agent ปิดอยู่/เปิดค้างอยู่ — ไม่เขียน Supabase แค่อ่าน MSSQL 1 รอบ) **รอบ "เงื่อนไขของโปร"** ต้องเห็นบรรทัด `ชุดค่าตัวเลือกโปร …` และ `จำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA …)` · ถ้าขึ้น `⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้` แปลว่ายังไม่ได้ GRANT (ดูขั้นที่ 1) — Agent ยังทำงานได้ แค่ "ทุกๆ x บาท" ไม่ขึ้น
+4. Task Scheduler → คลิกขวาที่ Task → **Run** แล้วดู `promotion-agent.log` ต้องมีบรรทัด `Promotion Agent started` เวลาล่าสุด
+5. **รอบ "เงื่อนไขของโปร":** Admin กด **อัปเดตข้อมูลโปรโมชั่น** 1 ครั้ง (รอบแรกส่งทั้งชุดหนึ่งครั้งเพราะ hash เปลี่ยน — ปกติ)
 
 ## แก้ปัญหาเบื้องต้น
 
