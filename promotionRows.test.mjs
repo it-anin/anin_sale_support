@@ -10,7 +10,7 @@ const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath
 const rows = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const {
   bangkokToday, isInRange, isNewItem, promotionKey, daysLeft, describeDaysLeft, formatPromoRange, formatMoney, wizardName,
-  promoValue, canPrint, itemWarnings, describeFacts, matchesQuery, groupItems, summarize,
+  promoValue, canPrint, itemWarnings, describeFacts, matchesQuery, groupItems, countUnpriced, summarize,
   normalizeQty, parseCart, pruneCart, countLabels, EMPTY_CART, MAX_LABELS_PER_ROW, describePromotionProblem,
 } = rows;
 
@@ -180,14 +180,68 @@ test('groupItems: คำค้นซ่อนกลุ่มที่ไม่�
   assert.deepEqual(groupItems(items, '2026-12-10', 'ไม่มีสินค้านี้', seen), []);
 });
 
-test('summarize: จำนวนโปร/แถว/แถวที่ปริ้นได้/แถวใหม่', () => {
+test('summarize: จำนวนโปร/แถว/แถวที่ปริ้นได้/แถวใหม่ — แถวที่ปริ้นไม่ได้ไม่นับเป็นใหม่', () => {
   const groups = groupItems([
     item({ sys_promotion_id: 1, sys_item_id: 1, notify_at: '2026-12-05T00:00:00Z' }),
     item({ sys_promotion_id: 1, sys_item_id: 2, promo_price: null, promo_text: null, notify_at: '2026-12-05T00:00:00Z' }),
     item({ sys_promotion_id: 2, sys_item_id: 3, notify_at: '2026-11-01T00:00:00Z' }),
   ], '2026-12-10', '', Date.parse('2026-12-01T00:00:00Z'));
-  assert.deepEqual(summarize(groups), { promotions: 2, rows: 3, printable: 2, fresh: 2 });
+  // แถวที่ 2 ใหม่ตาม notify_at แต่ไม่มีราคา/ข้อความโปร → ไม่นับ (ตรงกับ promotion_unread_count ฝั่ง SQL)
+  assert.deepEqual(summarize(groups), { promotions: 2, rows: 3, printable: 2, fresh: 1 });
   assert.deepEqual(summarize([]), { promotions: 0, rows: 0, printable: 0, fresh: 0 });
+});
+
+// โปร "BMSs 490 free S00159" (ฝ่ายขายยืนยัน 2026-12-02): ลดจริงแค่ SKU 500084 แต่ ProMaxx ลิสต์สินค้า "นับตามเงื่อนไข" อีกหลายรายการ
+const bmsPromoItems = () => [
+  item({ sys_promotion_id: 306, sys_item_id: 1, sku: '500084', item_name: "BMs Lutein-Vs 60's", promo_price: 490 }),
+  item({ sys_promotion_id: 306, sys_item_id: 2, sku: '500085', item_name: 'BMs Vitamin C', promo_price: null, promo_text: null }),
+  item({ sys_promotion_id: 306, sys_item_id: 3, sku: '500086', item_name: 'BMs Zinc', promo_price: null, promo_text: '  ' }),
+  item({ sys_promotion_id: 305, sys_item_id: 4, sku: '200776', item_name: 'MYBACIN', promo_price: 120 }),
+  item({ sys_promotion_id: 308, sys_item_id: 5, sku: '300001', item_name: 'โปรที่ไม่มีแถวมีราคาเลย', promo_price: null, promo_text: null }),
+  item({ sys_promotion_id: 309, sys_item_id: 6, sku: '300002', promo_price: null, promo_text: null, beg_date: '2026-12-20', end_date: '2026-12-31' }), // ยังไม่เริ่ม
+];
+
+test('groupItems: ค่าเริ่มต้นแสดงทุกแถว · includeUnpriced=false ซ่อนแถวที่ปริ้นไม่ได้และนับไว้ใน hiddenCount', () => {
+  const today = '2026-12-10';
+  const shown = groupItems(bmsPromoItems(), today, '', 0);
+  assert.deepEqual(shown.map(g => [g.id, g.rows.length, g.hiddenCount]), [[305, 1, 0], [306, 3, 0], [308, 1, 0]], 'ไม่ส่ง options = พฤติกรรมเดิม');
+  assert.deepEqual(groupItems(bmsPromoItems(), today, '', 0, { includeUnpriced: true }).map(g => g.rows.length), [1, 3, 1]);
+
+  const hidden = groupItems(bmsPromoItems(), today, '', 0, { includeUnpriced: false });
+  assert.deepEqual(hidden.map(g => [g.id, g.rows.length, g.hiddenCount]), [[305, 1, 0], [306, 1, 2]],
+    'โปร 306 เหลือแถวที่ลดจริง 1 แถว ซ่อน 2 · โปร 308 ไม่มีแถวให้เห็น = ไม่สร้างกลุ่ม · โปร 309 ยังไม่เริ่ม = ไม่นับที่ไหนเลย');
+  assert.deepEqual(hidden[1].rows.map(r => r.sku), ['500084']);
+  assert.ok(hidden.flatMap(g => g.rows).every(canPrint), 'ที่เหลือพิมพ์ได้ทุกแถว');
+  // seenMs = 0 = ไม่เคยกดรับทราบ → 2 แถวที่พิมพ์ได้เป็น "ใหม่" ทั้งคู่ (แถวไร้ราคาที่ซ่อนอยู่ไม่เข้ามานับ)
+  assert.deepEqual(summarize(hidden), { promotions: 2, rows: 2, printable: 2, fresh: 2 });
+});
+
+test('groupItems/countUnpriced: คำค้นกรองก่อนนับ — จำนวนที่ซ่อนตรงกับสิ่งที่ค้นอยู่ · นอกช่วงวันไม่นับ', () => {
+  const today = '2026-12-10';
+  const none = { includeUnpriced: false };
+  assert.deepEqual(countUnpriced(bmsPromoItems(), today, ''), { rows: 3, promotions: 2 }, '500085 + 500086 (โปร 306) + 300001 (โปร 308)');
+  // ค้นแถวที่ลดจริง: ไม่มีอะไรถูกซ่อน
+  assert.deepEqual(countUnpriced(bmsPromoItems(), today, '500084'), { rows: 0, promotions: 0 });
+  assert.deepEqual(groupItems(bmsPromoItems(), today, '500084', 0, none).map(g => [g.id, g.rows.length, g.hiddenCount]), [[306, 1, 0]]);
+  // ค้นแถวที่ไม่มีราคา: ไม่เหลือกลุ่มให้เห็น แต่รู้ว่าซ่อนอยู่ 1 (หน้าเว็บใช้บอก "ซ่อนอยู่ กดแสดงเพื่อดู")
+  assert.deepEqual(groupItems(bmsPromoItems(), today, '500085', 0, none), []);
+  assert.deepEqual(countUnpriced(bmsPromoItems(), today, '500085'), { rows: 1, promotions: 1 });
+  // ค้นชื่อโปร: ทั้งโปรตรงเงื่อนไข
+  assert.deepEqual(countUnpriced(bmsPromoItems().map(i => ({ ...i, promo_name: i.sys_promotion_id === 306 ? 'BMSs 490 free S00159' : 'โปรอื่น' })), today, 'bmss'),
+    { rows: 2, promotions: 1 });
+  // ข้ามเที่ยงคืนวันสิ้นสุด: แถวหมดช่วงแล้วไม่ถูกนับว่าซ่อน
+  assert.deepEqual(countUnpriced(bmsPromoItems(), '2027-01-01', ''), { rows: 0, promotions: 0 });
+  assert.deepEqual(countUnpriced([], today, ''), { rows: 0, promotions: 0 });
+});
+
+test('groupItems: ป้าย NEW นับเฉพาะแถวที่ปริ้นได้ ไม่ว่าจะซ่อนหรือแสดงแถวไร้ราคา', () => {
+  const seen = Date.parse('2026-12-01T00:00:00Z');
+  const newItems = [
+    item({ sys_promotion_id: 1, sys_item_id: 1, notify_at: '2026-12-05T00:00:00Z' }),
+    item({ sys_promotion_id: 1, sys_item_id: 2, promo_price: null, promo_text: null, notify_at: '2026-12-05T00:00:00Z' }),
+  ];
+  assert.equal(groupItems(newItems, '2026-12-10', '', seen)[0].newCount, 1, 'แสดงทุกแถว: แถวไร้ราคาไม่นับเป็นใหม่');
+  assert.equal(groupItems(newItems, '2026-12-10', '', seen, { includeUnpriced: false })[0].newCount, 1);
 });
 
 test('normalizeQty: จำนวนป้าย 1–99 เป็นจำนวนเต็มเสมอ', () => {

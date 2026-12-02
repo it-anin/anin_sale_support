@@ -56,6 +56,8 @@
 .promo-page .promo-btn--print:hover:not(:disabled) { background: linear-gradient(135deg, #cf5200, var(--promo-or-d)); }
 .promo-page .promo-btn--ack { border-color: #f3a35c; color: #b14d00; background: #fff6ec; }
 .promo-page .promo-btn--ack:hover:not(:disabled) { background: #ffe9d2; }
+/* ปุ่มสลับ "แสดง/ซ่อนรายการที่ไม่มีราคา" — กำลังแสดงทั้งหมด (.is-on) = พื้นฟ้าอ่อน */
+.promo-page .promo-btn--toggle.is-on { background: #eaf3fc; border-color: #4891db; }
 
 .promo-page .promo-table {
   width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse;
@@ -122,6 +124,11 @@
 .promo-page .promo-group-range { font-variant-numeric: tabular-nums; opacity: .92; }
 .promo-page .promo-group-left { padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-size: 11px; font-weight: 600; }
 .promo-page .promo-group-left--soon { background: var(--promo-or-d); }
+/* "ซ่อน N รายการที่ไม่มีราคา" — จางกว่าป้ายอื่นบนหัวโปร (ข้อมูลประกอบ ไม่ใช่สถานะที่ต้องทำอะไร) */
+.promo-page .promo-group-hidden {
+  padding: 1px 9px; border-radius: 999px; border: 1px dashed rgba(255, 255, 255, .55);
+  font-size: 11px; opacity: .85; cursor: help; white-space: nowrap;
+}
 
 .promo-page .promo-empty { text-align: center; padding: 2.2rem 1rem; color: #7a8da3; }
 

@@ -8,7 +8,7 @@ import { loadPromotionItems } from './promotionData';
 import { PROMOTION_LABEL_CSS } from './promotionLabel';
 import { labelHtmlFor, printPromotionLabels, type PromotionPrintEntry } from './promotionPrint';
 import {
-  EMPTY_CART, MAX_LABELS_PER_ROW, canPrint, countLabels, daysLeft, describeDaysLeft, describeFacts,
+  EMPTY_CART, MAX_LABELS_PER_ROW, canPrint, countLabels, countUnpriced, daysLeft, describeDaysLeft, describeFacts,
   describePromotionProblem, formatMoney, formatPromoRange, groupItems, isInRange, isNewItem, itemWarnings,
   normalizeQty, parseCart, promoValue, promotionKey, pruneCart, summarize, wizardName,
   type PromotionCart, type PromotionItem,
@@ -16,6 +16,11 @@ import {
 import './PromotionPage.css';
 
 const CART_STORAGE_KEY = 'promotionCartItems';
+// ปุ่ม "แสดงรายการที่ไม่มีราคา" — จำข้ามการรีเฟรชต่อเบราว์เซอร์ · ค่าเริ่มต้น = ซ่อน (ผู้ใช้เลือก 2026-12-02)
+const SHOW_UNPRICED_STORAGE_KEY = 'promotionShowUnpriced';
+
+// คำอธิบายเดียวใช้ทั้งปุ่มสลับและป้าย "ซ่อน N" ที่หัวโปร — บอกว่าทำไมแถวพวกนี้จึงมีใน ProMaxx แต่ไม่มีราคาให้พิมพ์
+const UNPRICED_EXPLAIN = 'โปรแบบ “ซื้อครบ…” ใน ProMaxx ลิสต์สินค้าที่ “นับตามเงื่อนไข” ทั้งชุด แต่ลดราคาจริงเฉพาะรายการที่มีราคาระดับ 9 — รายการที่ไม่มีราคาโปรพิมพ์ป้ายไม่ได้ จึงซ่อนไว้ก่อน';
 
 // แคชระดับโมดูล — กลับเข้าหน้านี้โดยข้อมูลไม่เปลี่ยน (โปรและราคาปกติเท่าเดิม) ไม่ต้องดึงซ้ำ (ประหยัด egress ของ Supabase Free)
 let itemsCache: { key: string; items: PromotionItem[] } | null = null;
@@ -23,6 +28,11 @@ let itemsCache: { key: string; items: PromotionItem[] } | null = null;
 function loadStoredCart(): PromotionCart {
   try { return parseCart(localStorage.getItem(CART_STORAGE_KEY)); }
   catch { return EMPTY_CART; }
+}
+
+function loadShowUnpriced(): boolean {
+  try { return localStorage.getItem(SHOW_UNPRICED_STORAGE_KEY) === '1'; }
+  catch { return false; }
 }
 
 interface Props {
@@ -42,6 +52,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<PromotionCart>(loadStoredCart);
+  const [showUnpriced, setShowUnpriced] = useState(loadShowUnpriced);
   const [preview, setPreview] = useState<PromotionItem | null>(null);
   const [message, setMessage] = useState('');
   const [acknowledging, setAcknowledging] = useState(false);
@@ -82,6 +93,9 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     try { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart)); } catch { /* โหมดส่วนตัว/เต็ม — ใช้ต่อได้โดยไม่จำ */ }
   }, [cart]);
   useEffect(() => {
+    try { localStorage.setItem(SHOW_UNPRICED_STORAGE_KEY, showUnpriced ? '1' : '0'); } catch { /* ใช้ต่อได้โดยไม่จำ */ }
+  }, [showUnpriced]);
+  useEffect(() => {
     if (!items || loadState !== 'ready') return;
     const valid = new Set(items.filter(item => isInRange(item, today)).map(promotionKey));
     setCart(previous => pruneCart(previous, valid));
@@ -96,8 +110,13 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
 
   // ยังอ่านเวลารับทราบไม่สำเร็จ = ไม่รู้ว่าแถวไหนใหม่ → ไม่แสดง NEW เลย (Infinity: ไม่มี notify_at ไหนมาหลัง) แทนที่จะกะพริบ NEW ผิดทุกแถว
   const seenMs = !promotion.unreadReady ? Number.POSITIVE_INFINITY : promotion.lastSeenAt ? Date.parse(promotion.lastSeenAt) || 0 : 0;
-  const groups = useMemo(() => groupItems(items ?? [], today, query, seenMs), [items, today, query, seenMs]);
+  const groups = useMemo(
+    () => groupItems(items ?? [], today, query, seenMs, { includeUnpriced: showUnpriced }),
+    [items, today, query, seenMs, showUnpriced],
+  );
   const summary = useMemo(() => summarize(groups), [groups]);
+  // แถวที่ไม่มีราคาโปร/ข้อความโปร (ตามคำค้นปัจจุบัน) — ใช้บอกจำนวนที่ซ่อน และตัดสินว่าจะแสดงปุ่มสลับหรือไม่
+  const unpriced = useMemo(() => countUnpriced(items ?? [], today, query), [items, today, query]);
   const rowsByKey = useMemo(() => new Map((items ?? []).map(item => [promotionKey(item), item])), [items]);
   const selectedSet = useMemo(() => new Set(cart.selected), [cart.selected]);
   const labelTotal = countLabels(cart, rowsByKey);
@@ -232,9 +251,18 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                 <span className="promo-count">
                   {summary.rows.toLocaleString()} รายการ · {summary.promotions.toLocaleString()} โปรโมชั่น
                   {summary.printable < summary.rows && <em> · พิมพ์ได้ {summary.printable.toLocaleString()}</em>}
+                  {!showUnpriced && unpriced.rows > 0 && <em title={UNPRICED_EXPLAIN}> · ซ่อน {unpriced.rows.toLocaleString()} รายการที่ไม่มีราคาโปร</em>}
                   {loadState === 'loading' && <em> · กำลังอัปเดตรายการ…</em>}
                 </span>
                 <span className="promo-toolbar-actions">
+                  {/* ยังแสดงปุ่มต่อเมื่อเปิดอยู่ แม้คำค้นปัจจุบันไม่มีแถวไร้ราคา — ไม่งั้นปิดสวิตช์ไม่ได้จนกว่าจะล้างคำค้น */}
+                  {(showUnpriced || unpriced.rows > 0) && (
+                    // ป้ายข้อความบอกสิ่งที่ "กดแล้วจะเกิด" อยู่แล้ว — ไม่ใส่ aria-pressed ซ้ำ (โปรแกรมอ่านหน้าจอจะอ่านซ้ำซ้อนและชวนสับสน)
+                    <button type="button" className={`promo-btn promo-btn--toggle${showUnpriced ? ' is-on' : ''}`}
+                      onClick={() => setShowUnpriced(value => !value)} title={UNPRICED_EXPLAIN}>
+                      {showUnpriced ? 'ซ่อนรายการที่ไม่มีราคา' : `แสดงรายการที่ไม่มีราคา (${unpriced.rows.toLocaleString()})`}
+                    </button>
+                  )}
                   {hasUnread && (
                     <button type="button" className="promo-btn promo-btn--ack" onClick={() => { void acknowledge(); }} disabled={acknowledging}
                       title="รับทราบโปรโมชั่นใหม่ทั้งหมด — เปิดดูเฉย ๆ ไม่ทำให้จุดแดงหาย">
@@ -268,7 +296,10 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                     <tr><td colSpan={7} className="promo-empty">
                       {inRangeTotal === 0
                         ? 'ตอนนี้ไม่มีสินค้าที่อยู่ในช่วงโปรโมชั่น'
-                        : 'ไม่พบรายการที่ตรงกับคำค้น'}
+                        : unpriced.rows > 0 && !showUnpriced
+                          // มีแถวตรงเงื่อนไข แต่ทุกแถวไม่มีราคาโปร (ซ่อนอยู่) — อย่าบอกว่า "ไม่พบ" ทั้งที่มี
+                          ? `ตอนนี้ไม่มีรายการที่พิมพ์ป้ายได้ — มี ${unpriced.rows.toLocaleString()} รายการที่ยังไม่มีราคาโปร (ซ่อนอยู่) กด “แสดงรายการที่ไม่มีราคา” เพื่อดู`
+                          : 'ไม่พบรายการที่ตรงกับคำค้น'}
                     </td></tr>
                   ) : groups.map(group => {
                     const remaining = daysLeft(group.endDate, today);
@@ -283,6 +314,9 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                             <span className="promo-group-range">{formatPromoRange(group.begDate, group.endDate)}</span>
                             {left && <span className={`promo-group-left${remaining !== null && remaining <= 2 ? ' promo-group-left--soon' : ''}`}>{left}</span>}
                             {group.newCount > 0 && <span className="promo-badge-new">NEW {group.newCount}</span>}
+                            {group.hiddenCount > 0 && (
+                              <span className="promo-group-hidden" title={UNPRICED_EXPLAIN}>ซ่อน {group.hiddenCount.toLocaleString()} รายการที่ไม่มีราคา</span>
+                            )}
                           </td>
                         </tr>
                         {group.rows.map(row => {
@@ -309,7 +343,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                                 <div className="promo-name" title={row.item_name ?? undefined}>{row.item_name}</div>
                                 <div className="promo-sub">
                                   {row.unit && <span className="promo-unit">{row.unit}</span>}
-                                  {isNewItem(row, seenMs) && <span className="promo-badge-new">NEW</span>}
+                                  {printable && isNewItem(row, seenMs) && <span className="promo-badge-new">NEW</span>}
                                   {warnings.length > 0 && (
                                     <span className={`promo-warn${warn.length === 0 ? ' promo-warn--info' : ''}`} title={warnings.map(w => w.text).join('\n')}>
                                       {warn.length > 0 ? '⚠️' : 'ℹ️'} {warnings.length}

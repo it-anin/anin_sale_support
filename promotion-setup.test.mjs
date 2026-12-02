@@ -160,6 +160,41 @@ test('ลบแถวที่หายไป · ชุดว่างส่ง�
   } finally { await db.close(); }
 });
 
+test('จุดแดง/"(N ใหม่)" นับเฉพาะแถวที่ปริ้นป้ายได้ (มีราคาโปรหรือข้อความโปร) · แถวไร้ราคาไม่นับจนกว่าจะได้ราคา · ราคาถูกถอด = ไม่ใช่ของใหม่', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const live = { beg_date: addDays(t, -1), end_date: addDays(t, 5) };
+    const priced = row({ ...live, sys_item_id: 1, sku: '100001', promo_price: 490, promo_text: null });
+    const textOnly = row({ ...live, sys_item_id: 2, sku: '100002', promo_price: null, promo_text: 'ซื้อ 2 แถม 1' });
+    const blankText = row({ ...live, sys_item_id: 3, sku: '100003', promo_price: null, promo_text: '   ' });
+    const noValue = row({ ...live, sys_item_id: 4, sku: '100004', promo_price: null, promo_text: null });
+    const unread = () => scalar(db, 'select public.promotion_unread_count($1, $2::date)', ['SRC', t]);
+
+    // ผ่านรอบแรก (data_version = 0) ด้วยชุดว่างก่อน — ไม่งั้นแถวที่เริ่มแล้วถูก seed เป็น epoch (ไม่ใหม่) แล้วทดสอบอะไรไม่ได้
+    await as(db, 'service_role', () => syncRows(db, []));
+    await as(db, 'service_role', () => syncRows(db, [priced, textOnly, blankText, noValue]));
+    assert.equal(await scalar(db, "select count(*)::int from public.promotion_items where notify_at > '1970-01-02T00:00:00Z'::timestamptz"), 4,
+      'ทั้ง 4 แถวเป็นแถวใหม่ในตาราง (เหมือนโปรแบบ "ซื้อครบ…" ที่ลิสต์สินค้านับตามเงื่อนไขทั้งชุด)');
+    assert.equal(await unread(), 2, 'แต่นับเฉพาะราคาโปร + ข้อความโปร — ข้อความว่างล้วนและไม่มีค่าเลย = ปริ้นไม่ได้ ไม่นับ');
+
+    await as(db, 'anon', () => db.query("select public.mark_promotions_seen('SRC')"));
+    assert.equal(await unread(), 0);
+    assert.equal(await scalar(db, 'select public.promotion_unread_count($1, $2::date)', ['KKL', t]), 2, 'ของแต่ละโปรไฟล์ยังแยกกัน');
+
+    // แถวไร้ราคาได้ราคาภายหลัง → notify_at ขยับ → เป็นของใหม่จริงตอนนี้
+    await as(db, 'service_role', () => syncRows(db, [priced, textOnly, blankText, { ...noValue, promo_price: 99 }]));
+    assert.equal(await unread(), 1, 'แถวที่เพิ่งได้ราคากลับมานับเอง');
+
+    // ราคาถูกถอด (ProMaxx ลบระดับ 9) → notify_at ขยับตามกติกาเดิม แต่ปริ้นไม่ได้แล้ว = ไม่ใช่ของใหม่ที่ต้องแจ้ง
+    await as(db, 'service_role', () => syncRows(db, [priced, textOnly, blankText, { ...noValue, promo_price: null }]));
+    assert.equal(await unread(), 0);
+
+    // นอกช่วงวัน: ไม่นับเหมือนเดิม แม้มีราคา
+    assert.equal(await scalar(db, 'select public.promotion_unread_count($1, $2::date)', ['KKL', addDays(t, 6)]), 0);
+  } finally { await db.close(); }
+});
+
 test('ข้อมูลผิดรูปถูกปฏิเสธทั้งชุดและข้อมูลเดิมอยู่ครบ (atomic) · hash ไม่ตรงแจ้งว่าต้องส่งชุดใหม่', async () => {
   const db = await createDb();
   try {
