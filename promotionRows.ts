@@ -346,3 +346,67 @@ export function countLabels(cart: PromotionCart, rowsByKey: ReadonlyMap<string, 
   }
   return total;
 }
+
+// ── สรุปตะกร้าข้ามโปร + พัดป้ายบนการ์ดโปร (หน้า Promotion แบบ "Card โปรโมชั่นก่อน → เลือกจากภาพป้าย" — 2026-12-02) ──
+
+/** กระดาษ A4 แนวนอน 1 แผ่น = 30 ป้าย (6×5 — ตรงกับหน้าต่างพิมพ์ใน promotionLabel.ts/promotionPrint.ts ที่ทดสอบ PDF แล้ว) */
+export const LABELS_PER_SHEET = 30;
+
+/** จำนวนแผ่น A4 ที่ใช้พิมพ์ป้ายจำนวนนี้ (ปัดขึ้น) · 0 หรือค่าที่ไม่ใช่ตัวเลข = 0 แผ่น */
+export function sheetCount(labels: number): number {
+  if (!Number.isFinite(labels) || labels <= 0) return 0;
+  return Math.ceil(labels / LABELS_PER_SHEET);
+}
+
+export interface CartSummary {
+  /** จำนวนรายการ (แถว) ที่ติ๊กไว้และปริ้นได้ */
+  items: number;
+  /** จำนวนป้ายรวม (ผลรวมจำนวนป้ายของรายการเหล่านั้น) */
+  labels: number;
+  /** จำนวนโปรโมชั่นที่มีรายการถูกเลือก */
+  promotions: number;
+  /** จำนวนแผ่น A4 ที่ต้องใช้ */
+  sheets: number;
+}
+
+/**
+ * สรุปตะกร้าทั้งใบ (ตะกร้าจำข้ามโปร — เลือกจากหลายโปรแล้วพิมพ์รวมครั้งเดียวได้)
+ * นับเฉพาะแถวที่ติ๊กและปริ้นได้ · คีย์ที่ไม่มีแถวแล้ว (หมดอายุ/หาย) ไม่นับ · labels เท่ากับ countLabels() เสมอ
+ */
+export function summarizeCart(cart: PromotionCart, rowsByKey: ReadonlyMap<string, PromotionItem>): CartSummary {
+  let items = 0, labels = 0;
+  const promotions = new Set<number>();
+  for (const key of cart.selected) {
+    const row = rowsByKey.get(key);
+    if (!row || !canPrint(row)) continue;
+    items++;
+    labels += cart.qty[key] ?? 1;
+    promotions.add(row.sys_promotion_id);
+  }
+  return { items, labels, promotions: promotions.size, sheets: sheetCount(labels) };
+}
+
+/** ที่เลือกไว้ในโปรหนึ่ง ๆ (ส่งแถวของโปรนั้นเข้ามา) — แถวที่ติ๊กและปริ้นได้เท่านั้น · ใช้บนการ์ดโปร "เลือกแล้ว N · M ป้าย" */
+export function groupSelection(
+  rows: readonly PromotionItem[],
+  selected: ReadonlySet<string>,
+  qty: Readonly<Record<string, number>>,
+): { items: number; labels: number } {
+  let items = 0, labels = 0;
+  for (const row of rows) {
+    const key = promotionKey(row);
+    if (!selected.has(key) || !canPrint(row)) continue;
+    items++;
+    labels += qty[key] ?? 1;
+  }
+  return { items, labels };
+}
+
+export type FanSlot = 'left' | 'mid' | 'right';
+
+/** ตำแหน่งป้ายในพัดบนการ์ดโปร — โชว์ได้สูงสุด 3 ใบ: 1 ใบ = กลาง · 2 ใบ = ซ้าย/ขวา · 3 ใบขึ้นไป = ซ้าย/กลาง/ขวา (ใบกลางอยู่บนสุด) */
+export function fanSlots(count: number): FanSlot[] {
+  const n = Math.min(Math.floor(count), 3);
+  if (!(n >= 1)) return [];
+  return n >= 3 ? ['left', 'mid', 'right'] : n === 2 ? ['left', 'right'] : ['mid'];
+}

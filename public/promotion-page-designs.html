@@ -1,0 +1,1908 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>หน้า Promotion — Card โปรโมชั่นก่อน แล้วกดเข้าไปเลือกรายการพิมพ์ (10 แบบ)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- ฟอนต์เดียวกับแอป: Noto Sans Thai (ข้อความ) · Outfit (ตัวเลข/หัวข้อ) · Lilita One (โลโก้/NEW) · Inter + Sarabun (ตัวป้าย) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&family=Lilita+One&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   หน้า Promotion รูปแบบใหม่ — "Card ใหญ่ของแต่ละโปรก่อน แล้วกดเข้าไปเลือกรายการที่จะพิมพ์"  (10 แบบ)
+   เปิดผ่าน dev server: /promotion-page-designs.html (ไม่ได้ import เข้าแอป — ใช้เทียบแบบก่อนใส่จริง)
+   ตอบเป็น "แบบที่ N" — แล้วค่อยนำแบบนั้นไปใส่ใน PromotionPage.tsx / PromotionPage.css
+
+   ✅ ผู้ใช้เลือก "แบบที่ 6 · Label Stack" แล้ว (2026-12-02) และใส่ในหน้าจริงแล้ว (PromotionPage.tsx / PromotionCards.tsx) —
+      อีก 9 แบบเก็บไว้เป็นข้อมูลอ้างอิง ไม่ได้ใช้
+
+   ⚠️ ข้อมูลในหน้านี้เป็นข้อมูลจำลองทั้งหมด (ยกเว้นชื่อโปร "1-31 DEC 2026" ที่เป็นชื่อจริงใน ProMaxx)
+      ปุ่มพิมพ์เป็นตัวอย่าง (ขึ้นข้อความแจ้ง ไม่เปิดหน้าต่างพิมพ์จริง)
+   ⚠️ ตัวป้ายที่เห็น (🔍 / แบบที่ 6 / แบบที่ 10) ใช้ CSS เดียวกับ promotionLabel.ts "แบบที่ 4 ขอบฟันปลา" ที่ผู้ใช้เลือกแล้ว
+   ============================================================ */
+:root{
+  --bl:#4891db; --bl-d:#2d6cad; --bl-l:#eaf3fc; --bd:#cfe0f2; --bd2:#b8d3ee;
+  --nv:#1e3a6e; --nv-d:#0f2547;
+  --or:#ff7a00; --or-d:#e85d00; --or-l:#ffe3c7; --or-bg:#fff6ec;
+  --ink:#2d2a26; --mut:#7a8da3;
+  --wave:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.05" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,138.7C960,139,1056,117,1152,101.3C1248,85,1344,75,1392,69.3L1440,64L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+  --wave2:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.11" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,138.7C960,139,1056,117,1152,101.3C1248,85,1344,75,1392,69.3L1440,64L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;padding:26px 18px 110px;background:#eef3f9;font-family:'Noto Sans Thai',sans-serif;color:#2c3e50}
+
+/* ═════════ โครงแกลเลอรี ═════════ */
+.pg-head{max-width:1240px;margin:0 auto 16px}
+.pg-head h1{margin:0 0 8px;font:800 27px/1.3 'Outfit','Noto Sans Thai',sans-serif;color:#2d6cad;letter-spacing:-.3px}
+.pg-head p{margin:0 0 6px;font-size:13.5px;line-height:1.85;color:#5b7590}
+.pg-head b{color:#2d6cad}
+code{background:#fff;border:1px solid #cfe0f2;border-radius:4px;padding:1px 5px;font-family:'Outfit',monospace;font-size:12px;color:#2d6cad}
+.rule-box{max-width:1240px;margin:0 auto 14px;padding:13px 17px;background:#eaf3fc;border:1px solid #b8d3ee;border-left:4px solid #4891db;border-radius:9px;font-size:13px;line-height:1.9;color:#2d5c8a}
+.rule-box b{color:#1e4b7a}
+.mini-new{display:inline-block;padding:0 8px;border-radius:999px;background:#e85d00;color:#fff;font:400 11px/1.55 'Lilita One','Outfit',sans-serif;letter-spacing:.4px}
+.note-box{max-width:1240px;margin:0 auto 18px;padding:12px 16px;background:#fff8e9;border:1px solid #f0d9a8;border-left:4px solid #e8a33d;border-radius:9px;font-size:12.5px;line-height:1.85;color:#6b5525}
+.note-box b{color:#b57619}
+.ctrl{position:sticky;top:0;z-index:70;max-width:1240px;margin:0 auto 22px;padding:11px 16px;background:#fff;border:1px solid #cfe0f2;border-radius:11px;box-shadow:0 3px 14px rgba(45,108,173,.12);display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.ctrl .lab{font-size:12.5px;color:#2d5c8a;font-weight:600}
+.ctrl .sep{width:1px;height:22px;background:#e3e8ee}
+.ctrl button{font:600 12.5px 'Noto Sans Thai',sans-serif;padding:7px 13px;border-radius:8px;cursor:pointer;transition:all .18s ease;border:1px solid #b8d3ee;background:#fff;color:#2d6cad}
+.ctrl button small{font-weight:400;opacity:.8}
+.ctrl button:hover{background:#eaf3fc}
+.ctrl button.on{background:linear-gradient(135deg,#2d6cad,#4891db);border-color:#a9d0f5;color:#fff}
+.jump{display:flex;gap:4px;flex-wrap:wrap}
+.jump a{min-width:30px;height:30px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #cfe0f2;background:#fff;color:#2d6cad;font:700 12.5px 'Outfit',sans-serif;text-decoration:none;transition:all .15s}
+.jump a:hover{background:#2d6cad;color:#fff;border-color:#2d6cad}
+
+.gcard{max-width:1240px;margin:0 auto 34px;background:#fff;border:1px solid #e3e8ee;border-radius:18px;box-shadow:0 2px 14px rgba(0,0,0,.05);overflow:hidden;scroll-margin-top:72px}
+.gcard-head{padding:16px 20px 14px;display:grid;gap:7px}
+.gh-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gno{font:800 13px 'Outfit',sans-serif;color:#fff;background:#4891db;border-radius:7px;padding:3px 10px}
+.gh-top h2{margin:0;font:700 17px 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e}
+.gtags{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.gtag{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px;background:#eaf3fc;color:#2d6cad;white-space:nowrap}
+.gtag.or{background:#fff1e0;color:#b14d00}
+.gdesc{margin:0;font-size:13px;line-height:1.75;color:#4a6178}
+.gpc{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12.5px;line-height:1.7}
+.gpc span{padding:6px 11px;border-radius:9px}
+.gpc .pro{background:#eef8f0;color:#2b6a3d}
+.gpc .con{background:#fff5ec;color:#8a4a12}
+@media (max-width:760px){.gpc{grid-template-columns:1fr}}
+.frame{position:relative;height:clamp(580px,88vh,900px);border-top:1px solid #cfe0f2;overflow:hidden;background:#faf8f5}
+
+.summary-box{max-width:1240px;margin:8px auto 0;padding:16px 18px;background:#fff;border:1px solid #e3e8ee;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.summary-title{font-size:14px;font-weight:700;color:#2d6cad;margin-bottom:10px}
+.summary-scroll{overflow-x:auto}
+#summary{border-collapse:collapse;font-size:12px;width:100%;min-width:760px}
+#summary th,#summary td{padding:7px 8px;border-bottom:1px solid #eef2f6;text-align:center;white-space:nowrap}
+#summary th{font-size:11px;color:#8194a8;font-weight:600;border-bottom:2px solid #e3e8ee}
+#summary td:nth-child(2),#summary th:nth-child(2){text-align:left}
+#summary td:first-child{font:800 12px 'Outfit',sans-serif;color:#2d6cad}
+#summary tr:hover td{background:#f6fafd}
+#summary .g{color:#2b8a47;font-weight:700} #summary .w{color:#c98200;font-weight:700} #summary .b{color:#c0392b;font-weight:700}
+.legend{margin:10px 0 0;font-size:11.5px;color:#8194a8}
+
+/* ═════════ ตัวจำลองหน้าเว็บ (.dz) ═════════ */
+.dz{position:absolute;inset:0;font-family:'Noto Sans Thai','Outfit',sans-serif;color:var(--ink);background:#faf8f5;-webkit-font-smoothing:antialiased}
+.dz *{box-sizing:border-box}
+.dz button{font-family:inherit;cursor:pointer}
+.dz-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain}
+.mbody{max-width:1180px;margin:0 auto;padding:22px 18px 40px}
+
+/* Hero จำลอง (พื้นฟ้า + คลื่น + เมนู 8 ปุ่ม) */
+.mhero{position:relative;overflow:hidden;background:#4891db;color:#faf8f5;text-align:center;padding:18px 16px 14px}
+.mhero::before{content:'';position:absolute;inset:0;background:var(--wave) bottom center/cover no-repeat;pointer-events:none}
+.mh-in{position:relative;max-width:900px;margin:0 auto}
+.mlogo{margin:0 0 8px;font:200 34px/42px 'Lilita One',cursive;letter-spacing:5px}
+.mstamp{display:inline-flex;align-items:center;gap:7px;padding:4px 14px;margin-bottom:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:20px;font:400 10.5px 'Noto Sans Thai',sans-serif;letter-spacing:.3px}
+.mstamp b{font:500 10.5px 'Outfit',sans-serif}
+.mstamp span{font:500 12px 'Outfit',sans-serif}
+.mnav{display:flex;gap:12px;justify-content:safe center;overflow-x:auto;padding:6px 6px 14px;margin:0 -6px -10px;scrollbar-width:none}
+.mnav::-webkit-scrollbar{display:none}
+.mnc{position:relative;flex:0 0 auto;width:72px;height:66px;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:500 12px 'Outfit',sans-serif;letter-spacing:.5px;user-select:none}
+.mnc.on{background:#fff;color:#2d6cad;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.mnc svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.mnc .bdg{position:absolute;top:-2px;left:4px;padding:1px 4px;border-radius:4px;background:#c2410c;color:#fff;font:800 8px/1 'Outfit',sans-serif;letter-spacing:.6px;box-shadow:0 0 0 1.5px #fff,0 2px 4px rgba(120,40,0,.3)}
+
+/* ไอคอนเส้นทั่วไป */
+.dz .ic{display:inline-block;width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}
+
+/* ช่องค้นหา (เหมือน .search-premium) */
+.psearch{position:relative;display:flex;align-items:center;flex:1 1 260px;max-width:520px;border:1.5px solid #cadcee;border-radius:12px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.psearch:focus-within{border-color:#4891db;box-shadow:0 0 0 3px rgba(72,145,219,.15)}
+.psearch .si{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#7c9bb8;display:flex}
+.psearch .si svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.psearch input{flex:1;min-width:0;border:0;background:none;outline:0;padding:11px 14px 11px 42px;font:400 14px 'Outfit','Noto Sans Thai',sans-serif;color:var(--ink)}
+
+/* ปุ่ม (เหมือน .promo-btn) */
+.pbtn{padding:6px 13px;border-radius:999px;border:1px solid #b8d3ee;background:#fff;color:#2d6cad;font:700 12.5px 'Noto Sans Thai',sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.pbtn:hover:not(:disabled){background:#eaf3fc}
+.pbtn:disabled{opacity:.45;cursor:default}
+.pbtn.print{background:linear-gradient(135deg,var(--or-d),var(--or));border-color:#ffb066;color:#fff}
+.pbtn.print:hover:not(:disabled){background:linear-gradient(135deg,#cf5200,var(--or-d))}
+.pbtn.ack{border-color:#f3a35c;color:#b14d00;background:#fff6ec}
+.pbtn.ack:hover:not(:disabled){background:#ffe9d2}
+.pbtn.tog.on{background:#eaf3fc;border-color:#4891db}
+.pbtn.lg{padding:10px 20px;font-size:14px}
+.dz :focus-visible{outline:3px solid rgba(72,145,219,.55);outline-offset:2px}
+
+/* ชิป/ป้ายเล็ก */
+.c-new{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--or-d);color:#fff;font:400 11px/1.55 'Lilita One','Outfit',sans-serif;letter-spacing:.4px;white-space:nowrap}
+.c-left{display:inline-block;padding:1px 9px;border-radius:999px;background:#eaf3fc;color:#2d6cad;font-size:11px;font-weight:600;white-space:nowrap}
+.c-left.soon{background:var(--or-d);color:#fff}
+.c-kind{display:inline-block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:1px 9px;border-radius:999px;background:#eaf3fc;color:#2d6cad;font-size:11px;white-space:nowrap}
+.c-hide{display:inline-block;padding:1px 9px;border-radius:999px;border:1px dashed #b8d3ee;color:#5a7fa6;font-size:11px;white-space:nowrap;cursor:help}
+.c-sel{display:inline-block;padding:1px 9px;border-radius:999px;background:#fff1e0;border:1px solid #ffb066;color:#b14d00;font-size:11px;font-weight:700;white-space:nowrap}
+.on-dark .c-kind{background:rgba(255,255,255,.16);color:#fff}
+.on-dark .c-left{background:rgba(255,255,255,.22);color:#fff}
+.on-dark .c-left.soon{background:var(--or-d)}
+.on-dark .c-hide{border-color:rgba(255,255,255,.55);color:#fff;opacity:.9}
+.on-dark .c-sel{background:var(--or-d);border-color:#ffb066;color:#fff}
+
+/* ช่อง Promotion (ไฮไลต์ส้ม) */
+.pchip{display:inline-block;max-width:100%;padding:4px 11px;border-radius:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.pchip.price{background:linear-gradient(135deg,var(--or-d),var(--or));color:#fff;font:800 14px 'Outfit',sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px rgba(232,93,0,.28)}
+.pchip.text{background:var(--or-l);color:#8a3b00;border:1px solid #ffb066;font-weight:700;font-size:12.5px}
+.pchip.none{background:#f3f6fa;color:#8194a8;border:1px dashed #cfd8e3;font-size:11.5px;cursor:help}
+.warnchip{font-size:11px;color:#a35f00;cursor:help;white-space:nowrap}
+.unit{padding:1px 8px;border-radius:999px;background:#eaf3fc;color:#2d6cad;font-size:11px;font-weight:600;white-space:nowrap}
+.old{color:#8a97a6;font:500 12.5px 'Outfit',sans-serif;text-decoration:line-through;font-variant-numeric:tabular-nums}
+
+/* จำนวนป้าย (เหมือน .promo-qty) */
+.pqty{display:inline-flex;align-items:center;border:1px solid #b8d3ee;border-radius:999px;overflow:hidden;background:#fff;flex:none}
+.pqty button{width:26px;height:28px;border:0;background:#eaf3fc;color:#2d6cad;font:700 15px/1 'Outfit',sans-serif;cursor:pointer}
+.pqty button:hover:not(:disabled){background:#d6e8f9}
+.pqty button:disabled{opacity:.4;cursor:default}
+.pqty input{width:38px;height:28px;border:0;text-align:center;font:600 13px 'Outfit',sans-serif;color:var(--ink);-moz-appearance:textfield;background:transparent}
+.pqty input::-webkit-outer-spin-button,.pqty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pib{width:32px;height:30px;margin:0 2px;border:1px solid #b8d3ee;border-radius:8px;background:#fff;font-size:15px;line-height:1;transition:background .15s,border-color .15s}
+.pib:hover:not(:disabled){background:#eaf3fc;border-color:#4891db}
+.pib.pr:hover:not(:disabled){background:var(--or-l);border-color:var(--or)}
+.pib:disabled{opacity:.35;cursor:not-allowed}
+.dz input[type=checkbox]{width:17px;height:17px;accent-color:var(--or-d);cursor:pointer;flex:none}
+.dz input[type=checkbox]:disabled{cursor:not-allowed}
+
+/* แถบค้นหา + รับทราบ ด้านบนหน้าภาพรวม (ใช้ร่วมหลายแบบ) */
+.obar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.obar-r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.osum{font-size:12.5px;color:#7a8da3}
+
+/* ตาราง (เหมือน .promo-table ของจริง) */
+.tcard{background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden}
+.ttool{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:#f4f9fe;border-bottom:1px solid #cfe0f2;font-size:13px;color:#2d5c8a}
+.ttool em{font-style:normal;color:#7a8da3}
+.ttool .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tbl-scroll{overflow-x:auto}
+.ptable{width:100%;min-width:820px;table-layout:fixed;border-collapse:collapse;font:400 13px 'Noto Sans Thai','Outfit',sans-serif;color:#2d2a26}
+.ptable th{padding:10px 12px;text-align:left;font-weight:600;font-size:12.5px;color:#004896;background:#f7f7f7;border-right:1px solid rgb(217 212 231/46%);white-space:nowrap}
+.ptable th:last-child{border-right:0}
+.ptable td{padding:8px 12px;border-bottom:1px solid #f0ece5;vertical-align:middle}
+.ptable tbody tr:hover{background:#faf8f5}
+.ptable tr.sel{background:#fff6ec}
+.ptable .c-check{width:4%;text-align:center}.ptable .c-sku{width:10%;font-family:'Outfit',sans-serif;white-space:nowrap}
+.ptable .c-name{width:30%}.ptable .c-price{width:11%;text-align:right;font-family:'Outfit',sans-serif;font-variant-numeric:tabular-nums}
+.ptable .c-promo{width:17%}.ptable .c-qty{width:14%;text-align:center}.ptable .c-act{width:14%;text-align:center;white-space:nowrap}
+.ptable th.c-price{text-align:right}.ptable th.c-qty,.ptable th.c-act{text-align:center}
+.ptable .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.ptable .sub{display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap}
+.empty{padding:2.2rem 1rem;text-align:center;color:#7a8da3;font-size:13.5px;line-height:1.8}
+
+/* แถบพิมพ์ติดล่าง (sticky ในกรอบเลื่อน) */
+.pbar{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 18px;background:#fff;border-top:1px solid #cfe0f2;border-radius:16px 16px 0 0;box-shadow:0 -8px 22px rgba(30,58,110,.13)}
+.pbar-txt{display:flex;flex-direction:column;gap:1px;font-size:13px;color:#2d5c8a}
+.pbar-txt b{font-size:14.5px;color:#1e3a6e}
+.pbar-txt span{font-size:11.5px;color:#7a8da3}
+.pbar.is-empty .pbar-txt b{color:#7a8da3}
+.pbar-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ═════════ ป้ายจริง (คัดลอกจาก promotionLabel.ts — แบบที่ 4 ขอบฟันปลา) ═════════ */
+.pl,.pl *{box-sizing:border-box}
+.pl{--pad:.12cm;--or:#FF7A00;--or-d:#E85D00;--or-l:#FFE3C7;--nv:#1E3A6E;--nv-d:#0F2547;width:4.5cm;height:4cm;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:.035cm;padding:var(--pad);background:#fff;color:var(--nv-d);font-family:'Inter','Sarabun',sans-serif;line-height:normal;letter-spacing:normal;text-align:left;text-transform:none;font-style:normal}
+.pl-deco{position:absolute;inset:0;z-index:0;pointer-events:none}
+.pl-deco>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pl>*:not(.pl-deco){position:relative;z-index:1}
+.pl-head{display:flex;align-items:center;justify-content:space-between;gap:.1cm;min-height:.46cm}
+.pl-new{font-family:'Lilita One','Inter',sans-serif;font-size:9pt;line-height:1;letter-spacing:.3pt;white-space:nowrap;isolation:isolate}
+.pl-period{font-size:4.6pt;font-weight:700;line-height:1.1;text-align:right;white-space:nowrap}
+.pl-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:.035cm}
+.pl-nameRow{display:flex;align-items:flex-start;gap:.08cm}
+.pl-name{flex:1;min-width:0;font-size:7pt;font-weight:800;line-height:1.15;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pl-left{display:flex;flex-direction:column;align-items:flex-start;gap:.035cm;min-width:0}
+.pl-unit{font-size:5.6pt;font-weight:800;white-space:nowrap;line-height:1;color:inherit}
+.pl-prices{display:flex;align-items:flex-end;justify-content:space-between;gap:.1cm;margin-top:auto}
+.pl-old{font-size:6pt;font-weight:700;line-height:1;white-space:nowrap}
+.pl-old s{text-decoration-thickness:.7pt}
+.pl-promo{position:relative;isolation:isolate;display:flex;align-items:flex-start;line-height:1;font-weight:800;white-space:nowrap;font-size:var(--pf,26pt)}
+.pl-promo b{font-weight:800}
+.pl-promo .cur{font-size:.36em;margin:.2em .06em 0 0}
+.pl-promo .dec{font-style:normal;font-size:.46em;margin-top:.1em}
+.pl-promo.is-text{font-size:var(--pf,11pt);white-space:normal;line-height:1.05;text-align:right;max-width:2.7cm;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pl-foot{display:flex;justify-content:center}
+.pl-bar{background:#fff;padding:.03cm .27cm .035cm;display:flex;flex-direction:column;align-items:center;border-radius:.05cm}
+.pl-bar .bars{display:block;height:.82cm;width:auto;max-width:3.7cm;object-fit:contain}
+.pl-bar .num{font-size:3.5pt;color:#000;margin-top:.5pt;line-height:1;white-space:nowrap}
+.pl{background:var(--nv);color:#fff}
+.pl-new{background:var(--or);color:var(--nv-d);padding:.05cm .17cm .035cm;border-radius:.06cm}
+.pl-period{color:var(--or-l)}
+.pl-old,.pl-promo,.pl-unit{color:var(--nv-d)}
+.pl::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 .15mm rgba(255,255,255,.75)}
+/* ตัวห่อย่อ/ขยายป้าย — วาดที่ขนาดจริงแล้ว scale ด้วย --k */
+.lbl{width:calc(4.5cm*var(--k,1));height:calc(4cm*var(--k,1));flex:none;position:relative}
+.lbl .pl{position:absolute;left:0;top:0;transform:scale(var(--k,1));transform-origin:0 0}
+
+/* ═════════ Popup ตัวอย่างป้าย (🔍) + Toast ═════════ */
+.pv{position:fixed;inset:0;z-index:300;background:rgba(15,37,71,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.pv[hidden]{display:none}
+.pv-box{width:min(100%,580px);max-height:100%;display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.pv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px;border-bottom:1px solid #e3e8ee}
+.pv-head h2{margin:0;font:700 17px 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e}
+.pv-close{width:32px;height:32px;border-radius:9px;border:1px solid #cfe0f2;background:#f4f9fe;color:#2d6cad;font-size:15px;line-height:1;cursor:pointer}
+.pv-close:hover{background:#2d6cad;color:#fff}
+.pv-body{padding:18px 20px;display:flex;flex-direction:column;align-items:center;gap:14px;overflow:auto}
+.pv-stage{width:9cm;height:8cm;max-width:100%;overflow:hidden;border-radius:10px;background:repeating-conic-gradient(#f4f7fa 0% 25%,#fff 0% 50%) 50%/14px 14px;border:1px solid #e3e8ee}
+.pv-scaler{width:4.5cm;height:4cm;transform:scale(2);transform-origin:0 0}
+@media (max-width:480px){.pv-stage{width:6.75cm;height:6cm}.pv-scaler{transform:scale(1.5)}}
+.pv-notes{list-style:none;margin:0;padding:0;width:100%;font:400 13px/1.75 'Noto Sans Thai',sans-serif;color:#5a7fa6}
+.pv-notes .is-warn{color:#a35f00;font-weight:600}
+.pv-foot{display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid #e3e8ee;background:#fafcfe}
+.pv .pbtn{font-family:'Noto Sans Thai',sans-serif;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,24px);z-index:400;max-width:min(92vw,560px);padding:12px 20px;border-radius:12px;background:#1e3a6e;color:#fff;font:500 13.5px/1.6 'Noto Sans Thai',sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:760px){.ctrl{position:static}}
+@media (max-width:640px){
+  body{padding:16px 10px 90px}
+  .pg-head h1{font-size:22px}
+  .mbody{padding:16px 12px 32px}
+  .mlogo{font-size:28px}
+}
+@media (prefers-reduced-motion:reduce){.dz *,.dz *::before,.dz *::after{transition:none !important;animation:none !important}}
+
+/* ═════════ แบบที่ 1 ═════════ */
+/* 1) Banner Cards — การ์ดไล่เฉดน้ำเงินเหมือน Hero · กดแล้วเข้าหน้าเต็ม */
+.d1 .d1-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.d1 .d1-barr{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.d1 .d1-sum{font-size:12.5px;color:#7a8da3}
+.d1 .d1-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:20px}
+.d1 .d1-card{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:244px;padding:22px 24px 20px;border-radius:22px;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#1e3a6e 0%,#2d6cad 52%,#4891db 100%);box-shadow:0 10px 26px rgba(45,108,173,.28);transition:transform .2s ease,box-shadow .2s ease}
+.d1 .d1-card::before{content:'';position:absolute;inset:0;background:var(--wave2) bottom center/cover no-repeat;pointer-events:none}
+.d1 .d1-card:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(45,108,173,.38)}
+.d1 .d1-card:focus-visible{outline:3px solid #fff;outline-offset:-6px;box-shadow:0 0 0 3px #4891db}
+.d1 .d1-wm{position:absolute;right:-6px;top:-38px;font:800 200px/1 'Outfit',sans-serif;font-style:normal;color:rgba(255,255,255,.07);pointer-events:none}
+.d1 .d1-top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.d1 .d1-name{position:relative;margin:2px 0 0;font:800 29px/1.15 'Outfit','Noto Sans Thai',sans-serif;letter-spacing:-.2px;overflow-wrap:anywhere}
+.d1 .d1-range{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.d1 .d1-bot{position:relative;margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.d1 .d1-count b{display:block;font:800 48px/1 'Outfit',sans-serif}
+.d1 .d1-count span{display:block;font-size:12px;opacity:.88;margin-top:2px}
+.d1 .d1-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.d1 .d1-go{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:#fff;color:#2d6cad;font-weight:700;font-size:13.5px;box-shadow:0 4px 12px rgba(0,0,0,.2);transition:gap .2s}
+.d1 .d1-card:hover .d1-go{gap:12px}
+
+/* หน้าเต็มของโปร */
+.d1 .d1-crumb{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:13.5px;color:#5a7fa6;flex-wrap:wrap}
+.d1 .d1-crumb .sep{color:#b8d3ee}
+.d1 .d1-crumb b{color:#1e3a6e}
+.d1 .d1-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 24px;margin-bottom:14px;border-radius:18px;color:#fff;
+  background:linear-gradient(90deg,#1e3a6e,#2d6cad);position:relative;overflow:hidden}
+.d1 .d1-banner::before{content:'';position:absolute;inset:0;background:var(--wave2) bottom center/cover no-repeat;pointer-events:none}
+.d1 .d1-banner>*{position:relative}
+.d1 .d1-bn-name{font:800 26px/1.2 'Outfit','Noto Sans Thai',sans-serif;margin-bottom:8px;overflow-wrap:anywhere}
+.d1 .d1-bn-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.d1 .d1-bn-stat{text-align:right}
+.d1 .d1-bn-stat b{display:block;font:800 40px/1 'Outfit',sans-serif}
+.d1 .d1-bn-stat span{font-size:12px;opacity:.85}
+.d1 .d1-dt .ttool .psearch{flex:0 1 250px}
+.d1 .fx-in{animation:d1in .3s ease-out}
+@keyframes d1in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* มีโปรเดียว (ตอนนี้จริง) → การ์ดกว้างเต็มแถว เหมือนแบนเนอร์ */
+.d1 .d1-card:only-child{grid-column:1/-1;min-height:210px}
+.d1 .d1-card:only-child .d1-name{font-size:36px}
+
+/* ═════════ แบบที่ 2 ═════════ */
+/* 2) Coupon Ticket — การ์ดทรงคูปองมีรอยปรุ · กดแล้วเปิด Popup */
+.d2 .d2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:24px 22px}
+.d2 .d2-w{filter:drop-shadow(0 6px 12px rgba(45,108,173,.2));transition:transform .2s ease,filter .2s ease}
+.d2 .d2-w:hover{transform:translateY(-4px);filter:drop-shadow(0 12px 18px rgba(45,108,173,.28))}
+.d2 .d2-tk{--sw:128px;display:flex;min-height:176px;background:#fff;border-radius:16px;cursor:pointer;
+  -webkit-mask:radial-gradient(circle 11px at var(--sw) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at var(--sw) 100%,#0000 97%,#000) bottom/100% 51% no-repeat;
+  mask:radial-gradient(circle 11px at var(--sw) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at var(--sw) 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
+.d2 .d2-tk:focus-visible{outline:none;background:#fff6ec}
+.d2 .d2-stub{position:relative;flex:none;width:var(--sw);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;
+  background:linear-gradient(160deg,#ff8f26,#e85d00);border-right:2px dashed rgba(255,255,255,.75)}
+.d2 .d2-stub i{position:absolute;right:-20px;bottom:-34px;font:800 132px/1 'Outfit',sans-serif;font-style:normal;color:rgba(255,255,255,.16)}
+.d2 .d2-stub b{position:relative;font:800 50px/1 'Outfit',sans-serif}
+.d2 .d2-stub span{position:relative;font-size:12px;font-weight:600;opacity:.95}
+.d2 .d2-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;padding:16px 18px 14px 20px}
+.d2 .d2-r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.d2 .d2-name{margin:0;font:800 22px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d2 .d2-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#4a6178}
+.d2 .d2-foot{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d2 .d2-open{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px;color:#e85d00}
+
+/* Popup ใหญ่กลางกรอบ */
+.d2 .d2-ovl{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,37,71,.58)}
+.d2 .d2-ovl.is-in{animation:d2fade .2s ease-out}
+.d2 .d2-dlg{width:min(100%,800px);max-height:100%;display:flex;flex-direction:column;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.d2 .is-in .d2-dlg{animation:d2pop .24s cubic-bezier(.2,.9,.3,1.2)}
+.d2 .d2-dh{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:16px 20px;color:#fff;background:linear-gradient(90deg,#1e3a6e,#2d6cad)}
+.d2 .d2-dn{font:800 22px/1.2 'Outfit','Noto Sans Thai',sans-serif;margin-bottom:8px;overflow-wrap:anywhere}
+.d2 .d2-dm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.d2 .d2-x{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.15);color:#fff;display:flex;align-items:center;justify-content:center}
+.d2 .d2-x:hover{background:#fff;color:#2d6cad}
+.d2 .d2-dtool{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#f4f9fe;border-bottom:1px solid #cfe0f2}
+.d2 .d2-dtool .psearch{flex:1 1 200px;max-width:300px}
+.d2 .d2-dtool .psearch input{padding-top:8px;padding-bottom:8px;font-size:13px}
+.d2 .d2-dlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:#f4f9fe}
+.d2 .d2-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px 14px 10px 0;background:#fff;border:1.5px solid #cfe0f2;border-radius:14px}
+.d2 .d2-row.is-sel{border-color:var(--or);background:var(--or-bg)}
+.d2 .d2-rck{align-self:stretch;display:flex;align-items:center;padding:0 14px;border-right:2px dashed #cfe0f2}
+.d2 .d2-row.is-sel .d2-rck{border-right-color:#ffb066}
+.d2 .d2-rck input{width:22px;height:22px}
+.d2 .d2-rn{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d2 .d2-rs{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:3px;font-size:11.5px;color:#7a8da3}
+.d2 .d2-rs .sku{font-family:'Outfit',sans-serif}
+.d2 .d2-rp{display:flex;align-items:center;gap:8px}
+.d2 .d2-ra{display:flex;align-items:center;gap:4px}
+.d2 .d2-df .pbar{position:static;border-radius:0;box-shadow:none;border-top:1px solid #cfe0f2}
+@media (max-width:700px){
+  .d2 .d2-row{grid-template-columns:auto minmax(0,1fr)}
+  .d2 .d2-rp,.d2 .d2-ra{grid-column:2;padding-right:0}
+  .d2 .d2-ovl{padding:8px}
+}
+@keyframes d2fade{from{opacity:0}to{opacity:1}}
+@keyframes d2pop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+/* มีโปรเดียว → ตั๋วกว้างเต็มแถว */
+.d2 .d2-w:only-child{grid-column:1/-1}
+.d2 .d2-w:only-child .d2-tk{--sw:168px;min-height:190px}
+.d2 .d2-w:only-child .d2-stub b{font-size:64px}
+.d2 .d2-w:only-child .d2-name{font-size:28px}
+
+/* ═════════ แบบที่ 3 ═════════ */
+/* 3) Folder — การ์ดทรงแฟ้ม · กางรายการออกใต้แถว (Accordion) ไม่เปลี่ยนหน้า */
+.d3 .d3-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));grid-auto-flow:row dense;gap:34px 22px;align-items:start;padding-top:16px}
+.d3 .d3-fd{position:relative;height:190px;cursor:pointer;filter:drop-shadow(0 8px 14px rgba(30,58,110,.24));transition:transform .2s}
+.d3 .d3-fd:hover{transform:translateY(-3px)}
+.d3 .d3-fd:focus-visible{outline:none;filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 6px #4891db)}
+.d3 .d3-tab{position:absolute;left:0;top:-20px;height:24px;padding:0 20px 0 14px;display:flex;align-items:center;gap:6px;background:#2d6cad;color:#fff;border-radius:10px 16px 0 0;font:700 12px/24px 'Outfit',sans-serif;z-index:0;transition:background .25s}
+.d3 .d3-back{position:absolute;inset:0;background:#2d6cad;border-radius:0 16px 16px 16px;transition:background .25s}
+.d3 .d3-papers{position:absolute;left:12px;right:12px;top:10px;height:70px}
+.d3 .d3-papers i{position:absolute;inset:0;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.d3 .d3-papers i:nth-child(1){top:3px;transform:rotate(-1.8deg);background:#dbe9f8}
+.d3 .d3-papers i:nth-child(2){top:8px;transform:rotate(1.2deg)}
+.d3 .d3-front{position:absolute;left:0;right:0;bottom:0;top:34px;display:flex;flex-direction:column;gap:6px;padding:13px 16px 12px;color:#fff;border-radius:14px 14px 16px 16px;
+  background:linear-gradient(180deg,#5ba4e6,#3d85cf);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);transform-origin:50% 100%;transition:transform .3s cubic-bezier(.2,.9,.3,1.1)}
+.d3 .d3-fd:hover .d3-front{transform:perspective(700px) rotateX(-7deg)}
+.d3 .d3-fd.is-open .d3-front{transform:perspective(700px) rotateX(-16deg)}
+.d3 .d3-fd.is-open .d3-tab,.d3 .d3-fd.is-open .d3-back{background:#e85d00}
+.d3 .d3-fn{font:800 21px/1.15 'Outfit','Noto Sans Thai',sans-serif;overflow-wrap:anywhere;padding-right:6px}
+.d3 .d3-fm{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px}
+.d3 .d3-ff{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.d3 .d3-car{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#fff;color:#2d6cad;transition:transform .25s}
+.d3 .d3-fd.is-open .d3-car{transform:rotate(90deg);color:#e85d00}
+
+/* แผงรายการที่กางออก — เต็มความกว้างของกริด */
+.d3 .d3-panel{grid-column:1/-1;overflow:hidden;background:#fff;border:2px solid #e85d00;border-radius:16px;box-shadow:0 12px 28px rgba(232,93,0,.16)}
+.d3 .d3-panel.is-in{animation:d3open .28s ease-out}
+.d3 .d3-ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 16px;background:#fff6ec;border-bottom:1px solid #ffd2a8}
+.d3 .d3-pt{font:700 15px 'Outfit','Noto Sans Thai',sans-serif;color:#8a3b00}
+.d3 .d3-pt small{font:400 12px 'Noto Sans Thai',sans-serif;color:#a35f00;margin-left:6px}
+.d3 .d3-pa{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d3 .d3-pa .psearch{flex:0 1 240px}
+.d3 .d3-pa .psearch input{padding-top:8px;padding-bottom:8px;font-size:13px}
+.d3 .d3-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid #f0ece5}
+.d3 .d3-row:last-child{border-bottom:0}
+.d3 .d3-row.is-sel{background:#fff6ec}
+.d3 .d3-row .sku{width:64px;flex:none;font:500 12.5px 'Outfit',sans-serif;color:#5a7fa6}
+.d3 .d3-row .nm{flex:1 1 200px;min-width:0}
+.d3 .d3-row .nm b{display:block;font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d3 .d3-row .nm span{display:inline-flex;gap:6px;align-items:center;margin-top:2px}
+.d3 .d3-row .op{width:112px;flex:none;text-align:right}
+@keyframes d3open{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+
+/* ═════════ แบบที่ 4 ═════════ */
+/* 4) Split — แถบการ์ดโปรทางซ้าย + รายการทางขวา (Master–Detail) */
+.d4 .d4-wrap{display:grid;grid-template-columns:minmax(290px,350px) minmax(0,1fr);gap:20px;align-items:start}
+.d4 .d4-rail{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px;max-height:calc(100% - 24px)}
+.d4 .d4-c{position:relative;display:flex;align-items:center;gap:10px;padding:15px 16px 14px 20px;background:#fff;border:1.5px solid #cfe0f2;border-radius:16px;cursor:pointer;overflow:hidden;transition:transform .18s,box-shadow .18s,border-color .18s}
+.d4 .d4-c::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:#b8d3ee;transition:background .18s}
+.d4 .d4-c:hover{transform:translateX(3px);box-shadow:0 6px 16px rgba(45,108,173,.16)}
+.d4 .d4-c.is-on{border-color:#4891db;background:#fff;box-shadow:0 8px 22px rgba(72,145,219,.28)}
+.d4 .d4-c.is-on::before{background:linear-gradient(180deg,#ff8f26,#e85d00)}
+.d4 .d4-cb{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.d4 .d4-cn{font:800 18px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d4 .d4-ck{font-size:11.5px;color:#7a8da3}
+.d4 .d4-cm{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;color:#4a6178}
+.d4 .d4-cc{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.d4 .d4-num{font-size:12px;color:#5a7fa6}
+.d4 .d4-num b{font:800 22px/1 'Outfit',sans-serif;color:#2d6cad;margin-right:3px}
+.d4 .d4-go{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eaf3fc;color:#2d6cad;transition:all .18s}
+.d4 .d4-c.is-on .d4-go{background:#e85d00;color:#fff}
+.d4 .d4-pane{min-width:0}
+.d4 .d4-hint{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:340px;padding:30px;text-align:center;color:#5a7fa6;background:#fff;border:2px dashed #b8d3ee;border-radius:18px;font-size:14px;line-height:1.8}
+.d4 .d4-hint b{font:700 17px 'Noto Sans Thai',sans-serif;color:#2d6cad}
+.d4 .d4-hint .big{font-size:42px;line-height:1}
+.d4 .d4-ph{padding:16px 20px;margin-bottom:12px;border-radius:16px;color:#fff;background:linear-gradient(90deg,#1e3a6e,#2d6cad);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative;overflow:hidden}
+.d4 .d4-ph::before{content:'';position:absolute;inset:0;background:var(--wave2) bottom center/cover no-repeat;pointer-events:none}
+.d4 .d4-ph>*{position:relative}
+.d4 .d4-pn{font:800 23px/1.2 'Outfit','Noto Sans Thai',sans-serif;margin-bottom:7px;overflow-wrap:anywhere}
+.d4 .d4-pm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.d4 .d4-pane .ptable{min-width:700px}
+.d4 .d4-pane .ttool .psearch{flex:0 1 220px}
+.d4 .fx-in{animation:d4in .26s ease-out}
+@keyframes d4in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@media (max-width:900px){
+  .d4 .d4-wrap{grid-template-columns:minmax(0,1fr)}
+  .d4 .d4-rail{position:static;flex-direction:row;overflow-x:auto;padding-bottom:6px;max-height:none;scroll-snap-type:x proximity}
+  .d4 .d4-c{flex:0 0 min(82%,290px);scroll-snap-align:start}
+  .d4 .d4-c:hover{transform:none}
+}
+
+/* ═════════ แบบที่ 5 ═════════ */
+/* 5) Drawer — การ์ดวงแหวนความคืบหน้า · ลิ้นชักสไลด์จากขวา */
+.d5 .d5-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:20px}
+.d5 .d5-c{display:flex;flex-direction:column;gap:12px;padding:20px 22px 16px;background:#fff;border:1.5px solid #cfe0f2;border-radius:20px;cursor:pointer;box-shadow:0 4px 16px rgba(45,108,173,.08);transition:transform .2s,box-shadow .2s,border-color .2s}
+.d5 .d5-c:hover{border-color:#4891db;transform:translateY(-3px);box-shadow:0 12px 28px rgba(72,145,219,.26)}
+.d5 .d5-c:focus-visible{outline:3px solid rgba(72,145,219,.55);outline-offset:2px}
+.d5 .d5-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.d5 .d5-t{min-width:0}
+.d5 .d5-t h3{margin:0 0 5px;font:800 22px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d5 .d5-kind{font-size:12px;color:#7a8da3;line-height:1.5}
+.d5 .d5-ring{position:relative;flex:none;width:88px;height:88px}
+.d5 .d5-ring svg{display:block;width:100%;height:100%}
+.d5 .d5-rt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.d5 .d5-rt b{font:800 25px/1 'Outfit',sans-serif;color:#e85d00}
+.d5 .d5-rt span{margin-top:3px;font:600 11px 'Outfit',sans-serif;color:#7a8da3}
+.d5 .d5-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#4a6178}
+.d5 .d5-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:22px}
+.d5 .d5-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px dashed #cfe0f2}
+.d5 .d5-sub{font-size:12px;color:#7a8da3}
+.d5 .d5-go{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px;color:#2d6cad;white-space:nowrap}
+
+/* ลิ้นชักขวา */
+.d5 .d5-ovl{position:absolute;inset:0;z-index:30;display:flex;justify-content:flex-end;background:rgba(15,37,71,.5)}
+.d5 .d5-ovl.is-in{animation:d5fade .2s ease-out}
+.d5 .d5-dr{width:min(100%,610px);height:100%;display:flex;flex-direction:column;background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.3)}
+.d5 .d5-ovl.is-in .d5-dr{animation:d5in .32s cubic-bezier(.2,.8,.2,1)}
+.d5 .d5-dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px;color:#fff;background:linear-gradient(90deg,#1e3a6e,#2d6cad)}
+.d5 .d5-dn{font:800 21px/1.2 'Outfit','Noto Sans Thai',sans-serif;margin-bottom:8px;overflow-wrap:anywhere}
+.d5 .d5-dm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.d5 .d5-x{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.15);color:#fff;display:flex;align-items:center;justify-content:center}
+.d5 .d5-x:hover{background:#fff;color:#2d6cad}
+.d5 .d5-dt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:#f4f9fe;border-bottom:1px solid #cfe0f2}
+.d5 .d5-dt .psearch{flex:1 1 100%;max-width:none}
+.d5 .d5-dt .psearch input{padding-top:8px;padding-bottom:8px;font-size:13px}
+.d5 .d5-dl{flex:1;min-height:0;overflow:auto;background:#f4f9fe}
+.d5 .d5-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid #e3edf8;background:#fff}
+.d5 .d5-r.is-sel{background:#fff6ec}
+.d5 .d5-rn{font-weight:600;font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.d5 .d5-rs{margin-top:5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#7a8da3}
+.d5 .d5-rs .sku{font-family:'Outfit',sans-serif}
+.d5 .d5-ra{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.d5 .d5-ra .ac{display:flex;gap:2px}
+.d5 .d5-df .pbar{position:static;border-radius:0;box-shadow:none;border-top:1px solid #cfe0f2}
+@keyframes d5in{from{transform:translateX(100%)}to{transform:none}}
+@keyframes d5fade{from{opacity:0}to{opacity:1}}
+/* มีโปรเดียว → การ์ดกว้างเต็มแถว */
+.d5 .d5-c:only-child{grid-column:1/-1}
+.d5 .d5-c:only-child .d5-ring{width:116px;height:116px}
+.d5 .d5-c:only-child .d5-rt b{font-size:34px}
+.d5 .d5-c:only-child .d5-t h3{font-size:28px}
+
+/* ═════════ แบบที่ 6 ═════════ */
+/* 6) Label Stack — การ์ดโชว์ป้ายจริงซ้อนกัน · เข้าไปเลือกจาก "ภาพป้าย" */
+.d6 .d6-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:22px}
+.d6 .d6-c{display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1.5px solid #cfe0f2;border-radius:22px;cursor:pointer;box-shadow:0 4px 16px rgba(45,108,173,.08);transition:transform .2s,box-shadow .2s,border-color .2s}
+.d6 .d6-c:hover{transform:translateY(-4px);border-color:#4891db;box-shadow:0 14px 30px rgba(72,145,219,.28)}
+.d6 .d6-c:focus-visible{outline:3px solid rgba(72,145,219,.55);outline-offset:2px}
+.d6 .d6-fan{position:relative;height:200px;overflow:hidden;background:radial-gradient(circle,#c3d9ef 1.3px,transparent 1.7px) 0 0/16px 16px,#eaf3fc}
+.d6 .d6-l{--k:.86;position:absolute;left:50%;top:34px;margin-left:calc(-2.25cm*var(--k));filter:drop-shadow(0 8px 10px rgba(15,37,71,.32));transition:transform .32s cubic-bezier(.2,.9,.3,1.2)}
+.d6 .d6-l.fm{top:24px;z-index:3}
+.d6 .d6-l.fl{z-index:1;transform:translateX(-88px) rotate(-9deg)}
+.d6 .d6-l.fr{z-index:2;transform:translateX(88px) rotate(9deg)}
+.d6 .d6-c:hover .fl{transform:translateX(-104px) rotate(-12deg)}
+.d6 .d6-c:hover .fr{transform:translateX(104px) rotate(12deg)}
+.d6 .d6-c:hover .fm{transform:translateY(-6px)}
+.d6 .d6-fan .badge{position:absolute;left:12px;top:12px;z-index:5;display:flex;gap:6px}
+.d6 .d6-b{display:flex;flex-direction:column;gap:8px;padding:16px 20px 18px}
+.d6 .d6-r1{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.d6 .d6-b h3{margin:0;font:800 22px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d6 .d6-kind{font-size:12px;color:#7a8da3}
+.d6 .d6-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#4a6178}
+.d6 .d6-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:10px;border-top:1px dashed #cfe0f2}
+.d6 .d6-cnt{font-size:12px;color:#5a7fa6}
+.d6 .d6-cnt b{font:800 22px/1 'Outfit',sans-serif;color:#2d6cad;margin-right:4px}
+.d6 .d6-go{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px;color:#e85d00;white-space:nowrap}
+
+/* หน้าเลือกจากภาพป้าย */
+.d6 .d6-crumb{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;font-size:13.5px;color:#5a7fa6}
+.d6 .d6-crumb b{color:#1e3a6e}
+.d6 .d6-hd{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px;margin-bottom:14px;background:#fff;border:1.5px solid #cfe0f2;border-left:6px solid #e85d00;border-radius:16px}
+.d6 .d6-hn{font:800 24px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;margin-bottom:6px;overflow-wrap:anywhere}
+.d6 .d6-hm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:#4a6178}
+.d6 .d6-tip{font-size:12.5px;color:#a35f00;background:#fff6ec;border:1px dashed #ffb066;border-radius:10px;padding:7px 12px}
+.d6 .d6-tool{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.d6 .d6-tool .psearch{flex:0 1 260px}
+.d6 .d6-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:16px}
+.d6 .d6-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:16px 12px 12px;background:#fff;border:2px solid #e3edf8;border-radius:18px;transition:border-color .15s,box-shadow .15s,background .15s}
+.d6 .d6-t.is-sel{border-color:#ff7a00;background:#fff6ec;box-shadow:0 8px 20px rgba(232,93,0,.22)}
+.d6 .d6-pick{position:relative;border:0;background:none;padding:0;cursor:pointer;line-height:0;border-radius:6px}
+.d6 .d6-pick .lbl{--k:1;border-radius:4px;overflow:hidden;box-shadow:0 4px 12px rgba(15,37,71,.3);transition:transform .15s}
+.d6 .d6-pick:hover .lbl{transform:scale(1.03)}
+.d6 .d6-chk{position:absolute;top:-9px;right:-9px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid #b8d3ee;color:transparent;box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:16px}
+.d6 .d6-t.is-sel .d6-chk{background:#e85d00;border-color:#e85d00;color:#fff}
+.d6 .d6-ph{width:4.5cm;height:4cm;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;color:#8194a8;font-size:12px;line-height:1.6;background:#f3f6fa;border:2px dashed #cfd8e3;border-radius:6px}
+.d6 .d6-tn{width:100%;text-align:center;font-weight:600;font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.d6 .d6-ts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:#7a8da3}
+.d6 .d6-ts .sku{font-family:'Outfit',sans-serif}
+.d6 .d6-ta{display:flex;align-items:center;gap:6px}
+.d6 .fx-in{animation:d6in .3s ease-out}
+@keyframes d6in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* มีโปรเดียว → การ์ดกว้างเต็มแถว (พัดป้ายซ้าย · ข้อมูลขวา) */
+.d6 .d6-c:only-child{grid-column:1/-1;flex-direction:row}
+.d6 .d6-c:only-child .d6-fan{flex:0 0 min(48%,520px);height:auto;min-height:230px}
+.d6 .d6-c:only-child .d6-b{flex:1;justify-content:center;padding:24px 28px}
+.d6 .d6-c:only-child .d6-b h3{font-size:30px}
+@media (max-width:760px){.d6 .d6-c:only-child{flex-direction:column}.d6 .d6-c:only-child .d6-fan{flex:none;height:200px;min-height:0}}
+
+/* ═════════ แบบที่ 7 ═════════ */
+/* 7) Bento Dashboard — แผงสรุป + การ์ดเด่นใหญ่ + การ์ดเล็ก · เข้าหน้ารายการ 2 คอลัมน์ */
+.d7 .d7-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.d7 .d7-s{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border:1px solid #e3edf8;border-radius:16px;box-shadow:0 2px 10px rgba(45,108,173,.06);min-width:0}
+.d7 .d7-si{flex:none;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;background:#eaf3fc}
+.d7 .d7-s.is-or .d7-si{background:#fff1e0}
+.d7 .d7-s b{display:block;font:800 26px/1 'Outfit',sans-serif;color:#1e3a6e;white-space:nowrap}
+.d7 .d7-s span.lb{display:block;margin-top:3px;font-size:11.5px;color:#7a8da3;line-height:1.35}
+.d7 .d7-s .pbtn{margin-left:auto;padding:6px 11px;font-size:12px}
+.d7 .d7-s .sx{min-width:0}
+.d7 .d7-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(178px,auto);grid-auto-flow:dense;gap:16px}
+.d7 .d7-t{position:relative;display:flex;flex-direction:column;gap:8px;padding:18px 20px 16px 24px;background:#fff;border:1px solid #e3edf8;border-radius:20px;cursor:pointer;overflow:hidden;box-shadow:0 2px 12px rgba(45,108,173,.07);transition:transform .2s,box-shadow .2s}
+.d7 .d7-t::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:#4891db}
+.d7 .d7-t.soon::before{background:linear-gradient(180deg,#ff8f26,#e85d00)}
+.d7 .d7-t:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(72,145,219,.26)}
+.d7 .d7-t:focus-visible{outline:3px solid rgba(72,145,219,.55);outline-offset:2px}
+.d7 .d7-r1{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.d7 .d7-n{margin:0;font:800 19px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d7 .d7-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;color:#4a6178}
+.d7 .d7-bot{margin-top:auto;display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.d7 .d7-big b{display:block;font:800 34px/1 'Outfit',sans-serif;color:#2d6cad}
+.d7 .d7-big span{font-size:11.5px;color:#7a8da3}
+.d7 .d7-bc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.d7 .d7-go{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px;color:#e85d00;white-space:nowrap}
+/* การ์ดเด่น 2×2 */
+.d7 .d7-ft{grid-column:span 2;grid-row:span 2;padding:24px 26px 22px;color:#fff;background:linear-gradient(145deg,#1e3a6e,#2d6cad 58%,#4891db);border:0;box-shadow:0 14px 32px rgba(45,108,173,.35)}
+.d7 .d7-ft::before{display:none}
+.d7 .d7-ft::after{content:'';position:absolute;inset:0;background:var(--wave2) bottom center/cover no-repeat;pointer-events:none}
+.d7 .d7-ft>*{position:relative;z-index:1}
+.d7 .d7-ft .d7-n{font-size:30px;color:#fff}
+.d7 .d7-ft .d7-meta{color:#fff}
+.d7 .d7-ft .d7-big b{color:#fff;font-size:44px}
+.d7 .d7-ft .d7-big span{color:rgba(255,255,255,.85)}
+.d7 .d7-ft .d7-go{color:#fff}
+.d7 .d7-ft:hover{box-shadow:0 18px 40px rgba(45,108,173,.5)}
+.d7 .d7-ft:only-child{grid-column:1/-1;grid-row:span 1}
+.d7 .d7-top5{margin-top:4px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22)}
+.d7 .d7-tl{font-size:11px;letter-spacing:.4px;opacity:.85;margin-bottom:6px}
+.d7 .d7-ti{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;font-size:12.5px;border-bottom:1px solid rgba(255,255,255,.14)}
+.d7 .d7-ti:last-of-type{border-bottom:0}
+.d7 .d7-ti span.nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d7 .d7-ti .pchip{padding:2px 9px;font-size:12px;flex:none}
+.d7 .d7-more{margin-top:4px;font-size:11.5px;opacity:.85}
+
+/* หน้ารายการ 2 คอลัมน์ */
+.d7 .d7-dt{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start}
+.d7 .d7-side{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px}
+.d7 .d7-pc{position:relative;overflow:hidden;padding:18px 18px 16px;border-radius:18px;color:#fff;background:linear-gradient(145deg,#1e3a6e,#2d6cad)}
+.d7 .d7-pc::before{content:'';position:absolute;inset:0;background:var(--wave2) bottom center/cover no-repeat;pointer-events:none}
+.d7 .d7-pc>*{position:relative}
+.d7 .d7-pn{font:800 23px/1.2 'Outfit','Noto Sans Thai',sans-serif;margin-bottom:4px;overflow-wrap:anywhere}
+.d7 .d7-pk{font-size:12px;opacity:.85;margin-bottom:10px}
+.d7 .d7-pm{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;margin-bottom:12px}
+.d7 .d7-pt{height:9px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden}
+.d7 .d7-pt i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffb066,#ff7a00)}
+.d7 .d7-pl{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;opacity:.9}
+.d7 .d7-pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22);text-align:center}
+.d7 .d7-pstats b{display:block;font:800 24px/1 'Outfit',sans-serif}
+.d7 .d7-pstats span{font-size:11px;opacity:.85}
+.d7 .d7-bx{padding:16px;background:#fff;border:1.5px solid #ffb066;border-radius:18px;box-shadow:0 6px 18px rgba(232,93,0,.12)}
+.d7 .d7-bx .bt{font-size:12px;color:#a35f00;font-weight:700;margin-bottom:6px}
+.d7 .d7-bx .bn{font:800 32px/1 'Outfit',sans-serif;color:#e85d00}
+.d7 .d7-bx .bn small{font:600 13px 'Noto Sans Thai',sans-serif;color:#7a8da3;margin-left:4px}
+.d7 .d7-bx .bs{margin:6px 0 12px;font-size:12px;color:#7a8da3;line-height:1.6}
+.d7 .d7-bx .ba{display:flex;gap:8px;flex-wrap:wrap}
+.d7 .d7-bx .ba .print{flex:1}
+.d7 .d7-list{background:#fff;border-radius:18px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden}
+.d7 .d7-lt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;background:#f4f9fe;border-bottom:1px solid #cfe0f2}
+.d7 .d7-lt .psearch{flex:1 1 200px;max-width:280px}
+.d7 .d7-lt .psearch input{padding-top:8px;padding-bottom:8px;font-size:13px}
+.d7 .d7-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px solid #f0ece5}
+.d7 .d7-r.is-sel{background:#fff6ec}
+.d7 .d7-rn{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:600;font-size:13.5px}
+.d7 .d7-rs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px;font-size:12px;color:#7a8da3}
+.d7 .d7-rs .sku{font-family:'Outfit',sans-serif}
+.d7 .d7-rs .ar{color:#b8d3ee}
+.d7 .d7-ra{display:flex;align-items:center;gap:4px}
+.d7 .d7-mbar{display:none}
+.d7 .fx-in{animation:d7in .3s ease-out}
+@keyframes d7in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:980px){
+  .d7 .d7-stats,.d7 .d7-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d7 .d7-dt{grid-template-columns:minmax(0,1fr)}
+  .d7 .d7-side{position:static}
+  .d7 .d7-bx{display:none}
+  .d7 .d7-mbar{display:block}
+}
+@media (max-width:600px){
+  .d7 .d7-stats,.d7 .d7-grid{grid-template-columns:minmax(0,1fr)}
+  .d7 .d7-ft{grid-column:span 1;grid-row:span 1}
+  .d7 .d7-r{grid-template-columns:auto minmax(0,1fr)}
+  .d7 .d7-ra{grid-column:2}
+}
+
+/* ═════════ แบบที่ 8 ═════════ */
+/* 8) Wizard — 3 ขั้น: เลือกโปร → เลือกรายการ → ตรวจและพิมพ์ */
+.d8 .d8-steps{display:flex;align-items:center;list-style:none;margin:0 0 20px;padding:12px 16px;background:#fff;border:1px solid #e3edf8;border-radius:16px;box-shadow:0 2px 10px rgba(45,108,173,.06)}
+.d8 .d8-steps li{flex:1;display:flex;align-items:center;min-width:0}
+.d8 .d8-steps li:last-child{flex:0 0 auto}
+.d8 .d8-steps li+li::before{content:'';flex:1;height:3px;margin:0 10px;border-radius:3px;background:#cfe0f2}
+.d8 .d8-steps li.is-done+li::before,.d8 .d8-steps li.is-on::before{background:#4891db}
+.d8 .d8-steps li:first-child::before{display:none}
+.d8 .d8-sb{display:flex;align-items:center;gap:9px;padding:4px 6px;border:0;background:none;border-radius:12px;color:#7a8da3;font:600 13.5px 'Noto Sans Thai',sans-serif;white-space:nowrap}
+.d8 .d8-sb:disabled{cursor:default}
+.d8 .d8-sn{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid #cfe0f2;font:800 15px 'Outfit',sans-serif;color:#7a8da3;flex:none}
+.d8 li.is-on .d8-sn{background:#e85d00;border-color:#e85d00;color:#fff;box-shadow:0 4px 12px rgba(232,93,0,.35)}
+.d8 li.is-on .d8-sb{color:#1e3a6e}
+.d8 li.is-done .d8-sn{background:#4891db;border-color:#4891db;color:#fff}
+.d8 li.is-done .d8-sb{color:#2d6cad}
+.d8 .d8-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.d8 .d8-hd b{display:block;font:700 17px 'Noto Sans Thai',sans-serif;color:#1e3a6e}
+.d8 .d8-hd span.sb{font-size:12.5px;color:#7a8da3}
+.d8 .d8-hd .acts{display:flex;gap:8px;flex-wrap:wrap}
+.d8 .d8-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:18px;margin-bottom:12px}
+.d8 .d8-c{position:relative;display:flex;flex-direction:column;gap:8px;padding:18px 20px 16px 64px;min-height:176px;background:#fff;border:2px solid #cfe0f2;border-radius:18px;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s,transform .15s}
+.d8 .d8-c:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(72,145,219,.2)}
+.d8 .d8-c.is-on{border-color:#e85d00;background:#fff6ec;box-shadow:0 8px 22px rgba(232,93,0,.2)}
+.d8 .d8-ck{position:absolute;left:18px;top:18px;width:32px;height:32px;border-radius:10px;border:2.5px solid #b8d3ee;background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+.d8 .d8-c.is-on .d8-ck{background:#e85d00;border-color:#e85d00}
+.d8 .d8-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.d8 .d8-c h3{margin:0;font:800 21px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d8 .d8-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;color:#4a6178}
+.d8 .d8-bot{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d8 .d8-bot .cnt{font-size:12px;color:#5a7fa6}
+.d8 .d8-bot .cnt b{font:800 22px/1 'Outfit',sans-serif;color:#2d6cad;margin-right:3px}
+.d8 .d8-foot .pbar-act .pbtn{font-size:13.5px}
+/* ขั้น 2: รายการแยกตามโปร */
+.d8 .d8-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.d8 .d8-bar .psearch{flex:1 1 240px;max-width:340px}
+.d8 .d8-g{margin-bottom:16px;background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.07);overflow:hidden}
+.d8 .d8-gh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 16px;color:#fff;background:linear-gradient(90deg,#1e3a6e,#2d6cad)}
+.d8 .d8-gn{font:800 16px 'Outfit','Noto Sans Thai',sans-serif;margin-right:8px}
+.d8 .d8-gh .l{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
+.d8 .d8-gh .pbtn{padding:4px 11px;font-size:12px}
+.d8 .d8-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid #f0ece5}
+.d8 .d8-row:last-child{border-bottom:0}
+.d8 .d8-row.is-sel{background:#fff6ec}
+.d8 .d8-row .sku{width:64px;flex:none;font:500 12.5px 'Outfit',sans-serif;color:#5a7fa6}
+.d8 .d8-row .nm{flex:1 1 200px;min-width:0}
+.d8 .d8-row .nm b{display:block;font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d8 .d8-row .nm span{display:inline-flex;gap:6px;align-items:center;margin-top:2px}
+.d8 .d8-row .op{width:84px;flex:none;text-align:right}
+/* ขั้น 3: ตรวจและพิมพ์ */
+.d8 .d8-t3{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.d8 .d8-sum{position:sticky;top:12px;padding:20px;background:#fff;border:2px solid #ffb066;border-radius:18px;box-shadow:0 8px 24px rgba(232,93,0,.14)}
+.d8 .d8-sum h3{margin:0 0 12px;font:800 18px 'Noto Sans Thai',sans-serif;color:#1e3a6e}
+.d8 .d8-sum dl{margin:0 0 14px;display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:13px;color:#4a6178}
+.d8 .d8-sum dd{margin:0;font:800 18px 'Outfit',sans-serif;color:#e85d00;text-align:right}
+.d8 .d8-sum .ink{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fff6ec;border:1px dashed #ffb066;font-size:12px;line-height:1.7;color:#8a4a12}
+.d8 .d8-sum .pbtn.print{width:100%;margin-bottom:8px}
+.d8 .d8-sum .pbtn{width:100%;text-align:center}
+.d8 .d8-sum .pbtn.print:disabled{opacity:.45}
+.d8 .d8-rr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid #f0ece5}
+.d8 .d8-rr:last-child{border-bottom:0}
+.d8 .d8-rr .sku{width:64px;flex:none;font:500 12.5px 'Outfit',sans-serif;color:#5a7fa6}
+.d8 .d8-rr .nm{flex:1 1 180px;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d8 .d8-rr .pib{color:#c0392b}
+.d8 .fx-in{animation:d8in .28s ease-out}
+@keyframes d8in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@media (max-width:860px){.d8 .d8-t3{grid-template-columns:minmax(0,1fr)}.d8 .d8-sum{position:static}}
+@media (max-width:640px){.d8 .d8-st{display:none}.d8 li.is-on .d8-st{display:inline}}
+
+/* ═════════ แบบที่ 9 ═════════ */
+/* 9) Timeline — การ์ดแนวกว้างเรียงตามวันหมดอายุ · เข้าไปเป็นเช็กลิสต์ปุ่มใหญ่ */
+.d9 .d9-sec{margin:0 0 20px}
+.d9 .d9-sh{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 14px 'Noto Sans Thai',sans-serif;color:#2d5c8a}
+.d9 .d9-sh::after{content:'';flex:1;height:1px;background:#cfe0f2}
+.d9 .d9-sh i{width:11px;height:11px;border-radius:50%;background:#4891db}
+.d9 .d9-sh.s0 i{background:#e85d00;box-shadow:0 0 0 4px rgba(232,93,0,.2)}
+.d9 .d9-sh.s1 i{background:#ff9a3d}
+.d9 .d9-sh small{font:400 12px 'Noto Sans Thai',sans-serif;color:#7a8da3}
+.d9 .d9-c{display:grid;grid-template-columns:10px minmax(0,1fr) auto 40px;align-items:stretch;margin-bottom:12px;overflow:hidden;background:#fff;border:1.5px solid #cfe0f2;border-radius:18px;cursor:pointer;box-shadow:0 3px 12px rgba(45,108,173,.07);transition:transform .18s,box-shadow .18s,border-color .18s}
+.d9 .d9-c:hover{transform:translateX(4px);border-color:#4891db;box-shadow:0 10px 24px rgba(72,145,219,.24)}
+.d9 .d9-c:focus-visible{outline:3px solid rgba(72,145,219,.55);outline-offset:2px}
+.d9 .d9-stripe{background:#4891db}
+.d9 .d9-c.s1 .d9-stripe{background:linear-gradient(180deg,#ffb066,#ff7a00)}
+.d9 .d9-c.s0 .d9-stripe{background:#e85d00}
+.d9 .d9-m{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 20px 14px}
+.d9 .d9-r1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.d9 .d9-r1 h3{margin:0;font:800 22px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e;overflow-wrap:anywhere}
+.d9 .d9-tl{display:flex;flex-direction:column;gap:5px;padding-top:15px}
+.d9 .d9-tr{position:relative;height:12px;border-radius:12px;background:#e3edf8}
+.d9 .d9-tr i{position:absolute;left:0;top:0;bottom:0;min-width:12px;border-radius:12px;background:linear-gradient(90deg,#4891db,#2d6cad)}
+.d9 .s1 .d9-tr i,.d9 .s0 .d9-tr i,.d9 .d9-hd.s1 .d9-tr i,.d9 .d9-hd.s0 .d9-tr i{background:linear-gradient(90deg,#ffb066,#e85d00)}
+.d9 .d9-tr em{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:4px solid #e85d00;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.d9 .d9-tr em::after{content:'วันนี้';position:absolute;bottom:25px;left:50%;transform:translateX(-50%);font:700 10.5px 'Noto Sans Thai',sans-serif;color:#e85d00;white-space:nowrap}
+.d9 .d9-td{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:#7a8da3}
+.d9 .d9-td b{color:#1e3a6e;font-weight:600}
+.d9 .d9-s{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0 24px;border-left:1px dashed #cfe0f2;text-align:center;min-width:140px}
+.d9 .d9-s b{font:800 40px/1 'Outfit',sans-serif;color:#2d6cad}
+.d9 .d9-s span.lb{font-size:11.5px;color:#7a8da3}
+.d9 .d9-go{display:flex;align-items:center;justify-content:center;background:#eaf3fc;color:#2d6cad}
+.d9 .d9-c:hover .d9-go{background:#e85d00;color:#fff}
+
+/* หน้าเช็กลิสต์ปุ่มใหญ่ */
+.d9 .d9-crumb{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;font-size:13.5px;color:#5a7fa6}
+.d9 .d9-crumb b{color:#1e3a6e}
+.d9 .d9-hd{padding:18px 22px 6px;margin-bottom:14px;background:#fff;border:1.5px solid #cfe0f2;border-radius:18px}
+.d9 .d9-hn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:800 25px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e}
+.d9 .d9-hm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:#4a6178}
+.d9 .d9-hd .d9-tl{padding:22px 0 8px}
+.d9 .d9-tool{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.d9 .d9-tool .psearch{flex:1 1 240px;max-width:340px}
+.d9 .d9-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 16px;align-items:center;min-height:76px;padding:12px 16px;margin-bottom:10px;background:#fff;border:2px solid #e3edf8;border-radius:16px;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.d9 .d9-row:hover{border-color:#b8d3ee}
+.d9 .d9-row.is-sel{border-color:#ff7a00;background:#fff6ec;box-shadow:0 6px 16px rgba(232,93,0,.16)}
+.d9 .d9-row.is-off{opacity:.55;cursor:not-allowed}
+.d9 .d9-ck{width:34px;height:34px;border-radius:10px;border:2.5px solid #b8d3ee;background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:19px;flex:none}
+.d9 .d9-row.is-sel .d9-ck{background:#e85d00;border-color:#e85d00}
+.d9 .d9-rn{font-weight:700;font-size:15.5px;line-height:1.35}
+.d9 .d9-rs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:#7a8da3}
+.d9 .d9-rs .sku{font-family:'Outfit',sans-serif}
+.d9 .d9-rr{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.d9 .d9-rr .pchip.price{padding:6px 14px;border-radius:12px;font-size:21px}
+.d9 .d9-rr .pchip.text{padding:6px 12px}
+.d9 .pqty button{width:40px;height:40px;font-size:20px}
+.d9 .pqty input{width:50px;height:40px;font-size:16px}
+.d9 .pib{width:40px;height:40px;font-size:17px}
+.d9 .fx-in{animation:d9in .3s ease-out}
+@keyframes d9in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:700px){
+  .d9 .d9-c{grid-template-columns:10px minmax(0,1fr)}
+  .d9 .d9-s{grid-column:2;flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 20px;border-left:0;border-top:1px dashed #cfe0f2}
+  .d9 .d9-go{display:none}
+  .d9 .d9-row{grid-template-columns:auto minmax(0,1fr)}
+  .d9 .d9-rr{grid-column:2;justify-content:flex-start}
+}
+
+/* ═════════ แบบที่ 10 ═════════ */
+/* 10) Flip Label Card — การ์ดหน้าตาเหมือนป้ายจริง (น้ำเงิน-ส้ม ขอบฟันปลา) · กดแล้วพลิกเป็นรายการ */
+.d10 .d10-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:26px 22px}
+.d10 .d10-f{height:470px;perspective:1500px}
+.d10 .d10-in{position:relative;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.d10 .d10-f.is-flip .d10-in{transform:rotateY(180deg)}
+.d10 .d10-fr,.d10 .d10-bk{position:absolute;inset:0;overflow:hidden;border-radius:18px;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.d10 .d10-fr{display:flex;flex-direction:column;padding:16px 18px 18px;color:#fff;background:#1e3a6e;cursor:pointer;box-shadow:0 12px 28px rgba(30,58,110,.34);transition:box-shadow .2s}
+.d10 .d10-fr:hover{box-shadow:0 18px 38px rgba(30,58,110,.46)}
+.d10 .d10-fr:focus-visible{outline:3px solid #ffb066;outline-offset:3px}
+.d10 .d10-fr::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:18px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+.d10 .d10-deco{position:absolute;inset:0;z-index:0;pointer-events:none}
+.d10 .d10-deco svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.d10 .d10-fr>*:not(.d10-deco){position:relative;z-index:1}
+.d10 .d10-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
+.d10 .d10-new{padding:4px 14px 2px;border-radius:7px;background:#ff7a00;color:#0f2547;font:400 20px/1.1 'Lilita One','Inter',sans-serif;letter-spacing:.5px;white-space:nowrap}
+.d10 .d10-new.is-plain{background:rgba(255,255,255,.16);color:#ffe3c7;font-size:14px;padding:5px 12px 3px}
+.d10 .d10-pd{font:700 12px 'Noto Sans Thai',sans-serif;color:#ffe3c7;text-align:right}
+.d10 .d10-n{margin-top:14px;font:800 33px/1.1 'Outfit','Noto Sans Thai',sans-serif;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.d10 .d10-k{margin-top:8px;font-size:12px;color:#cfe0f2;line-height:1.5}
+.d10 .d10-b{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;color:#0f2547}
+.d10 .d10-bl{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.d10 .d10-cap{font:800 13px 'Noto Sans Thai',sans-serif}
+.d10 .d10-lf{padding:2px 10px;border-radius:999px;background:#0f2547;color:#fff;font-size:11px;font-weight:700}
+.d10 .d10-lf.soon{background:#fff;color:#c2410c}
+.d10 .d10-c{font:800 84px/.9 'Outfit',sans-serif;letter-spacing:-2px}
+.d10 .d10-ch{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.d10 .d10-ch .c-sel{background:#0f2547;border-color:#0f2547;color:#fff}
+.d10 .d10-ch .c-hide{border-color:rgba(15,37,71,.5);color:#0f2547;background:rgba(255,255,255,.4)}
+.d10 .d10-plate{margin-top:12px;padding:7px 14px 8px;border-radius:9px;background:#fff;color:#e85d00;display:flex;flex-direction:column;align-items:center;gap:5px}
+.d10 .d10-plate img{display:block;height:34px;width:auto;max-width:100%}
+.d10 .d10-plate span{display:inline-flex;align-items:center;gap:6px;font:800 13.5px 'Noto Sans Thai',sans-serif}
+/* ด้านหลัง = รายการ */
+.d10 .d10-bk{transform:rotateY(180deg);display:flex;flex-direction:column;background:#fff;border:2px solid #1e3a6e;box-shadow:0 12px 28px rgba(30,58,110,.34)}
+.d10 .d10-bh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:12px 14px;color:#fff;background:linear-gradient(90deg,#1e3a6e,#2d6cad)}
+.d10 .d10-bn{font:800 18px/1.2 'Outfit','Noto Sans Thai',sans-serif;overflow-wrap:anywhere;margin-bottom:6px}
+.d10 .d10-bm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px}
+.d10 .d10-x{flex:none;display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.15);color:#fff;font:700 12px 'Noto Sans Thai',sans-serif}
+.d10 .d10-x:hover{background:#fff;color:#2d6cad}
+.d10 .d10-bt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#f4f9fe;border-bottom:1px solid #cfe0f2}
+.d10 .d10-bt .pbtn{padding:4px 10px;font-size:11.5px}
+.d10 .d10-bl2{flex:1;min-height:0;overflow:auto}
+.d10 .d10-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 12px;border-bottom:1px solid #f0ece5}
+.d10 .d10-r.is-sel{background:#fff6ec}
+.d10 .d10-rn{font-weight:600;font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.d10 .d10-rs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:11px;color:#7a8da3}
+.d10 .d10-rs .sku{font-family:'Outfit',sans-serif}
+.d10 .d10-rp .pchip{font-size:13px;padding:3px 9px}
+.d10 .d10-r2{grid-column:2/-1;display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.d10 .d10-cb{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid #cfe0f2;background:#fff}
+.d10 .d10-cb .t{flex:1;font-size:12px;color:#7a8da3;white-space:nowrap}
+.d10 .d10-cb .t b{font:800 15px 'Outfit',sans-serif;color:#1e3a6e}
+.d10 .d10-cb .pbtn{font-size:12px;padding:6px 11px}
+@media (prefers-reduced-motion:reduce){.d10 .d10-in{transition:none!important}}
+
+
+</style>
+</head>
+<body>
+
+<header class="pg-head">
+  <h1>🏷️ หน้า Promotion แบบใหม่ — Card โปรโมชั่นก่อน แล้วกดเข้าไปเลือกรายการพิมพ์ (10 แบบ)</h1>
+  <p>
+    ตอนนี้หน้า Promotion เป็น <b>ตารางเดียวรวมทุกโปร</b> (แถวหัวโปรสีน้ำเงินคั่นระหว่างกลุ่ม) · แบบใหม่เปลี่ยนเป็น <b>2 ชั้น</b>:
+    <b>ชั้น 1</b> = Card ใหญ่ชื่อโปรโมชั่นแต่ละโปร (บอกช่วงวัน · เหลือกี่วัน · NEW · จำนวนรายการ) →
+    <b>ชั้น 2</b> = กดเข้าไปเลือกรายการ (SKU) ที่ต้องการ + กำหนดจำนวนป้าย แล้วพิมพ์
+  </p>
+  <p>ทุกกรอบด้านล่าง <b>กดเล่นได้จริง</b> — กดที่ Card เพื่อเข้าไปข้างใน ติ๊กเลือก ปรับจำนวนป้าย กด 🔍 ดูตัวอย่างป้าย · ตอบกลับมาเป็น <b>“แบบที่ N”</b> ได้เลยครับ (ตารางเปรียบเทียบอยู่ท้ายหน้า)</p>
+</header>
+
+<div class="rule-box">
+  <b>✅ ทุกแบบยังมีฟังก์ชันเดิมครบ:</b> ค้นหา SKU/ชื่อสินค้า/ชื่อโปร · ป้าย <span class="mini-new">NEW</span> + “✓ รับทราบ (N ใหม่)” · แสดง/ซ่อนรายการที่ไม่มีราคาโปร (ซ่อนไว้ก่อน) ·
+  ติ๊กเลือกหลายรายการ + จำนวนป้าย 1–99 · 🔍 ตัวอย่างป้าย · 🖨️ พิมพ์ทีละรายการ / พิมพ์ที่เลือก · <b>ตะกร้าจำข้ามโปรโมชั่น</b> (เลือกจากหลายโปรแล้วพิมพ์รวมครั้งเดียวได้)
+</div>
+<div class="note-box">
+  <b>💡 ข้อสังเกต:</b> ตอนนี้ร้านมีโปรที่พิมพ์ป้ายได้ <b>โปรเดียว</b> (<code>1-31 DEC 2026</code> — โปรแถมถูกตัดออกแล้ว) กดปุ่ม <b>“1 โปร”</b> ด้านล่างเพื่อดูว่าแต่ละแบบหน้าตาเป็นอย่างไรกับข้อมูลจริงตอนนี้
+  และกด <b>“7 โปร”</b> เพื่อดูตอนมีหลายโปร (เช่นช่วงที่ฝ่ายขายสร้างโปรเพิ่ม) · ถ้าเลือกแบบที่ต้องกดผ่านการ์ดก่อน แต่ร้านมีโปรเดียว อาจให้ระบบ <b>เปิดเข้ารายการให้เลยอัตโนมัติ</b> ก็ได้ (ตัดสินใจทีหลังได้ ไม่กระทบแบบที่เลือก)
+</div>
+
+<div class="ctrl" role="toolbar" aria-label="ตัวควบคุมแกลเลอรี">
+  <span class="lab">จำนวนโปรที่แสดง:</span>
+  <button type="button" data-n="1">1 โปร <small>(ตอนนี้จริง)</small></button>
+  <button type="button" data-n="4" class="on">4 โปร</button>
+  <button type="button" data-n="7">7 โปร</button>
+  <span class="sep"></span>
+  <span class="lab">ข้ามไปแบบ:</span>
+  <nav class="jump" id="jump" aria-label="ข้ามไปแบบที่"></nav>
+  <span class="sep"></span>
+  <button type="button" id="reset">↺ รีเซ็ตทุกแบบ</button>
+</div>
+
+<main id="gallery"></main>
+
+<section class="summary-box" aria-label="ตารางเปรียบเทียบ">
+  <div class="summary-title">📊 ตารางเปรียบเทียบ 10 แบบ</div>
+  <div class="summary-scroll"><table id="summary"></table></div>
+  <p class="legend">◎ ดีมาก · ○ ดี · △ พอใช้ · ✕ ไม่เหมาะ · ความยาก ★ = ทำง่าย (แก้ CSS/JSX เล็กน้อย) ถึง ★★★★★ = ทำยาก (เพิ่มโครงหน้า/state ใหม่)</p>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Popup ตัวอย่างป้าย (🔍) — เหมือนของจริง: ป้ายขนาดจริง ×2, ปิดด้วย ✕/Esc เท่านั้น -->
+<div class="pv" id="pv" role="dialog" aria-modal="true" aria-label="ตัวอย่างป้ายโปรโมชั่น" hidden>
+  <div class="pv-box">
+    <div class="pv-head"><h2 id="pv-title">ตัวอย่างป้าย</h2><button type="button" class="pv-close" id="pv-close" aria-label="ปิด">✕</button></div>
+    <div class="pv-body">
+      <div class="pv-stage"><div class="pv-scaler" id="pv-label"></div></div>
+      <ul class="pv-notes" id="pv-notes"></ul>
+    </div>
+    <div class="pv-foot"><button type="button" class="pbtn" id="pv-cancel">ปิด</button><button type="button" class="pbtn print" id="pv-print">🖨️ พิมพ์</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ═════════════════ ข้อมูลตัวอย่าง (จำลอง — ยกเว้นชื่อโปร "1-31 DEC 2026" ที่เป็นชื่อจริงใน ProMaxx) ═════════════════ */
+const TODAY = '2026-12-02';            // วันนี้ (เวลาไทย) ของแกลเลอรี — ตรงกับวันที่เขียนเอกสาร
+// [ชื่อสินค้า, หน่วย, ราคาปกติ, ราคาโปร]  ← ชื่อ/ราคาทั้งหมดเป็นตัวอย่าง
+const POOL = [
+  ["BMs Lutein-Vs 60's", 'กล่อง', 690, 590],
+  ['Blackmores Bio C 1000 mg 31 เม็ด', 'ขวด', 573, 550],
+  ['Vistra Acerola Cherry 1000 mg 45 เม็ด', 'กระปุก', 516, 478.95],
+  ["Mybacin Zinc Plus Vitamin C 20x10's", 'กล่อง', 144, 110.53],
+  ['Cetaphil Gentle Skin Cleanser 500 ml', 'ขวด', 585, 499],
+  ['Smooth E Cream 40 g', 'หลอด', 289, 239],
+  ['Sunplay Skin Aqua UV Protection SPF50+ 50 g', 'หลอด', 259, 199],
+  ['Systane Ultra Eye Drops 10 ml', 'ขวด', 245, 215],
+  ['Tiffy Syrup 60 ml', 'ขวด', 39, 39],                       // ราคาโปร = ราคาปกติ → ตัวอย่าง ⚠️ "ไม่ต่ำกว่า"
+  ['Tylenol 500 mg 100 เม็ด', 'ขวด', 169, 149],
+  ['Strepsils Orange 24 เม็ด', 'ซอง', 99, 85],
+  ['Dettol Hand Sanitizer Gel 250 ml', 'ขวด', 129, 99],
+  ['Eucerin UltraSensitive Moisturizer 50 ml', 'หลอด', 690, 549],
+  ['Vaseline Lip Therapy Rosy 7 g', 'แท่ง', 85, 69],
+  ['Gaviscon Dual Action 10 ml x12', 'กล่อง', 289, 259],
+  ['Salonpas Pain Relief Patch 10 แผ่น', 'กล่อง', 79, 65],
+  ['Bepanthen Ointment 30 g', 'หลอด', 329, 285],
+  ['Hansaplast Classic 20 แผ่น', 'กล่อง', 55, 45],
+  ["Nature's King Fish Oil 1000 mg 100 แคปซูล", 'ขวด', 399, 349],
+  ['Blackmores Executive B Stress Formula Vitamin B Complex 60 Tablets Special Pack 2 Bottles', 'แพ็ค', 1290.5, 1099.75], // ชื่อยาว 83 ตัว + สตางค์
+  ['Enervon-C 100 เม็ด', 'ขวด', 269, 229],
+  ['Oxecure Acne Care Lotion 15 ml', 'ขวด', 159, 129],
+  ['Avene Cleanance Cleansing Gel 200 ml', 'ขวด', 595, 495],
+  ['Sebamed Baby Wash 250 ml', 'ขวด', 360, 299],
+  ["Dr.Brown's Anti-Colic Bottle 150 ml", 'ขวด', 459, 399],
+  ['Pediasure Vanilla 850 g', 'กระป๋อง', 760, 690],
+  ['Ensure Gold Vanilla 850 g', 'กระป๋อง', 905, 819],
+  ['Biore UV Aqua Rich Watery Essence 70 g', 'หลอด', 229, 189],
+];
+const DEFS = [
+  { id: 1, name: '1-31 DEC 2026', kind: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม', beg: '2026-12-01', end: '2026-12-31', from: 0, n: 12, unpriced: 5, fresh: 5 },
+  { id: 2, name: 'VISTRA DEC 2026', kind: 'ซื้อสินค้า ครบมูลค่า', beg: '2026-12-01', end: '2026-12-15', from: 8, n: 9, unpriced: 0, fresh: 0 },
+  { id: 3, name: 'FLASH SALE 1-2 DEC', kind: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม', beg: '2026-12-01', end: '2026-12-02', from: 14, n: 6, unpriced: 2, fresh: 0 },
+  { id: 4, name: 'ONSALE122026', kind: 'ซื้อสินค้า ครบจำนวน ตาม Item', beg: '2026-12-02', end: '2026-12-20', from: 4, n: 10, unpriced: 0, fresh: 10, textEvery: 2, text: 'ซื้อ 2 ชิ้น ลด 30 บาท' },
+  { id: 5, name: 'ปีใหม่ ซื้อคู่ถูกกว่า', kind: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม ตามช่วง', beg: '2026-12-01', end: '2027-01-05', from: 18, n: 7, unpriced: 1, fresh: 2 },
+  { id: 6, name: 'SKIN CARE ลด 20%', kind: 'ซื้อสินค้า ครบมูลค่า ตามช่วง', beg: '2026-12-01', end: '2026-12-10', from: 21, n: 8, unpriced: 0, fresh: 0 },
+  { id: 7, name: 'NU SUN SALE', kind: 'ซื้อสินค้า ครบมูลค่า', beg: '2026-12-02', end: '2026-12-31', from: 24, n: 5, unpriced: 0, fresh: 5 },
+];
+const UNPRICED_EXPLAIN = 'โปรแบบ “ซื้อครบ…” ใน ProMaxx ลิสต์สินค้าที่ “นับตามเงื่อนไข” ทั้งชุด แต่ลดราคาจริงเฉพาะรายการที่มีราคาระดับ 9 — รายการที่ไม่มีราคาโปรพิมพ์ป้ายไม่ได้ จึงซ่อนไว้ก่อน';
+
+/* ═════════════════ ฟังก์ชันช่วย (ตรรกะเดียวกับ promotionRows.ts) ═════════════════ */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const pd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return { y: +m[1], m: +m[2], d: +m[3] }; };
+const be2 = y => String((y + 543) % 100).padStart(2, '0');
+const utc = s => { const x = pd(s); return Date.UTC(x.y, x.m - 1, x.d); };
+function fmtRange(beg, end) {
+  const b = pd(beg), e = pd(end), bm = TM[b.m - 1], em = TM[e.m - 1];
+  if (b.y === e.y && b.m === e.m) return b.d === e.d ? `${b.d} ${bm} ${be2(b.y)}` : `${b.d}–${e.d} ${bm} ${be2(b.y)}`;
+  if (b.y === e.y) return `${b.d} ${bm} – ${e.d} ${em} ${be2(b.y)}`;
+  return `${b.d} ${bm} ${be2(b.y)} – ${e.d} ${em} ${be2(e.y)}`;
+}
+const daysLeft = end => Math.round((utc(end) - utc(TODAY)) / 864e5);
+const dayText = d => (d <= 0 ? 'สิ้นสุดวันนี้' : `เหลือ ${d} วัน`);
+function money(v) {
+  const [a, b] = Number(v).toFixed(2).split('.');
+  const int = Number(a).toLocaleString('en-US');
+  return { int, dec: b === '00' ? '' : '.' + b, text: b === '00' ? int : `${int}.${b}` };
+}
+const canPrint = i => i.promo != null || !!i.text;
+const key = (p, i) => p.id + ':' + i.sku;
+const normQty = v => { const n = Math.floor(Number(v)); return !Number.isFinite(n) || n < 1 ? 1 : Math.min(n, 99); };
+const $ = id => document.getElementById(id);
+
+function buildPromos() {
+  return DEFS.map(def => {
+    const items = [];
+    for (let k = 0; k < def.n; k++) {
+      const idx = (def.from + k) % POOL.length, [name, unit, price, promo] = POOL[idx];
+      const useText = def.textEvery && k % def.textEvery === 0;
+      items.push({ sku: String(610000 + idx * 137), name, unit, price, promo: useText ? null : promo, text: useText ? def.text : null, isNew: k >= def.n - def.fresh });
+    }
+    for (let k = 0; k < def.unpriced; k++) {
+      const idx = (def.from + def.n + k) % POOL.length, [name, unit, price] = POOL[idx];
+      items.push({ sku: String(610000 + idx * 137), name, unit, price, promo: null, text: null, isNew: false });
+    }
+    items.sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0));
+    return Object.assign({}, def, { items });
+  });
+}
+const ALL = buildPromos();
+let COUNT = 4;
+const promos = () => ALL.slice(0, COUNT);
+const byId = id => ALL.find(p => p.id === id);
+
+function newState() {
+  const st = { view: 'overview', pid: null, q: '', itemQ: '', showUnpriced: false, acked: false, sel: new Set(), qty: {}, fx: null, ovTop: 0, curTop: 0, x: {} };
+  const pre = (p, idxs, qs) => {
+    if (!p) return;
+    const priced = p.items.filter(canPrint);
+    idxs.forEach((n, j) => { const it = priced[n]; if (it) { const k = key(p, it); st.sel.add(k); st.qty[k] = qs[j]; } });
+  };
+  const P = promos();
+  pre(P[0], [0, 2, 5], [2, 1, 3]);   // ตะกร้าตัวอย่าง: ให้เห็นสถานะ "เลือกแล้ว" ตั้งแต่เปิดหน้า
+  pre(P[2], [1], [1]);
+  return st;
+}
+
+const tokens = q => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const hay = (p, i) => `${i.sku} ${i.name} ${i.unit} ${p.name}`.toLowerCase();
+const matchItem = (p, i, q) => tokens(q).every(t => hay(p, i).includes(t));
+
+function metrics(st, p) {
+  const priced = p.items.filter(canPrint);
+  const shownItems = priced.filter(i => matchItem(p, i, st.q));
+  const sel = priced.filter(i => st.sel.has(key(p, i)));
+  const left = daysLeft(p.end);
+  const total = utc(p.end) - utc(p.beg) + 864e5, done = utc(TODAY) - utc(p.beg) + 864e5;
+  return {
+    total: p.items.length, priced: priced.length, shown: shownItems.length, hidden: p.items.length - priced.length,
+    fresh: st.acked ? 0 : priced.filter(i => i.isNew).length,
+    selItems: sel.length, selLabels: sel.reduce((s, i) => s + (st.qty[key(p, i)] || 1), 0),
+    left, soon: left <= 2, leftText: dayText(left), range: fmtRange(p.beg, p.end),
+    pct: Math.max(0, Math.min(1, done / total)), days: Math.round(total / 864e5), dayNo: Math.max(1, Math.round(done / 864e5)),
+  };
+}
+function visiblePromos(st) { return promos().filter(p => !st.q.trim() || metrics(st, p).shown > 0); }
+function visibleItems(st, p) { return p.items.filter(i => (st.showUnpriced || canPrint(i)) && matchItem(p, i, st.itemQ)); }
+function basket(st) {
+  let items = 0, labels = 0, groups = 0;
+  promos().forEach(p => { const m = metrics(st, p); if (m.selItems) { items += m.selItems; labels += m.selLabels; groups++; } });
+  return { items, labels, groups, sheets: Math.ceil(labels / 30) };
+}
+function unread(st) { return promos().reduce((s, p) => s + metrics(st, p).fresh, 0); }
+function warnings(i) {
+  const w = [];
+  if (i.promo != null && i.price != null && i.promo >= i.price) w.push('ราคาโปรไม่ต่ำกว่าราคาปกติ — ตรวจสอบก่อนพิมพ์');
+  return w;
+}
+function flags(st, p, i) {
+  const k = key(p, i), printable = canPrint(i);
+  return { k, printable, sel: st.sel.has(k), qty: st.qty[k] || 1, isNew: !st.acked && printable && i.isNew, warns: warnings(i) };
+}
+function findItem(k) { const [pid, sku] = k.split(':'); const p = byId(+pid); return { p, i: p && p.items.find(x => x.sku === sku) }; }
+
+/* ═════════════════ ไอคอน + ชิ้นส่วน UI ที่ใช้ร่วมกัน ═════════════════ */
+const NAV = [
+  ['Price', '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8Z"/><circle cx="7" cy="7" r="1.4"/>'],
+  ['Label', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>'],
+  ['Stock', '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>'],
+  ['Customer', '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="10.2" r="2"/><path d="M14 9.5h4"/><path d="M14 13h4"/><path d="M5.2 16.6c.7-1.4 1.9-2.1 3.3-2.1s2.6.7 3.3 2.1"/>'],
+  ['Outbound', '<path d="M1 5h13v11H1z"/><path d="M14 9h4l3 3.2V16h-7z"/><circle cx="6" cy="18.4" r="2"/><circle cx="17.5" cy="18.4" r="2"/>'],
+  ['Support', '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'],
+  ['Pending', '<path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v3"/><path d="M14 3v5h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15.2V17l1.3 1"/>'],
+  ['Promotion', '<circle cx="12" cy="12" r="9.5"/><path d="M15.6 8.4 8.4 15.6"/><circle cx="9" cy="9" r="1.35"/><circle cx="15" cy="15" r="1.35"/>'],
+];
+const ic = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  cal: ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  arrow: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  back: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  chev: ic('<path d="m9 6 6 6-6 6"/>'),
+  check: ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  close: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
+  stack: ic('<path d="m12 3 9 4.5-9 4.5-9-4.5Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>'),
+  clock: ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+};
+
+const hero = () => `<div class="mhero"><div class="mh-in"><div class="mlogo">PROMOTION</div>
+  <div class="mstamp">ข้อมูล ณ <b>02/12/2026</b><span>08:05:12</span></div>
+  <div class="mnav" aria-hidden="true">${NAV.map(([n, svg]) => `<div class="mnc${n === 'Promotion' ? ' on' : ''}"><svg viewBox="0 0 24 24">${svg}</svg><span>${n}</span>${n === 'Promotion' ? '<i class="bdg">DEMO</i>' : ''}</div>`).join('')}</div>
+</div></div>`;
+
+const searchBox = (st, field, ph) => `<div class="psearch"><span class="si"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.35-4.35"/></svg></span><input type="text" data-inp="${field}" data-fid="in-${field}" value="${esc(st[field])}" placeholder="${esc(ph)}" aria-label="${esc(ph)}"></div>`;
+const ackBtn = st => { const n = unread(st); return n > 0 ? `<button type="button" class="pbtn ack" data-act="ack" data-fid="ack" title="รับทราบโปรโมชั่นใหม่ทั้งหมด — เปิดดูเฉย ๆ ไม่ทำให้จุดแดงหาย">✓ รับทราบ (${n} ใหม่)</button>` : ''; };
+const unpricedBtn = (st, p) => {
+  const m = metrics(st, p);
+  if (!(st.showUnpriced || m.hidden > 0)) return '';
+  return `<button type="button" class="pbtn tog${st.showUnpriced ? ' on' : ''}" data-act="unpriced" data-fid="unp" title="${esc(UNPRICED_EXPLAIN)}">${st.showUnpriced ? 'ซ่อนรายการที่ไม่มีราคา' : `แสดงรายการที่ไม่มีราคา (${m.hidden})`}</button>`;
+};
+const chk = (k, on, printable, extra = '') => `<input type="checkbox" data-chg="sel" data-k="${k}" data-fid="ck-${k}" ${on ? 'checked' : ''} ${printable ? '' : 'disabled'} aria-label="เลือก ${esc(k.split(':')[1])}" ${extra}>`;
+const qtyBox = (k, q) => `<span class="pqty"><button type="button" data-act="qdec" data-k="${k}" data-fid="qd-${k}" aria-label="ลดจำนวนป้าย" ${q <= 1 ? 'disabled' : ''}>−</button><input type="number" min="1" max="99" value="${q}" data-chg="qty" data-k="${k}" data-fid="qi-${k}" aria-label="จำนวนป้าย"><button type="button" data-act="qinc" data-k="${k}" data-fid="qu-${k}" aria-label="เพิ่มจำนวนป้าย" ${q >= 99 ? 'disabled' : ''}>+</button></span>`;
+const acts = (k, printable, q) => `<button type="button" class="pib" data-act="preview" data-k="${k}" data-fid="pv-${k}" title="ดูตัวอย่างป้าย" aria-label="ดูตัวอย่างป้าย">🔍</button><button type="button" class="pib pr" data-act="print" data-k="${k}" data-fid="pr-${k}" title="${printable ? `พิมพ์ป้าย ${q} ใบ` : 'ไม่มีราคาระดับ 9 หรือข้อความโปร — พิมพ์ไม่ได้'}" aria-label="พิมพ์ป้าย" ${printable ? '' : 'disabled'}>🖨️</button>`;
+function chipPromo(i) {
+  if (i.promo != null) return `<span class="pchip price">฿${money(i.promo).text}</span>`;
+  if (i.text) return `<span class="pchip text" title="${esc(i.text)}">${esc(i.text)}</span>`;
+  return '<span class="pchip none" title="ไม่มีราคาระดับ 9 ของสินค้า/หน่วยนี้ใน ProMaxx">ยังไม่มีราคาโปร</span>';
+}
+const warnChip = i => { const w = warnings(i); return w.length ? `<span class="warnchip" title="${esc(w.join('\n'))}">⚠️ ${w.length}</span>` : ''; };
+const newChip = n => (n > 0 ? `<span class="c-new">NEW${n > 1 ? ' ' + n : ''}</span>` : '');
+const leftChip = m => `<span class="c-left${m.soon ? ' soon' : ''}">${m.leftText}</span>`;
+const hideChip = m => (m.hidden > 0 ? `<span class="c-hide" title="${esc(UNPRICED_EXPLAIN)}">ซ่อน ${m.hidden} รายการที่ไม่มีราคา</span>` : '');
+const summaryLine = st => {
+  const P = promos(); let priced = 0, hidden = 0;
+  P.forEach(p => { const m = metrics(st, p); priced += m.priced; hidden += m.hidden; });
+  return `${P.length} โปรโมชั่น · ${priced} รายการที่พิมพ์ได้${hidden ? ` · ซ่อน ${hidden} รายการที่ไม่มีราคาโปร` : ''}`;
+};
+/* ตารางรายการเหมือนของจริง (7 คอลัมน์) */
+function itemsTable(st, p) {
+  const rows = visibleItems(st, p);
+  if (!rows.length) return `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`;
+  return `<div class="tbl-scroll"><table class="ptable"><thead><tr><th class="c-check" aria-label="เลือก"></th><th class="c-sku">SKU</th><th class="c-name">NAME</th><th class="c-price">Price</th><th class="c-promo" title="ราคาโปร = ราคาระดับ 9 (FMLPRICE) ใน ProMaxx">Promotion</th><th class="c-qty">จำนวนป้าย</th><th class="c-act">ปริ้น</th></tr></thead><tbody>${rows.map(i => {
+    const f = flags(st, p, i);
+    return `<tr class="${f.sel ? 'sel' : ''}"><td class="c-check">${chk(f.k, f.sel, f.printable)}</td><td class="c-sku">${i.sku}</td>
+      <td class="c-name"><div class="nm" title="${esc(i.name)}">${esc(i.name)}</div><div class="sub">${i.unit ? `<span class="unit">${esc(i.unit)}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${warnChip(i)}</div></td>
+      <td class="c-price">${i.price != null ? money(i.price).text : '-'}</td><td class="c-promo">${chipPromo(i)}</td>
+      <td class="c-qty">${qtyBox(f.k, f.qty)}</td><td class="c-act">${acts(f.k, f.printable, f.qty)}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+/* แถบพิมพ์ติดล่าง — ตะกร้าจำข้ามโปร */
+function printBar(st, extra = '') {
+  const b = basket(st), on = b.labels > 0;
+  return `<div class="pbar${on ? '' : ' is-empty'}"><div class="pbar-txt">${on
+    ? `<b>เลือกแล้ว ${b.items} รายการ · ${b.labels} ป้าย</b><span>จาก ${b.groups} โปรโมชั่น · ≈ ${b.sheets} แผ่น A4 (30 ป้าย/แผ่น)</span>`
+    : '<b>ยังไม่ได้เลือกรายการ</b><span>ติ๊กรายการที่ต้องการพิมพ์ — ตะกร้าจำไว้ข้ามโปรโมชั่น</span>'}</div>
+    <div class="pbar-act">${extra}<button type="button" class="pbtn" data-act="clearall" data-fid="pb-clr" ${on ? '' : 'disabled'}>ล้างที่เลือก</button><button type="button" class="pbtn print" data-act="printsel" data-fid="pb-print" ${on ? '' : 'disabled'}>🖨️ พิมพ์ที่เลือก (${b.labels} ป้าย)</button></div></div>`;
+}
+
+/* ═════════════════ ป้ายจริง (แบบที่ 4 ขอบฟันปลา) ═════════════════ */
+const PRICE_PT = (int, dec) => { const d = int.replace(/,/g, '').length + (int.includes(',') ? 0.4 : 0) + (dec ? 1.3 : 0); return d <= 3.2 ? 26 : d <= 4.6 ? 21 : d <= 5.8 ? 17 : 14; };
+const TEXT_PT = t => { const n = [...t].length; return n <= 26 ? 11 : n <= 40 ? 9 : n <= 56 ? 7.5 : 6.5; };
+const SAW = (() => { const pts = ['0,66']; for (let x = 0; x <= 170; x += 8.5) pts.push(`${x},${(x / 8.5) % 2 ? 58 : 66}`); pts.push('170,151', '0,151'); return pts.join(' '); })();
+const DECO = `<svg viewBox="0 0 170 151" preserveAspectRatio="none" aria-hidden="true"><polygon style="fill:var(--or)" points="${SAW}"/></svg>`;
+function barcodeUrl(sku) {
+  let s = Number(sku) || 7, x = 0, bars = '';
+  while (x < 388) { s = (s * 1103515245 + 12345) & 0x7fffffff; const w = 3 * (1 + ((s >> 8) % 3)), g = 3 * (1 + ((s >> 14) % 2)); bars += `<rect x="${x}" y="0" width="${w}" height="100"/>`; x += w + g; }
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100" fill="#000">${bars}</svg>`);
+}
+function labelHtml(p, i) {
+  const old = i.price != null ? `<span class="pl-old"><s>฿${money(i.price).text}</s></span>` : '';
+  const unit = i.unit ? `<span class="pl-unit">ต่อ${esc(i.unit)}</span>` : '';
+  let promo;
+  if (i.promo != null) { const m = money(i.promo); promo = `<span class="pl-promo" style="--pf:${PRICE_PT(m.int, m.dec)}pt"><span class="cur">฿</span><b class="hl">${m.int}</b>${m.dec ? `<i class="dec">${m.dec}</i>` : ''}</span>`; }
+  else promo = `<span class="pl-promo is-text" style="--pf:${TEXT_PT(i.text)}pt">${esc(i.text)}</span>`;
+  return `<div class="pl"><div class="pl-deco">${DECO}</div><div class="pl-head"><span class="pl-new"><span>NEW</span></span><span class="pl-period">${esc(fmtRange(p.beg, p.end))}</span></div><div class="pl-body"><div class="pl-nameRow"><div class="pl-name">${esc(i.name)}</div></div><div class="pl-prices"><span class="pl-left">${old}${unit}</span>${promo}</div></div><div class="pl-foot"><div class="pl-bar"><img class="bars" src="${barcodeUrl(i.sku)}" alt=""><span class="num">${i.sku} · 88${i.sku}09</span></div></div></div>`;
+}
+const labelWrap = (p, i, k) => `<div class="lbl" style="--k:${k}">${labelHtml(p, i)}</div>`;
+
+const H = { esc, key, canPrint, money, fmtRange, promos, byId, metrics, basket, unread, visiblePromos, visibleItems, flags, hero, searchBox, ackBtn, unpricedBtn, chk, qtyBox, acts, chipPromo, warnChip, newChip, leftChip, hideChip, summaryLine, itemsTable, printBar, labelHtml, labelWrap, IC, findItem, UNPRICED_EXPLAIN, TODAY };
+
+/* ═════════════════ Toast + Popup ตัวอย่างป้าย ═════════════════ */
+let toastTimer;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3600); }
+let pvKey = null, pvSt = null;
+function openPreview(st, k) {
+  const { p, i } = findItem(k); if (!i) return;
+  pvKey = k; pvSt = st;
+  $('pv-title').textContent = 'ตัวอย่างป้าย · ' + i.sku;
+  $('pv-label').innerHTML = labelHtml(p, i);
+  const notes = [`<li>ช่วงโปร ${esc(fmtRange(p.beg, p.end))} · ${esc(p.name)}</li>`];
+  warnings(i).forEach(w => notes.push(`<li class="is-warn">⚠️ ${esc(w)}</li>`));
+  if (!canPrint(i)) notes.push('<li class="is-warn">⚠️ ไม่มีราคาโปรโมชั่น</li>');
+  $('pv-notes').innerHTML = notes.join('');
+  $('pv-print').disabled = !canPrint(i);
+  $('pv-print').textContent = `🖨️ พิมพ์ (${st.qty[k] || 1} ป้าย)`;
+  $('pv').hidden = false; $('pv-close').focus();
+}
+const closePreview = () => { $('pv').hidden = true; pvKey = null; };
+
+/* ═════════════════ Engine: render / events ═════════════════ */
+const ACTS = {
+  open(st, d) { st.ovTop = st.curTop; st.pid = +d.id; st.view = 'detail'; st.itemQ = ''; st.fx = 'open'; },
+  back(st) { st.refocus = 'c-' + st.pid; st.pid = null; st.view = 'overview'; st.itemQ = ''; st.fx = 'back'; },
+  qinc(st, d) { st.qty[d.k] = normQty((st.qty[d.k] || 1) + 1); },
+  qdec(st, d) { st.qty[d.k] = normQty((st.qty[d.k] || 1) - 1); },
+  tog(st, d) { if (st.sel.has(d.k)) st.sel.delete(d.k); else st.sel.add(d.k); },
+  all(st, d) { const p = byId(+d.id); visibleItems(st, p).filter(canPrint).forEach(i => st.sel.add(key(p, i))); },
+  none(st, d) { const p = byId(+d.id); p.items.forEach(i => st.sel.delete(key(p, i))); },
+  clearall(st) { st.sel.clear(); },
+  unpriced(st) { st.showUnpriced = !st.showUnpriced; },
+  ack() { /* ตั้งค่าใน wrapper ด้านล่าง */ },
+  preview(st, d) { openPreview(st, d.k); },
+  print(st, d) { const { i } = findItem(d.k); toast(`🖨️ (ตัวอย่าง) เปิดหน้าต่างพิมพ์ — ${i.sku} จำนวน ${st.qty[d.k] || 1} ป้าย`); },
+  printsel(st) { const b = basket(st); toast(`🖨️ (ตัวอย่าง) เปิดหน้าต่างพิมพ์ — ${b.labels} ป้าย · ${b.items} รายการ จาก ${b.groups} โปร · ≈ ${b.sheets} แผ่น A4`); },
+};
+ACTS.ack = st => { st.acked = true; toast('✓ รับทราบโปรโมชั่นใหม่แล้ว — ป้าย NEW และจุดแดงที่ปุ่ม Promotion หายไป (ตัวอย่าง)'); };
+
+const designs = [], instances = [];
+const reg = d => designs.push(d);
+
+function render(inst) {
+  const { d, host, st } = inst;
+  const act = document.activeElement;
+  let fid = null, ss = null, se = null;
+  if (act && host.contains(act) && act.dataset && act.dataset.fid) { fid = act.dataset.fid; try { ss = act.selectionStart; se = act.selectionEnd; } catch (e) { /* ไม่ใช่ input ข้อความ */ } }
+  const sc = host.querySelector('.dz-scroll');
+  let top = sc ? sc.scrollTop : 0;
+  const keep = {};
+  host.querySelectorAll('[data-keep]').forEach(n => { keep[n.dataset.keep] = n.scrollTop; });
+  const body = d.render(st, H), over = d.overlay ? d.overlay(st, H) : '';
+  host.innerHTML = `<div class="dz-scroll">${hero()}<div class="mbody">${body}</div></div>${over}`;
+  const sc2 = host.querySelector('.dz-scroll');
+  if (d.pageNav && st.fx === 'open') top = 0; else if (d.pageNav && st.fx === 'back') top = st.ovTop || 0;
+  sc2.scrollTop = top;
+  host.querySelectorAll('[data-keep]').forEach(n => { if (keep[n.dataset.keep] != null && st.fx !== 'open') n.scrollTop = keep[n.dataset.keep]; });
+  if (fid) {
+    const el = host.querySelector(`[data-fid="${CSS.escape(fid)}"]`);
+    if (el) { el.focus({ preventScroll: true }); if (ss != null && el.setSelectionRange) { try { el.setSelectionRange(ss, se); } catch (e) { /* ignore */ } } }
+  }
+  if (st.refocus) { const el = host.querySelector(`[data-fid="${CSS.escape(st.refocus)}"]`); if (el) el.focus({ preventScroll: true }); st.refocus = null; }
+  if (d.after) d.after(st, host, H);
+  st.fx = null;
+}
+
+function mount(d) {
+  const host = $('dz' + d.n);
+  const inst = { d, host, st: null };
+  const fresh = () => { inst.st = newState(); if (d.init) d.init(inst.st); };
+  fresh();
+  inst.reset = () => { fresh(); render(inst); };
+  host.addEventListener('click', ev => {
+    const t = ev.target.closest('[data-act]');
+    if (!t || !host.contains(t)) return;
+    // คลิกที่ช่องกรอก/ปุ่มย่อยภายในแถวที่คลิกได้ทั้งแถว (เช่น ช่องจำนวนป้าย) ต้องไม่ถูกนับเป็นการคลิกแถว
+    const inner = ev.target.closest('input,button,select,textarea,a');
+    if (inner && inner !== t && host.contains(inner)) return;
+    const name = t.dataset.act, fn = (d.acts && d.acts[name]) || ACTS[name];
+    if (!fn) return;
+    const sc = host.querySelector('.dz-scroll'); inst.st.curTop = sc ? sc.scrollTop : 0;
+    fn(inst.st, t.dataset, t, inst);
+    render(inst);
+  });
+  host.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const t = ev.target;
+    if (t instanceof HTMLElement && t.matches('[role="button"][data-act],[role="checkbox"][data-act]')) { ev.preventDefault(); t.click(); }
+  });
+  host.addEventListener('change', ev => {
+    const t = ev.target.closest('[data-chg]'); if (!t) return;
+    const st = inst.st;
+    if (t.dataset.chg === 'sel') { if (t.checked) st.sel.add(t.dataset.k); else st.sel.delete(t.dataset.k); }
+    else if (t.dataset.chg === 'qty') st.qty[t.dataset.k] = normQty(t.value);
+    else return;
+    render(inst);
+  });
+  host.addEventListener('input', ev => {
+    const t = ev.target.closest('[data-inp]'); if (!t) return;
+    inst.st[t.dataset.inp] = t.value; render(inst);
+  });
+  instances.push(inst);
+  render(inst);
+}
+
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  if (!$('pv').hidden) { closePreview(); return; }
+  instances.forEach(inst => { if (inst.d.esc && inst.d.esc(inst.st)) render(inst); });
+});
+
+/* ═════════ แบบที่ 1 ═════════ */
+{
+reg({
+  n: 1, cls: 'd1', pageNav: true,
+  name: 'Banner Cards · เปิดเป็นหน้าเต็ม',
+  tags: ['หน้าเต็ม', 'Grid 2 คอลัมน์', 'ตารางเดิม'],
+  desc: 'การ์ดใหญ่ไล่เฉดน้ำเงินแบบเดียวกับ Hero ชื่อโปรตัวโต มีป้าย NEW · วันที่เหลือ · จำนวนรายการ · “เลือกแล้ว N” กดแล้วเข้าหน้าเต็มของโปรนั้น (ตารางเดิมที่คุ้นมือ + แถบพิมพ์ติดล่าง)',
+  pro: 'ใกล้หน้าเดิมที่สุด ทำง่ายสุด (ใช้ตารางเดิมได้เลย) · ตารางเต็มจอ เห็นหลายรายการพร้อมกัน',
+  con: 'ต้องกด “← โปรโมชั่นทั้งหมด” เพื่อสลับไปอีกโปร · ถ้ามีโปรเดียว จะเป็นการ์ดใบเดียวเปล่า ๆ ก่อนเข้าตาราง',
+  cmp: ['หน้าเต็ม', '○', '○', '○', '—', '★'],
+  render(st, H) { return st.view === 'detail' ? detail(st, H) : overview(st, H); },
+});
+
+function overview(st, H) {
+  const list = H.visiblePromos(st), b = H.basket(st);
+  return `<div class="d1-ov">
+    <div class="d1-bar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="d1-barr">${H.ackBtn(st)}<span class="d1-sum">${H.summaryLine(st)}</span></div></div>
+    ${list.length ? `<div class="d1-grid">${list.map(p => card(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+    ${b.labels ? H.printBar(st) : ''}
+  </div>`;
+}
+
+function card(st, p, H) {
+  const m = H.metrics(st, p);
+  return `<article class="d1-card on-dark" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <i class="d1-wm" aria-hidden="true">%</i>
+    <div class="d1-top"><span class="c-kind">${H.esc(p.kind)}</span>${H.newChip(m.fresh)}</div>
+    <h3 class="d1-name">${H.esc(p.name)}</h3>
+    <div class="d1-range">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+    <div class="d1-bot">
+      <div class="d1-count"><b>${st.q.trim() ? m.shown : m.priced}</b><span>${st.q.trim() ? 'รายการที่ตรงคำค้น' : 'รายการที่พิมพ์ได้'}</span></div>
+      <div class="d1-right">${H.hideChip(m)}${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}<span class="d1-go">เลือกรายการ ${H.IC.arrow}</span></div>
+    </div></article>`;
+}
+
+function detail(st, H) {
+  const p = H.byId(st.pid), m = H.metrics(st, p), rows = H.visibleItems(st, p);
+  return `<div class="d1-dt${st.fx === 'open' ? ' fx-in' : ''}">
+    <nav class="d1-crumb" aria-label="เส้นทาง"><button type="button" class="pbtn" data-act="back" data-fid="back">${H.IC.back} โปรโมชั่นทั้งหมด</button><span class="sep">/</span><b>${H.esc(p.name)}</b></nav>
+    <div class="d1-banner on-dark">
+      <div><div class="d1-bn-name">${H.esc(p.name)}</div><div class="d1-bn-meta"><span class="c-kind">${H.esc(p.kind)}</span><span>${H.IC.cal} ${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}${H.hideChip(m)}</div></div>
+      <div class="d1-bn-stat"><b>${m.priced}</b><span>รายการที่พิมพ์ได้</span></div>
+    </div>
+    <div class="tcard">
+      <div class="ttool"><span>${rows.length} รายการ${m.selItems ? ` · <em>เลือกในโปรนี้ ${m.selItems}</em>` : ''}</span>
+        <span class="acts">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></span></div>
+      ${H.itemsTable(st, p)}
+    </div>
+    ${H.printBar(st)}
+  </div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 2 ═════════ */
+{
+reg({
+  n: 2, cls: 'd2',
+  name: 'Coupon Ticket · เปิดเป็น Popup',
+  tags: ['Popup', 'การ์ดทรงคูปอง', 'แถวคูปองย่อย'],
+  desc: 'การ์ดทรงคูปองมีรอยปรุกลางใบ (ครึ่งซ้ายส้มบอกจำนวนรายการ) ได้บรรยากาศ “โปรโมชั่น” ตรงตัว กดแล้วเปิด Popup ใหญ่กลางจอ เลือกรายการเป็นแถวคูปองย่อยแต่ละใบ',
+  pro: 'อยู่หน้าเดิมไม่ต้องเปลี่ยนหน้า ปิด Popup แล้วเห็นการ์ดทุกใบต่อทันที · เหมาะกับเลือกแล้วปิด',
+  con: 'Popup ซ้อน Popup ตัวอย่างป้าย (🔍) บนจอเล็ก · ตารางกว้างไม่เหมาะ ต้องจัดแถวใหม่เป็นบล็อก',
+  cmp: ['Popup', '○', '○', '△', '—', '★★'],
+  render(st, H) {
+    const list = H.visiblePromos(st), b = H.basket(st);
+    return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+      ${list.length ? `<div class="d2-grid">${list.map(p => ticket(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+      ${b.labels ? H.printBar(st) : ''}`;
+  },
+  overlay(st, H) {
+    if (st.pid == null) return '';
+    const p = H.byId(st.pid), m = H.metrics(st, p), rows = H.visibleItems(st, p);
+    return `<div class="d2-ovl${st.fx === 'open' ? ' is-in' : ''}"><div class="d2-dlg" role="dialog" aria-modal="true" aria-label="รายการโปรโมชั่น ${H.esc(p.name)}">
+      <div class="d2-dh on-dark"><div><div class="d2-dn">${H.esc(p.name)}</div><div class="d2-dm"><span class="c-kind">${H.esc(p.kind)}</span><span>${H.IC.cal} ${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}${H.hideChip(m)}</div></div>
+        <button type="button" class="d2-x" data-act="back" data-fid="x" aria-label="ปิด">${H.IC.close}</button></div>
+      <div class="d2-dtool">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></div>
+      <div class="d2-dlist" data-keep="d2list">${rows.length ? rows.map(i => row(st, p, i, H)).join('') : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}</div>
+      <div class="d2-df">${H.printBar(st)}</div>
+    </div></div>`;
+  },
+  esc(st) { if (st.pid != null) { st.pid = null; st.view = 'overview'; st.refocus = null; return true; } return false; },
+});
+
+function ticket(st, p, H) {
+  const m = H.metrics(st, p);
+  return `<div class="d2-w"><article class="d2-tk" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d2-stub"><i aria-hidden="true">%</i><b>${st.q.trim() ? m.shown : m.priced}</b><span>${st.q.trim() ? 'ตรงคำค้น' : 'รายการ'}</span></div>
+    <div class="d2-body">
+      <div class="d2-r1"><span class="c-kind">${H.esc(p.kind)}</span>${H.newChip(m.fresh)}</div>
+      <h3 class="d2-name">${H.esc(p.name)}</h3>
+      <div class="d2-meta">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+      <div class="d2-foot">${H.hideChip(m)}${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}<span class="d2-open">เปิดดู ${H.IC.chev}</span></div>
+    </div></article></div>`;
+}
+
+function row(st, p, i, H) {
+  const f = H.flags(st, p, i);
+  return `<div class="d2-row${f.sel ? ' is-sel' : ''}">
+    <div class="d2-rck">${H.chk(f.k, f.sel, f.printable)}</div>
+    <div><div class="d2-rn" title="${H.esc(i.name)}">${H.esc(i.name)}</div>
+      <div class="d2-rs"><span class="sku">${i.sku}</span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</div></div>
+    <div class="d2-rp">${i.price != null ? `<span class="old">฿${H.money(i.price).text}</span>` : ''}${H.chipPromo(i)}</div>
+    <div class="d2-ra">${H.qtyBox(f.k, f.qty)}${H.acts(f.k, f.printable, f.qty)}</div></div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 3 ═════════ */
+{
+reg({
+  n: 3, cls: 'd3',
+  name: 'Folder · กางรายการในหน้าเดียว (Accordion)',
+  tags: ['กางในหน้า', 'การ์ดทรงแฟ้ม', 'ไม่เปลี่ยนหน้า'],
+  desc: 'การ์ดทรงแฟ้มเอกสาร มีแท็บบอกจำนวนรายการและกระดาษโผล่ขึ้นมา กดแล้วฝาแฟ้มเปิด (แท็บเปลี่ยนเป็นสีส้ม) และรายการกางออกเต็มความกว้างใต้แถวนั้น — กดซ้ำเพื่อพับเก็บ',
+  pro: 'ไม่เปลี่ยนหน้า เห็นโปรอื่นอยู่ตลอด สลับโปรด้วยการกดแฟ้มอื่น · เหมาะกับร้านที่มีโปรไม่เกิน 3–4 โปร',
+  con: 'หน้ายาวเมื่อรายการเยอะต้องเลื่อนขึ้น-ลง · แฟ้มที่อยู่ล่างสุดถูกดันลงไปหลังรายการ',
+  cmp: ['กางในหน้า', '○', '△', '○', '—', '★★'],
+  acts: {
+    // กดแฟ้มเดิมซ้ำ = พับเก็บ (ต่างจากแบบอื่นที่ "เปิด" อย่างเดียว)
+    open(st, d) { st.pid = st.pid === +d.id ? null : +d.id; st.itemQ = ''; st.fx = 'open'; },
+  },
+  render(st, H) {
+    const list = H.visiblePromos(st), b = H.basket(st);
+    const cells = list.map(p => folder(st, p, H) + (st.pid === p.id ? panel(st, p, H) : '')).join('');
+    return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+      ${list.length ? `<div class="d3-grid">${cells}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+      ${b.labels ? H.printBar(st) : ''}`;
+  },
+});
+
+function folder(st, p, H) {
+  const m = H.metrics(st, p), open = st.pid === p.id;
+  return `<div class="d3-fd${open ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${open}" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="${open ? 'พับเก็บ' : 'เปิด'}รายการโปรโมชั่น ${H.esc(p.name)}">
+    <span class="d3-tab">${H.IC.stack} ${st.q.trim() ? m.shown + ' ตรงคำค้น' : m.priced + ' รายการ'}</span><div class="d3-back"></div>
+    <div class="d3-papers" aria-hidden="true"><i></i><i></i></div>
+    <div class="d3-front on-dark">
+      <div class="d3-fn">${H.esc(p.name)}</div>
+      <div class="d3-fm">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}</div>
+      <div class="d3-ff">${H.hideChip(m)}${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}<span class="d3-car" aria-hidden="true">${H.IC.chev}</span></div>
+    </div></div>`;
+}
+
+function panel(st, p, H) {
+  const m = H.metrics(st, p), rows = H.visibleItems(st, p);
+  return `<section class="d3-panel${st.fx === 'open' ? ' is-in' : ''}" aria-label="รายการในโปร ${H.esc(p.name)}">
+    <div class="d3-ph"><div class="d3-pt">รายการใน ${H.esc(p.name)}<small>${H.esc(p.kind)}</small></div>
+      <div class="d3-pa">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></div></div>
+    ${rows.length ? rows.map(i => {
+      const f = H.flags(st, p, i);
+      return `<div class="d3-row${f.sel ? ' is-sel' : ''}">${H.chk(f.k, f.sel, f.printable)}<span class="sku">${i.sku}</span>
+        <div class="nm"><b title="${H.esc(i.name)}">${H.esc(i.name)}</b><span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</span></div>
+        <span class="op">${i.price != null ? `<span class="old">฿${H.money(i.price).text}</span>` : ''}</span>${H.chipPromo(i)}${H.qtyBox(f.k, f.qty)}<span>${H.acts(f.k, f.printable, f.qty)}</span></div>`;
+    }).join('') : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}
+  </section>`;
+}
+
+}
+
+/* ═════════ แบบที่ 4 ═════════ */
+{
+reg({
+  n: 4, cls: 'd4',
+  name: 'Split · การ์ดซ้าย รายการขวา',
+  tags: ['แยก 2 ฝั่ง', 'สลับโปรคลิกเดียว', 'จอคอม'],
+  desc: 'การ์ดโปรเรียงแนวตั้งฝั่งซ้าย (ใบที่เปิดอยู่มีแถบส้มและเงา) กดแล้วรายการโผล่ฝั่งขวาทันที ไม่ต้องเปลี่ยนหน้า สลับไปดูอีกโปรได้ด้วยคลิกเดียว',
+  pro: 'สลับโปรเร็วที่สุด เห็นทั้ง “ภาพรวมโปร” และ “รายการ” พร้อมกัน · เหมาะจอคอมที่ร้าน และเมื่อมีโปร 2–5 โปร',
+  con: 'จอเล็ก/มือถือต้องเรียงซ้อน (การ์ดเลื่อนแนวนอน) · พื้นที่ตารางแคบลงราว 30%',
+  cmp: ['แยก 2 ฝั่ง', '◎', '○', '△', '—', '★★★'],
+  render(st, H) {
+    const list = H.visiblePromos(st), p = st.pid != null ? H.byId(st.pid) : null, b = H.basket(st);
+    return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+      <div class="d4-wrap">
+        <aside class="d4-rail" aria-label="โปรโมชั่น">${list.map(c => card(st, c, H)).join('') || '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}</aside>
+        <section class="d4-pane" aria-live="polite">${p && list.includes(p) ? pane(st, p, H) : `<div class="d4-hint"><span class="big">👈</span><b>กดการ์ดโปรโมชั่นทางซ้ายเพื่อดูรายการ</b><span>เลือก SKU ที่ต้องการพิมพ์ ปรับจำนวนป้าย แล้วสลับไปโปรอื่นได้เลย<br>ตะกร้าจะจำรายการที่เลือกไว้ทุกโปร</span></div>`}</section>
+      </div>
+      ${b.labels || p ? H.printBar(st) : ''}`;
+  },
+});
+
+function card(st, p, H) {
+  const m = H.metrics(st, p), on = st.pid === p.id;
+  return `<div class="d4-c${on ? ' is-on' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d4-cb">
+      <div class="d4-cn">${H.esc(p.name)}</div><div class="d4-ck">${H.esc(p.kind)}</div>
+      <div class="d4-cm">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+      <div class="d4-cc"><span class="d4-num"><b>${st.q.trim() ? m.shown : m.priced}</b>${st.q.trim() ? 'ตรงคำค้น' : 'รายการ'}</span>${H.newChip(m.fresh)}${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems}</span>` : ''}${m.hidden ? `<span class="c-hide" title="${H.esc(H.UNPRICED_EXPLAIN)}">ซ่อน ${m.hidden}</span>` : ''}</div>
+    </div><span class="d4-go" aria-hidden="true">${H.IC.chev}</span></div>`;
+}
+
+function pane(st, p, H) {
+  const m = H.metrics(st, p), rows = H.visibleItems(st, p);
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}">
+    <div class="d4-ph on-dark"><div><div class="d4-pn">${H.esc(p.name)}</div><div class="d4-pm"><span class="c-kind">${H.esc(p.kind)}</span><span>${H.IC.cal} ${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}${H.hideChip(m)}</div></div></div>
+    <div class="tcard"><div class="ttool"><span>${rows.length} รายการ${m.selItems ? ` · <em>เลือกในโปรนี้ ${m.selItems}</em>` : ''}</span>
+      <span class="acts">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></span></div>
+      ${H.itemsTable(st, p)}</div></div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 5 ═════════ */
+{
+reg({
+  n: 5, cls: 'd5',
+  name: 'Drawer · วงแหวนความคืบหน้า + ลิ้นชักขวา',
+  tags: ['ลิ้นชักขวา', 'วงแหวนสีส้ม', 'แถว 2 บรรทัด'],
+  desc: 'การ์ดมีวงแหวนส้มบอก “เลือกแล้วกี่รายการจากทั้งหมด” (ตะกร้าของโปรนั้น) กดแล้วลิ้นชักสไลด์เข้ามาจากขวา รายการเป็นแถว 2 บรรทัด ส่วนการ์ดด้านหลังยังมองเห็นอยู่',
+  pro: 'ภาพรวมของโปรอยู่ที่ตัวการ์ดตลอด (เห็นทันทีว่าโปรไหนเลือกไว้แล้วเท่าไร) · ปิดลิ้นชักแล้วอยู่ที่เดิม ไม่ต้องเลื่อนหา',
+  con: 'พื้นที่รายการแคบกว่าหน้าเต็ม (~600px) · ต้องจัดแถวใหม่เป็น 2 บรรทัด ไม่ใช้ตารางเดิม',
+  cmp: ['ลิ้นชักขวา', '○', '○', '○', '—', '★★★'],
+  render(st, H) {
+    const list = H.visiblePromos(st), b = H.basket(st);
+    return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+      ${list.length ? `<div class="d5-grid">${list.map(p => card(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+      ${b.labels ? H.printBar(st) : ''}`;
+  },
+  overlay(st, H) {
+    if (st.pid == null) return '';
+    const p = H.byId(st.pid), m = H.metrics(st, p), rows = H.visibleItems(st, p);
+    return `<div class="d5-ovl${st.fx === 'open' ? ' is-in' : ''}"><aside class="d5-dr" role="dialog" aria-modal="true" aria-label="รายการโปรโมชั่น ${H.esc(p.name)}">
+      <header class="d5-dh on-dark"><div><div class="d5-dn">${H.esc(p.name)}</div><div class="d5-dm"><span class="c-kind">${H.esc(p.kind)}</span><span>${H.IC.cal} ${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}${H.hideChip(m)}</div></div>
+        <button type="button" class="d5-x" data-act="back" data-fid="x" aria-label="ปิด">${H.IC.close}</button></header>
+      <div class="d5-dt">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></div>
+      <div class="d5-dl" data-keep="d5list">${rows.length ? rows.map(i => row(st, p, i, H)).join('') : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}</div>
+      <div class="d5-df">${H.printBar(st)}</div>
+    </aside></div>`;
+  },
+  esc(st) { if (st.pid != null) { st.pid = null; st.view = 'overview'; st.refocus = null; return true; } return false; },
+});
+
+function ring(sel, total) {
+  const r = 34, c = 2 * Math.PI * r, f = total ? Math.min(1, sel / total) : 0;
+  return `<div class="d5-ring" role="img" aria-label="เลือกแล้ว ${sel} จาก ${total} รายการ"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="${r}" fill="none" stroke="#ffe3c7" stroke-width="9"/>${sel ? `<circle cx="44" cy="44" r="${r}" fill="none" stroke="#ff7a00" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 44 44)"/>` : ''}</svg><div class="d5-rt"><b>${sel}</b><span>/ ${total}</span></div></div>`;
+}
+
+function card(st, p, H) {
+  const m = H.metrics(st, p);
+  return `<article class="d5-c" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d5-top"><div class="d5-t"><h3>${H.esc(p.name)}</h3><div class="d5-kind">${H.esc(p.kind)}</div></div>${ring(m.selItems, m.priced)}</div>
+    <div class="d5-meta">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+    <div class="d5-chips">${H.newChip(m.fresh)}${H.hideChip(m)}${st.q.trim() ? `<span class="c-kind">ตรงคำค้น ${m.shown} รายการ</span>` : ''}</div>
+    <div class="d5-foot"><span class="d5-sub">${m.selItems ? `เลือกแล้ว ${m.selItems} รายการ · ${m.selLabels} ป้าย` : 'ยังไม่ได้เลือกรายการ'}</span><span class="d5-go">เลือกรายการ ${H.IC.chev}</span></div></article>`;
+}
+
+function row(st, p, i, H) {
+  const f = H.flags(st, p, i);
+  return `<div class="d5-r${f.sel ? ' is-sel' : ''}">${H.chk(f.k, f.sel, f.printable)}
+    <div><div class="d5-rn" title="${H.esc(i.name)}">${H.esc(i.name)}</div>
+      <div class="d5-rs"><span class="sku">${i.sku}</span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${i.price != null ? `<span class="old">฿${H.money(i.price).text}</span>` : ''}${H.chipPromo(i)}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</div></div>
+    <div class="d5-ra">${H.qtyBox(f.k, f.qty)}<span class="ac">${H.acts(f.k, f.printable, f.qty)}</span></div></div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 6 ═════════ */
+{
+reg({
+  n: 6, cls: 'd6', pageNav: true,
+  name: 'Label Stack · เลือกจากภาพป้ายจริง',
+  tags: ['✅ ผู้ใช้เลือกแบบนี้ (2026-12-02) — ใส่ในหน้าจริงแล้ว', 'หน้าเต็ม', 'ภาพป้ายจริง', 'ไทล์ป้าย'],
+  desc: 'การ์ดโชว์ “ป้ายจริง” 3 ใบซ้อนกันเป็นพัด (ใช้แบบที่ 4 ขอบฟันปลาที่เลือกไว้) กดเข้าไปแล้วเลือกจากภาพป้ายทีละใบ แตะที่ป้ายเพื่อเลือก มีวงกลมติ๊กส้มขึ้นมุมป้าย ปรับจำนวนป้ายใต้ภาพ',
+  pro: 'เห็นสิ่งที่จะพิมพ์ก่อนพิมพ์ (ราคา/ข้อความโปร/ชื่อที่ถูกตัด) ลดพิมพ์ผิด · เป็นเอกลักษณ์ของหน้านี้',
+  con: 'ต่อหน้าจอเห็นน้อยรายการกว่าตาราง · หา SKU ใน 30–40 รายการช้ากว่า (ต้องพึ่งช่องค้นหา)',
+  cmp: ['หน้าเต็ม (ไทล์ป้าย)', '○', '○', '○', '◎', '★★★★'],
+  render(st, H) { return st.view === 'detail' ? detail(st, H) : overview(st, H); },
+});
+
+function overview(st, H) {
+  const list = H.visiblePromos(st), b = H.basket(st);
+  return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+    ${list.length ? `<div class="d6-grid">${list.map(p => card(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+    ${b.labels ? H.printBar(st) : ''}`;
+}
+
+function card(st, p, H) {
+  const m = H.metrics(st, p);
+  const sample = p.items.filter(i => H.canPrint(i)).slice(0, 3);
+  const pos = sample.length >= 3 ? ['fl', 'fm', 'fr'] : sample.length === 2 ? ['fl', 'fr'] : ['fm'];
+  const fan = sample.map((i, n) => `<div class="d6-l ${pos[n]}">${H.labelWrap(p, i, 0.86)}</div>`).join('');
+  return `<article class="d6-c" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d6-fan" aria-hidden="true">${fan}</div>
+    <div class="d6-b">
+      <div class="d6-r1"><h3>${H.esc(p.name)}</h3>${H.newChip(m.fresh)}</div>
+      <div class="d6-kind">${H.esc(p.kind)}</div>
+      <div class="d6-meta">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+      <div class="d6-foot"><span class="d6-cnt"><b>${st.q.trim() ? m.shown : m.priced}</b>${st.q.trim() ? 'ป้ายที่ตรงคำค้น' : 'ป้ายที่พิมพ์ได้'}</span>${H.hideChip(m)}${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}<span class="d6-go">เลือกจากภาพป้าย ${H.IC.arrow}</span></div>
+    </div></article>`;
+}
+
+function detail(st, H) {
+  const p = H.byId(st.pid), m = H.metrics(st, p), rows = H.visibleItems(st, p);
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}">
+    <nav class="d6-crumb" aria-label="เส้นทาง"><button type="button" class="pbtn" data-act="back" data-fid="back">${H.IC.back} โปรโมชั่นทั้งหมด</button><span>/</span><b>${H.esc(p.name)}</b></nav>
+    <div class="d6-hd"><div><div class="d6-hn">${H.esc(p.name)}</div><div class="d6-hm"><span class="c-kind">${H.esc(p.kind)}</span><span>${H.IC.cal} ${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}${H.hideChip(m)}</div></div>
+      <div class="d6-tip">👆 แตะที่ภาพป้ายเพื่อเลือก · ตัวเลขใต้ป้าย = จำนวนที่จะพิมพ์</div></div>
+    <div class="d6-tool">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></div>
+    ${rows.length ? `<div class="d6-tiles">${rows.map(i => tile(st, p, i, H)).join('')}</div>` : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}
+    ${H.printBar(st)}
+  </div>`;
+}
+
+function tile(st, p, i, H) {
+  const f = H.flags(st, p, i);
+  const face = f.printable
+    ? `<button type="button" class="d6-pick" data-act="tog" data-k="${f.k}" data-fid="t-${f.k}" aria-pressed="${f.sel}" aria-label="เลือกป้าย ${H.esc(i.name)}">${H.labelWrap(p, i, 1)}<span class="d6-chk">${H.IC.check}</span></button>`
+    : '<div class="d6-ph">ยังไม่มีราคาโปร<br>พิมพ์ป้ายไม่ได้</div>';
+  return `<div class="d6-t${f.sel ? ' is-sel' : ''}">${face}
+    <div class="d6-tn" title="${H.esc(i.name)}">${H.esc(i.name)}</div>
+    <div class="d6-ts"><span class="sku">${i.sku}</span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</div>
+    ${f.printable ? `<div class="d6-ta">${H.qtyBox(f.k, f.qty)}<button type="button" class="pib pr" data-act="print" data-k="${f.k}" data-fid="pr-${f.k}" title="พิมพ์ป้ายนี้ ${f.qty} ใบ" aria-label="พิมพ์ป้ายนี้">🖨️</button></div>` : ''}</div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 7 ═════════ */
+{
+reg({
+  n: 7, cls: 'd7', pageNav: true,
+  name: 'Bento Dashboard · แผงสรุป + การ์ดเด่น',
+  tags: ['หน้าเต็ม', 'Bento Grid', 'หน้ารายการ 2 คอลัมน์'],
+  desc: 'บนสุดเป็นแผงสรุป 4 ช่อง (โปรที่ใช้งาน · พิมพ์ได้ · ใหม่ + ปุ่มรับทราบ · ตะกร้าพิมพ์ + ปุ่มพิมพ์) ตามด้วยการ์ดเด่นขนาดใหญ่ที่โชว์ตัวอย่างรายการข้างใน และการ์ดเล็กของโปรอื่น กดแล้วเข้าหน้ารายการ (ซ้าย = สรุปโปร + ตะกร้า · ขวา = รายการแถว 2 บรรทัด)',
+  pro: 'เห็นภาพรวมงานทั้งหมดในที่เดียว ปุ่มรับทราบ/พิมพ์อยู่ในแผงสรุป ไม่ต้องหา · หน้ารายการมีตะกร้าติดข้างตลอด',
+  con: 'ทำยาก/โค้ดเยอะ (หลาย layout) · ถ้ามีโปรเดียวการ์ดเด่นกว้างเต็มแถว อาจดูโล่งกว่าแบบอื่น',
+  cmp: ['หน้าเต็ม 2 คอลัมน์', '○', '◎', '△', '—', '★★★★'],
+  render(st, H) { return st.view === 'detail' ? detail(st, H) : overview(st, H); },
+});
+
+function overview(st, H) {
+  const list = H.visiblePromos(st), b = H.basket(st), un = H.unread(st), P = H.promos();
+  let priced = 0, hidden = 0; P.forEach(p => { const m = H.metrics(st, p); priced += m.priced; hidden += m.hidden; });
+  const soonN = P.filter(p => H.metrics(st, p).soon).length;
+  const stat = (icon, num, lab, extra = '', or = '') => `<div class="d7-s${or}"><span class="d7-si" aria-hidden="true">${icon}</span><div class="sx"><b>${num}</b><span class="lb">${lab}</span></div>${extra}</div>`;
+  return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}</div>
+    <div class="d7-stats">
+      ${stat('🏷️', P.length, `โปรที่ใช้งานอยู่<br>${soonN ? `${soonN} โปรใกล้หมด` : 'ไม่มีโปรใกล้หมด'}`)}
+      ${stat('🧾', priced, `รายการที่พิมพ์ได้${hidden ? `<br>ซ่อน ${hidden} ที่ไม่มีราคา` : ''}`)}
+      ${stat('🔔', un, 'ใหม่ที่ยังไม่รับทราบ', H.ackBtn(st), ' is-or')}
+      ${stat('🖨️', `${b.labels} <small style="font:600 13px 'Noto Sans Thai';color:#7a8da3">ป้าย</small>`, `ตะกร้าพิมพ์ · ${b.items} รายการ<br>≈ ${b.sheets} แผ่น A4`, `<button type="button" class="pbtn print" data-act="printsel" data-fid="st-print" ${b.labels ? '' : 'disabled'}>พิมพ์</button>`, ' is-or')}
+    </div>
+    ${list.length ? `<div class="d7-grid">${list.map((p, n) => (n === 0 ? featured : tile)(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}`;
+}
+
+function tile(st, p, H) {
+  const m = H.metrics(st, p);
+  return `<article class="d7-t${m.soon ? ' soon' : ''}" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d7-r1"><span class="c-kind">${H.esc(p.kind)}</span>${H.newChip(m.fresh)}</div>
+    <h3 class="d7-n">${H.esc(p.name)}</h3>
+    <div class="d7-meta">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+    <div class="d7-bot"><div class="d7-big"><b>${st.q.trim() ? m.shown : m.priced}</b><span>${st.q.trim() ? 'ตรงคำค้น' : 'รายการ'}</span></div><div class="d7-bc">${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems}</span>` : ''}${m.hidden ? `<span class="c-hide" title="${H.esc(H.UNPRICED_EXPLAIN)}">ซ่อน ${m.hidden}</span>` : ''}</div><span class="d7-go">${H.IC.chev}</span></div></article>`;
+}
+
+function featured(st, p, H) {
+  const m = H.metrics(st, p), top = p.items.filter(H.canPrint).slice(0, 4);
+  return `<article class="d7-t d7-ft on-dark${m.soon ? ' soon' : ''}" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d7-r1"><span class="c-kind">${H.esc(p.kind)}</span>${H.newChip(m.fresh)}</div>
+    <h3 class="d7-n">${H.esc(p.name)}</h3>
+    <div class="d7-meta">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+    <div class="d7-top5"><div class="d7-tl">ตัวอย่างรายการในโปรนี้</div>${top.map(i => `<div class="d7-ti"><span class="nm">${H.esc(i.name)}</span>${H.chipPromo(i)}</div>`).join('')}<div class="d7-more">+ อีก ${Math.max(0, m.priced - top.length)} รายการ</div></div>
+    <div class="d7-bot"><div class="d7-big"><b>${st.q.trim() ? m.shown : m.priced}</b><span>${st.q.trim() ? 'ตรงคำค้น' : 'รายการที่พิมพ์ได้'}</span></div><div class="d7-bc">${H.hideChip(m)}${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}</div><span class="d7-go">เลือกรายการ ${H.IC.arrow}</span></div></article>`;
+}
+
+function detail(st, H) {
+  const p = H.byId(st.pid), m = H.metrics(st, p), rows = H.visibleItems(st, p), b = H.basket(st);
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}"><div class="d7-dt">
+    <aside class="d7-side">
+      <div><button type="button" class="pbtn" data-act="back" data-fid="back">${H.IC.back} โปรโมชั่นทั้งหมด</button></div>
+      <div class="d7-pc on-dark"><div class="d7-pn">${H.esc(p.name)}</div><div class="d7-pk">${H.esc(p.kind)}</div>
+        <div class="d7-pm"><span>${H.IC.cal} ${m.range}</span>${H.leftChip(m)}${H.newChip(m.fresh)}</div>
+        <div class="d7-pt" role="img" aria-label="ผ่านมา ${Math.round(m.pct * 100)}% ของช่วงโปร"><i style="width:${(m.pct * 100).toFixed(1)}%"></i></div>
+        <div class="d7-pl"><span>วันที่ ${m.dayNo} จาก ${m.days}</span><span>${m.leftText}</span></div>
+        <div class="d7-pstats"><div><b>${m.priced}</b><span>พิมพ์ได้</span></div><div><b>${m.selItems}</b><span>เลือกในโปรนี้</span></div><div><b>${m.selLabels}</b><span>ป้าย</span></div></div>
+        ${m.hidden ? `<div style="margin-top:12px">${H.hideChip(m)}</div>` : ''}
+      </div>
+      <div class="d7-bx"><div class="bt">🖨️ ตะกร้าพิมพ์ (รวมทุกโปร)</div><div class="bn">${b.labels}<small>ป้าย</small></div>
+        <div class="bs">${b.labels ? `${b.items} รายการ จาก ${b.groups} โปรโมชั่น<br>≈ ${b.sheets} แผ่น A4 (30 ป้าย/แผ่น)` : 'ยังไม่ได้เลือกรายการ — ติ๊กที่รายการทางขวา'}</div>
+        <div class="ba"><button type="button" class="pbtn" data-act="clearall" data-fid="b-clr" ${b.labels ? '' : 'disabled'}>ล้าง</button><button type="button" class="pbtn print" data-act="printsel" data-fid="b-print" ${b.labels ? '' : 'disabled'}>🖨️ พิมพ์ที่เลือก</button></div></div>
+    </aside>
+    <section class="d7-list" aria-label="รายการในโปร">
+      <div class="d7-lt">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></div>
+      ${rows.length ? rows.map(i => row(st, p, i, H)).join('') : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}
+    </section></div>
+    <div class="d7-mbar">${H.printBar(st)}</div></div>`;
+}
+
+function row(st, p, i, H) {
+  const f = H.flags(st, p, i);
+  return `<div class="d7-r${f.sel ? ' is-sel' : ''}">${H.chk(f.k, f.sel, f.printable)}
+    <div><div class="d7-rn"><span>${H.esc(i.name)}</span>${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</div>
+      <div class="d7-rs"><span class="sku">${i.sku}</span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${i.price != null ? `<span class="old">฿${H.money(i.price).text}</span><span class="ar">→</span>` : ''}${H.chipPromo(i)}</div></div>
+    <div class="d7-ra">${H.qtyBox(f.k, f.qty)}${H.acts(f.k, f.printable, f.qty)}</div></div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 8 ═════════ */
+{
+reg({
+  n: 8, cls: 'd8', pageNav: true,
+  name: 'Wizard · 3 ขั้นตอน (โปร → รายการ → ตรวจและพิมพ์)',
+  tags: ['ขั้นตอน 1-2-3', 'ติ๊กได้หลายโปร', 'สรุปจำนวนแผ่น A4'],
+  desc: 'แถบขั้นตอนด้านบน — ขั้น 1 ติ๊กการ์ดโปรที่ต้องการ (เลือกได้หลายโปร) → ขั้น 2 เลือกรายการและจำนวนป้ายของทุกโปรที่ติ๊ก → ขั้น 3 ตรวจสรุป บอกจำนวนป้าย/แผ่น A4 และเตือนว่าป้ายนี้ใช้หมึกมาก แล้วกดพิมพ์',
+  pro: 'คนใหม่ใช้ง่าย ไม่พลาดขั้น · เห็นตะกร้ารวมทุกโปรก่อนพิมพ์ + จำนวนแผ่น A4 + เตือนหมึก (ป้ายพื้นสีเต็มใบ)',
+  con: 'ขั้นตอนเยอะสุด ต้องกดหลายครั้งต่อรอบ · ตอนนี้มีโปรเดียว ขั้น 1 จึงเป็นขั้นที่ไม่จำเป็น',
+  cmp: ['ขั้นตอน 3 ขั้น', '△', '○', '○', '—', '★★★★'],
+  init(st) { st.x.step = 1; st.x.chosen = new Set(promos().filter(p => metrics(st, p).selItems).map(p => p.id)); },
+  acts: {
+    c(st, d) { const id = +d.id; if (st.x.chosen.has(id)) st.x.chosen.delete(id); else st.x.chosen.add(id); },
+    chooseAll(st) { promos().forEach(p => st.x.chosen.add(p.id)); },
+    chooseNone(st) { st.x.chosen.clear(); },
+    step(st, d) { st.x.step = +d.s; st.fx = 'open'; },
+    rm(st, d) { st.sel.delete(d.k); },
+  },
+  render(st, H) {
+    const step = st.x.step;
+    return stepper(step, H) + (step === 1 ? s1(st, H) : step === 2 ? s2(st, H) : s3(st, H));
+  },
+});
+
+const STEPS = ['เลือกโปรโมชั่น', 'เลือกรายการ', 'ตรวจและพิมพ์'];
+function stepper(cur, H) {
+  return `<ol class="d8-steps" aria-label="ขั้นตอน">${STEPS.map((t, i) => {
+    const n = i + 1, cls = n < cur ? 'is-done' : n === cur ? 'is-on' : '';
+    return `<li class="${cls}"><button type="button" class="d8-sb" data-act="step" data-s="${n}" data-fid="s${n}" ${n >= cur ? 'disabled' : ''} ${n === cur ? 'aria-current="step"' : ''}><span class="d8-sn">${n < cur ? H.IC.check : n}</span><span class="d8-st">${t}</span></button></li>`;
+  }).join('')}</ol>`;
+}
+
+function s1(st, H) {
+  const list = H.visiblePromos(st), all = H.promos(), chosen = all.filter(p => st.x.chosen.has(p.id));
+  let rows = 0; chosen.forEach(p => { rows += H.metrics(st, p).priced; });
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}">
+    <div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+    <div class="d8-hd"><div><b>ขั้น 1 · เลือกโปรโมชั่นที่ต้องการพิมพ์ป้าย</b><span class="sb">ติ๊กได้หลายโปร แล้วกด “ถัดไป”</span></div><div class="acts"><button type="button" class="pbtn" data-act="chooseAll" data-fid="ca">เลือกทุกโปร</button><button type="button" class="pbtn" data-act="chooseNone" data-fid="cn" ${chosen.length ? '' : 'disabled'}>ล้าง</button></div></div>
+    ${list.length ? `<div class="d8-grid">${list.map(p => card(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+    <div class="pbar d8-foot${chosen.length ? '' : ' is-empty'}"><div class="pbar-txt"><b>${chosen.length ? `เลือกแล้ว ${chosen.length} โปรโมชั่น` : 'ยังไม่ได้เลือกโปรโมชั่น'}</b><span>${chosen.length ? `${rows} รายการที่พิมพ์ได้ให้เลือกในขั้นถัดไป` : 'ติ๊กการ์ดอย่างน้อย 1 ใบ'}</span></div>
+      <div class="pbar-act"><button type="button" class="pbtn print lg" data-act="step" data-s="2" data-fid="next" ${chosen.length ? '' : 'disabled'}>ถัดไป: เลือกรายการ ${H.IC.arrow}</button></div></div></div>`;
+}
+
+function card(st, p, H) {
+  const m = H.metrics(st, p), on = st.x.chosen.has(p.id);
+  return `<article class="d8-c${on ? ' is-on' : ''}" role="checkbox" aria-checked="${on}" tabindex="0" data-act="c" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เลือกโปรโมชั่น ${H.esc(p.name)}">
+    <span class="d8-ck" aria-hidden="true">${on ? H.IC.check : ''}</span>
+    <div class="d8-top"><span class="c-kind">${H.esc(p.kind)}</span>${H.newChip(m.fresh)}</div>
+    <h3>${H.esc(p.name)}</h3>
+    <div class="d8-meta">${H.IC.cal}<span>${m.range}</span>${H.leftChip(m)}</div>
+    <div class="d8-bot"><span class="cnt"><b>${st.q.trim() ? m.shown : m.priced}</b>${st.q.trim() ? 'ตรงคำค้น' : 'รายการ'}</span>${m.selItems ? `<span class="c-sel">ตะกร้า ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}${m.hidden ? `<span class="c-hide" title="${H.esc(H.UNPRICED_EXPLAIN)}">ซ่อน ${m.hidden}</span>` : ''}</div></article>`;
+}
+
+function s2(st, H) {
+  const chosen = H.promos().filter(p => st.x.chosen.has(p.id)), b = H.basket(st);
+  if (!chosen.length) return `${''}<div class="empty">ยังไม่ได้เลือกโปรโมชั่น<br><button type="button" class="pbtn" data-act="step" data-s="1" data-fid="to1" style="margin-top:10px">${H.IC.back} กลับไปเลือกโปร</button></div>`;
+  const hid = chosen.reduce((s, p) => s + H.metrics(st, p).hidden, 0);
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}">
+    <div class="d8-hd"><div><b>ขั้น 2 · เลือกรายการและจำนวนป้าย</b><span class="sb">จาก ${chosen.length} โปรโมชั่นที่เลือกไว้</span></div></div>
+    <div class="d8-bar">${H.searchBox(st, 'itemQ', 'ค้นหารายการในทุกโปรที่เลือก...')}${st.showUnpriced || hid > 0 ? `<button type="button" class="pbtn tog${st.showUnpriced ? ' on' : ''}" data-act="unpriced" data-fid="unp" title="${H.esc(H.UNPRICED_EXPLAIN)}">${st.showUnpriced ? 'ซ่อนรายการที่ไม่มีราคา' : `แสดงรายการที่ไม่มีราคา (${hid})`}</button>` : ''}</div>
+    ${chosen.map(p => group(st, p, H)).join('')}
+    <div class="pbar d8-foot${b.labels ? '' : ' is-empty'}"><div class="pbar-txt"><b>${b.labels ? `เลือกแล้ว ${b.items} รายการ · ${b.labels} ป้าย` : 'ยังไม่ได้เลือกรายการ'}</b><span>${b.labels ? `≈ ${b.sheets} แผ่น A4 (30 ป้าย/แผ่น)` : 'ติ๊กรายการที่ต้องการพิมพ์'}</span></div>
+      <div class="pbar-act"><button type="button" class="pbtn" data-act="step" data-s="1" data-fid="prev">${H.IC.back} ย้อนกลับ</button><button type="button" class="pbtn print lg" data-act="step" data-s="3" data-fid="next" ${b.labels ? '' : 'disabled'}>ตรวจและพิมพ์ ${H.IC.arrow}</button></div></div></div>`;
+}
+
+function group(st, p, H) {
+  const m = H.metrics(st, p), rows = H.visibleItems(st, p);
+  return `<section class="d8-g"><header class="d8-gh on-dark"><div class="l"><span class="d8-gn">${H.esc(p.name)}</span>${H.leftChip(m)}${H.newChip(m.fresh)}${H.hideChip(m)}</div>
+    <div class="l"><button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all-${p.id}">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none-${p.id}" ${m.selItems ? '' : 'disabled'}>ล้าง</button></div></header>
+    ${rows.length ? rows.map(i => {
+      const f = H.flags(st, p, i);
+      return `<div class="d8-row${f.sel ? ' is-sel' : ''}">${H.chk(f.k, f.sel, f.printable)}<span class="sku">${i.sku}</span>
+        <div class="nm"><b title="${H.esc(i.name)}">${H.esc(i.name)}</b><span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</span></div>
+        <span class="op">${i.price != null ? `<span class="old">฿${H.money(i.price).text}</span>` : ''}</span>${H.chipPromo(i)}${H.qtyBox(f.k, f.qty)}<span>${H.acts(f.k, f.printable, f.qty)}</span></div>`;
+    }).join('') : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}</section>`;
+}
+
+function s3(st, H) {
+  const b = H.basket(st), withSel = H.promos().filter(p => H.metrics(st, p).selItems > 0);
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}">
+    <div class="d8-hd"><div><b>ขั้น 3 · ตรวจรายการก่อนพิมพ์</b><span class="sb">แก้จำนวนป้าย หรือกด ✕ เพื่อเอาออกจากตะกร้า</span></div></div>
+    <div class="d8-t3"><div>${withSel.length ? withSel.map(p => {
+      const m = H.metrics(st, p);
+      return `<section class="d8-g"><header class="d8-gh on-dark"><div class="l"><span class="d8-gn">${H.esc(p.name)}</span><span class="c-kind">${m.selItems} รายการ · ${m.selLabels} ป้าย</span></div></header>${p.items.filter(i => H.canPrint(i) && st.sel.has(H.key(p, i))).map(i => {
+        const f = H.flags(st, p, i);
+        return `<div class="d8-rr"><span class="sku">${i.sku}</span><span class="nm" title="${H.esc(i.name)}">${H.esc(i.name)}</span>${H.chipPromo(i)}${H.qtyBox(f.k, f.qty)}<button type="button" class="pib" data-act="rm" data-k="${f.k}" data-fid="rm-${f.k}" title="เอาออกจากตะกร้า" aria-label="เอาออกจากตะกร้า">✕</button></div>`;
+      }).join('')}</section>`;
+    }).join('') : `<div class="empty">ตะกร้าว่าง<br><button type="button" class="pbtn" data-act="step" data-s="2" data-fid="to2" style="margin-top:10px">${H.IC.back} กลับไปเลือกรายการ</button></div>`}</div>
+      <aside class="d8-sum"><h3>🖨️ สรุปการพิมพ์</h3>
+        <dl><dt>จำนวนโปรโมชั่น</dt><dd>${b.groups}</dd><dt>จำนวนรายการ</dt><dd>${b.items}</dd><dt>จำนวนป้ายรวม</dt><dd>${b.labels}</dd><dt>กระดาษ A4 (30 ป้าย/แผ่น)</dt><dd>${b.sheets} แผ่น</dd></dl>
+        <div class="ink">⚠️ ป้ายแบบนี้ใช้หมึก/โทนเนอร์มาก (พื้นสีเต็มใบ) — ควรพิมพ์ทดลอง 1 แผ่นก่อนพิมพ์จริง</div>
+        <button type="button" class="pbtn print lg" data-act="printsel" data-fid="go" ${b.labels ? '' : 'disabled'}>🖨️ พิมพ์ทั้งหมด (${b.labels} ป้าย)</button>
+        <button type="button" class="pbtn" data-act="step" data-s="2" data-fid="edit">${H.IC.back} แก้ไขรายการ</button></aside></div></div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 9 ═════════ */
+{
+const short = s => { const x = pd(s); return `${x.d} ${TM[x.m - 1]}`; };
+reg({
+  n: 9, cls: 'd9', pageNav: true,
+  name: 'Timeline · เรียงตามวันหมดอายุ + เช็กลิสต์ปุ่มใหญ่',
+  tags: ['หน้าเต็ม', 'การ์ดแนวกว้าง', 'แท็บเล็ต'],
+  desc: 'การ์ดแนวกว้าง 1 โปรต่อ 1 แถว จัดกลุ่ม “วันนี้เป็นวันสุดท้าย / ใกล้หมดอายุ (≤ 7 วัน) / กำลังใช้งาน” พร้อมแถบความคืบหน้าของช่วงโปรและหมุด “วันนี้” — กดเข้าไปเป็นเช็กลิสต์แถวสูง แตะทั้งแถวเพื่อเลือก ปุ่มจำนวนป้ายใหญ่ (ตัวช่วยสำหรับแท็บเล็ตหน้าร้าน)',
+  pro: 'เตือนโปรใกล้หมดชัดที่สุด (ควรพิมพ์ป้ายใหม่หรือถอดป้ายเก่า) · แตะง่าย นิ้วกดไม่พลาด เหมาะแท็บเล็ต/จอสัมผัส',
+  con: '1 โปรต่อ 1 แถว ถ้ามีโปรเยอะต้องเลื่อนยาว · รายการต่อหน้าจอน้อยกว่าตาราง',
+  cmp: ['หน้าเต็ม (เช็กลิสต์)', '○', '○', '◎', '—', '★★★'],
+  render(st, H) { return st.view === 'detail' ? detail(st, H) : overview(st, H); },
+});
+
+function timeline(m, p) {
+  const pct = (m.pct * 100).toFixed(1);
+  return `<div class="d9-tl"><div class="d9-tr" role="img" aria-label="ผ่านมา ${Math.round(m.pct * 100)}% ของช่วงโปร"><i style="width:${pct}%"></i><em style="left:${pct}%"></em></div>
+    <div class="d9-td"><span>${short(p.beg)}</span><span><b>วันที่ ${m.dayNo} จาก ${m.days}</b> · ${m.leftText}</span><span>${short(p.end)}</span></div></div>`;
+}
+
+function overview(st, H) {
+  const list = H.visiblePromos(st).slice().sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : a.id - b.id), b = H.basket(st);
+  const G = [
+    ['s0', 'วันนี้เป็นวันสุดท้าย', 'ตรวจว่ายังติดป้ายโปรนี้อยู่หรือไม่', m => m.left <= 0],
+    ['s1', 'ใกล้หมดอายุ (ภายใน 7 วัน)', '', m => m.left > 0 && m.left <= 7],
+    ['s2', 'กำลังใช้งาน', '', m => m.left > 7],
+  ];
+  const sections = G.map(([cls, title, hint, test]) => {
+    const items = list.filter(p => test(H.metrics(st, p)));
+    return items.length ? `<section class="d9-sec" aria-label="${title}"><div class="d9-sh ${cls}"><i></i>${title} (${items.length})${hint ? ` <small>${hint}</small>` : ''}</div>${items.map(p => card(st, p, cls, H)).join('')}</section>` : '';
+  }).join('');
+  return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+    ${sections || '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}${b.labels ? H.printBar(st) : ''}`;
+}
+
+function card(st, p, cls, H) {
+  const m = H.metrics(st, p);
+  return `<article class="d9-c ${cls}" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d9-stripe"></div>
+    <div class="d9-m"><div class="d9-r1"><h3>${H.esc(p.name)}</h3><span class="c-kind">${H.esc(p.kind)}</span>${H.newChip(m.fresh)}${H.hideChip(m)}</div>${timeline(m, p)}</div>
+    <div class="d9-s"><b>${st.q.trim() ? m.shown : m.priced}</b><span class="lb">${st.q.trim() ? 'ตรงคำค้น' : 'รายการที่พิมพ์ได้'}</span>${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}</div>
+    <div class="d9-go" aria-hidden="true">${H.IC.chev}</div></article>`;
+}
+
+function detail(st, H) {
+  const p = H.byId(st.pid), m = H.metrics(st, p), rows = H.visibleItems(st, p), cls = m.left <= 0 ? 's0' : m.left <= 7 ? 's1' : 's2';
+  return `<div class="${st.fx === 'open' ? 'fx-in' : ''}">
+    <nav class="d9-crumb" aria-label="เส้นทาง"><button type="button" class="pbtn" data-act="back" data-fid="back">${H.IC.back} โปรโมชั่นทั้งหมด</button><span>/</span><b>${H.esc(p.name)}</b></nav>
+    <div class="d9-hd ${cls}"><div class="d9-hn">${H.esc(p.name)}${H.newChip(m.fresh)}</div><div class="d9-hm"><span class="c-kind">${H.esc(p.kind)}</span><span>${H.IC.cal} ${m.range}</span>${H.hideChip(m)}</div>${timeline(m, p)}</div>
+    <div class="d9-tool">${H.searchBox(st, 'itemQ', 'ค้นหาในโปรนี้...')}${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้างที่เลือก (โปรนี้)</button></div>
+    ${rows.length ? rows.map(i => row(st, p, i, H)).join('') : `<div class="empty">${st.itemQ.trim() ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่พิมพ์ได้'}</div>`}
+    ${H.printBar(st)}</div>`;
+}
+
+function row(st, p, i, H) {
+  const f = H.flags(st, p, i);
+  const attrs = f.printable ? `role="checkbox" aria-checked="${f.sel}" tabindex="0" data-act="tog" data-k="${f.k}" data-fid="r-${f.k}"` : 'aria-disabled="true"';
+  return `<div class="d9-row${f.sel ? ' is-sel' : ''}${f.printable ? '' : ' is-off'}" ${attrs}>
+    <span class="d9-ck" aria-hidden="true">${f.sel ? H.IC.check : ''}</span>
+    <div><div class="d9-rn">${H.esc(i.name)}</div><div class="d9-rs"><span class="sku">${i.sku}</span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${i.price != null ? `<span class="old">฿${H.money(i.price).text}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</div></div>
+    <div class="d9-rr">${f.sel ? H.qtyBox(f.k, f.qty) : ''}${H.chipPromo(i)}${f.printable ? `<button type="button" class="pib" data-act="preview" data-k="${f.k}" data-fid="pv-${f.k}" title="ดูตัวอย่างป้าย" aria-label="ดูตัวอย่างป้าย">🔍</button>` : ''}</div></div>`;
+}
+
+}
+
+/* ═════════ แบบที่ 10 ═════════ */
+{
+// ลายฟันปลาของการ์ด (วาดที่ 340×510 แล้วยืดตามกล่อง) — ซิกแซกเหมือนป้ายจริง แต่ปรับความสูงให้เข้ากับการ์ดตั้ง
+const SAW10 = (() => { const pts = ['0,214']; for (let x = 0; x <= 340; x += 17) pts.push(`${x},${(x / 17) % 2 ? 200 : 214}`); pts.push('340,470', '0,470'); return pts.join(' '); })();
+const DECO10 = `<svg viewBox="0 0 340 470" preserveAspectRatio="none" aria-hidden="true"><polygon style="fill:#FF7A00" points="${SAW10}"/></svg>`;
+reg({
+  n: 10, cls: 'd10',
+  name: 'Flip Label Card · การ์ดหน้าตาเหมือนป้ายจริง พลิกดูรายการ',
+  tags: ['พลิกการ์ด', 'โทนน้ำเงิน-ส้ม', 'เหมือนป้ายแบบที่ 4'],
+  desc: 'การ์ดทำหน้าตาเหมือนป้ายแบบที่ 4 ที่เลือกไว้แล้ว (ครึ่งบนน้ำเงินชื่อโปรตัวขาว ครึ่งล่างส้มขอบฟันปลา ตัวเลขจำนวนรายการใหญ่แทนราคา) กดแล้วการ์ดพลิกกลับเป็นรายการให้ติ๊ก — พลิกกลับด้วยปุ่ม “↺ กลับ”',
+  pro: 'เป็นเอกลักษณ์ของหน้า Promotion ผูกกับป้ายที่เลือกไว้ · ไม่ต้องเปลี่ยนหน้า การ์ดอื่นยังเห็นอยู่',
+  con: 'รายการยาวต้องเลื่อนในกรอบเล็ก (เห็นราว 4–5 แถว) · มือถือ/จอเล็กไม่สะดวก · โทนน้ำเงินเข้ม-ส้มต่างจากหน้าอื่นที่เป็นฟ้าอ่อน',
+  cmp: ['พลิกการ์ด', '○', '△', '△', '◎ (โทนป้าย)', '★★★★'],
+  acts: {
+    open(st, d) { if (st.pid != null) st.x.closing = st.pid; st.pid = +d.id; st.x.anim = +d.id; st.itemQ = ''; },
+    back(st) { st.x.closing = st.pid; st.pid = null; st.itemQ = ''; st.refocus = null; },
+  },
+  esc(st) { if (st.pid != null) { st.x.closing = st.pid; st.pid = null; return true; } return false; },
+  after(st, host) {
+    const toggle = (id, on) => {
+      const el = host.querySelector(`.d10-f[data-id="${id}"]`); if (!el) return;
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.toggle('is-flip', on); markInert(el, on); }));
+    };
+    const markInert = (el, flipped) => {
+      const fr = el.querySelector('.d10-fr'), bk = el.querySelector('.d10-bk');
+      if (fr) fr.toggleAttribute('inert', flipped); if (bk) bk.toggleAttribute('inert', !flipped);
+    };
+    if (st.x.anim != null) { const id = st.x.anim; st.x.anim = null; toggle(id, true); }
+    if (st.x.closing != null) { const id = st.x.closing; st.x.closing = null; if (st.pid !== id) toggle(id, false); }
+    host.querySelectorAll('.d10-f').forEach(el => markInert(el, el.classList.contains('is-flip')));
+  },
+  render(st, H) {
+    const list = H.visiblePromos(st), b = H.basket(st);
+    return `<div class="obar">${H.searchBox(st, 'q', 'ค้นหา SKU / ชื่อสินค้า / ชื่อโปร...')}<div class="obar-r">${H.ackBtn(st)}<span class="osum">${H.summaryLine(st)}</span></div></div>
+      ${list.length ? `<div class="d10-grid">${list.map(p => flip(st, p, H)).join('')}</div>` : '<div class="empty">ไม่พบรายการที่ตรงกับคำค้น</div>'}
+      ${b.labels ? H.printBar(st) : ''}`;
+  },
+});
+
+function flip(st, p, H) {
+  const m = H.metrics(st, p);
+  // เปิดอยู่แล้ว = วาดด้านหลัง (is-flip) · เพิ่งกดเปิด (anim) = วาดด้านหน้าก่อนแล้วค่อยพลิกใน after() เพื่อให้เห็นอนิเมชัน
+  // เพิ่งกดปิด (closing) = วาดด้านหลังก่อนแล้วค่อยพลิกกลับใน after()
+  const flipped = (st.pid === p.id && st.x.anim !== p.id) || st.x.closing === p.id;
+  return `<div class="d10-f${flipped ? ' is-flip' : ''}" data-id="${p.id}"><div class="d10-in">${front(st, p, m, H)}${back(st, p, m, H)}</div></div>`;
+}
+
+function front(st, p, m, H) {
+  return `<div class="d10-fr" role="button" tabindex="0" data-act="open" data-id="${p.id}" data-fid="c-${p.id}" aria-label="เปิดรายการโปรโมชั่น ${H.esc(p.name)}">
+    <div class="d10-deco">${DECO10}</div>
+    <div class="d10-h">${m.fresh ? `<span class="d10-new">NEW ${m.fresh}</span>` : '<span class="d10-new is-plain">โปรโมชั่น</span>'}<span class="d10-pd">${m.range}</span></div>
+    <div class="d10-n">${H.esc(p.name)}</div><div class="d10-k">${H.esc(p.kind)}</div>
+    <div class="d10-b"><div class="d10-bl"><span class="d10-cap">${st.q.trim() ? 'รายการที่ตรงคำค้น' : 'รายการที่พิมพ์ได้'}</span><span class="d10-lf${m.soon ? ' soon' : ''}">${m.leftText}</span></div><div class="d10-c">${st.q.trim() ? m.shown : m.priced}</div></div>
+    <div class="d10-ch">${m.selItems ? `<span class="c-sel">เลือกแล้ว ${m.selItems} · ${m.selLabels} ป้าย</span>` : ''}${H.hideChip(m)}</div>
+    <div class="d10-plate"><img src="${barcodeUrl(String(p.id * 7919 + 100003))}" alt=""><span>แตะเพื่อเปิดรายการ ${H.IC.chev}</span></div></div>`;
+}
+
+function back(st, p, m, H) {
+  if (st.pid !== p.id && st.x.closing !== p.id) return '<div class="d10-bk" aria-hidden="true"></div>';
+  const rows = H.visibleItems(st, p);
+  return `<div class="d10-bk" role="group" aria-label="รายการในโปร ${H.esc(p.name)}">
+    <div class="d10-bh on-dark"><div><div class="d10-bn">${H.esc(p.name)}</div><div class="d10-bm">${H.leftChip(m)}${H.newChip(m.fresh)}<span>${m.range}</span></div></div>
+      <button type="button" class="d10-x" data-act="back" data-fid="x" aria-label="พลิกกลับ">↺ กลับ</button></div>
+    <div class="d10-bt">${H.unpricedBtn(st, p)}<button type="button" class="pbtn" data-act="all" data-id="${p.id}" data-fid="all">เลือกทั้งหมด</button><button type="button" class="pbtn" data-act="none" data-id="${p.id}" data-fid="none" ${m.selItems ? '' : 'disabled'}>ล้าง</button></div>
+    <div class="d10-bl2" data-keep="d10list">${rows.length ? rows.map(i => {
+      const f = H.flags(st, p, i);
+      return `<div class="d10-r${f.sel ? ' is-sel' : ''}">${H.chk(f.k, f.sel, f.printable)}
+        <div><div class="d10-rn" title="${H.esc(i.name)}">${H.esc(i.name)}</div><div class="d10-rs"><span class="sku">${i.sku}</span>${i.unit ? `<span class="unit">${H.esc(i.unit)}</span>` : ''}${f.isNew ? '<span class="c-new">NEW</span>' : ''}${H.warnChip(i)}</div></div>
+        <div class="d10-rp">${H.chipPromo(i)}</div>
+        ${f.sel ? `<div class="d10-r2">${H.qtyBox(f.k, f.qty)}${H.acts(f.k, f.printable, f.qty)}</div>` : ''}</div>`;
+    }).join('') : '<div class="empty">ไม่มีรายการที่พิมพ์ได้</div>'}</div>
+    <div class="d10-bf">${compactBar(st, H)}</div></div>`;
+}
+
+// แถบพิมพ์แบบกะทัดรัด (บรรทัดเดียว) — ด้านหลังการ์ดมีที่จำกัด
+function compactBar(st, H) {
+  const b = H.basket(st), on = b.labels > 0;
+  return `<div class="d10-cb"><span class="t">${on ? `<b>${b.items}</b> รายการ · <b>${b.labels}</b> ป้าย` : 'ยังไม่ได้เลือก'}</span><button type="button" class="pbtn" data-act="clearall" data-fid="pb-clr" ${on ? '' : 'disabled'}>ล้าง</button><button type="button" class="pbtn print" data-act="printsel" data-fid="pb-print" ${on ? '' : 'disabled'}>🖨️ พิมพ์ (${b.labels})</button></div>`;
+}
+
+}
+
+/* ═════════════════ ประกอบหน้าแกลเลอรี ═════════════════ */
+designs.sort((a, b) => a.n - b.n);
+$('gallery').innerHTML = designs.map(d => `<section class="gcard" id="g${d.n}"><div class="gcard-head">
+  <div class="gh-top"><span class="gno">${d.n}</span><h2>${d.name}</h2><span class="gtags">${d.tags.map((t, i) => `<span class="gtag${i === 0 ? ' or' : ''}">${t}</span>`).join('')}</span></div>
+  <p class="gdesc">${d.desc}</p>
+  <div class="gpc"><span class="pro">👍 <b>ข้อดี:</b> ${d.pro}</span><span class="con">⚠️ <b>ข้อเสีย:</b> ${d.con}</span></div></div>
+  <div class="frame"><div class="dz ${d.cls || ''}" id="dz${d.n}"></div></div></section>`).join('');
+$('jump').innerHTML = designs.map(d => `<a href="#g${d.n}" title="แบบที่ ${d.n}">${d.n}</a>`).join('');
+designs.forEach(mount);
+
+const grade = v => (v === '◎' || v === '○' ? 'g' : v === '△' ? 'w' : v === '✕' ? 'b' : '');
+$('summary').innerHTML = `<thead><tr><th>#</th><th>วิธีเปิดรายการ</th><th>โปรเดียว (ตอนนี้)</th><th>โปรเยอะ (7+)</th><th>มือถือ/แท็บเล็ต</th><th>เห็นป้ายจริง</th><th>ความยากทำ</th></tr></thead><tbody>${designs.map(d => `<tr><td>${d.n}</td><td>${d.cmp[0]}</td>${d.cmp.slice(1, 5).map(v => `<td class="${grade(v)}">${v}</td>`).join('')}<td>${d.cmp[5]}</td></tr>`).join('')}</tbody>`;
+
+document.querySelectorAll('.ctrl [data-n]').forEach(b => b.addEventListener('click', () => {
+  COUNT = +b.dataset.n;
+  document.querySelectorAll('.ctrl [data-n]').forEach(x => x.classList.toggle('on', x === b));
+  instances.forEach(i => i.reset());
+}));
+$('reset').addEventListener('click', () => { instances.forEach(i => i.reset()); toast('↺ รีเซ็ตทุกแบบแล้ว'); });
+$('pv-close').addEventListener('click', closePreview);
+$('pv-cancel').addEventListener('click', closePreview);
+$('pv-print').addEventListener('click', () => {
+  if (!pvKey) return;
+  const { i } = findItem(pvKey);
+  toast(`🖨️ (ตัวอย่าง) เปิดหน้าต่างพิมพ์ — ${i.sku} จำนวน ${pvSt.qty[pvKey] || 1} ป้าย`);
+  closePreview();
+});
+})();
+
+</script>
+</body>
+</html>
