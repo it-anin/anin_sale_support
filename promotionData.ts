@@ -9,10 +9,16 @@ const BASE_COLUMNS = [
 ];
 /** ตัวเลือกของโปรสำหรับบรรทัด "เงื่อนไข" บนการ์ด (เพิ่ม 2026-12-02) — view ใน Supabase มีคอลัมน์นี้ต่อเมื่อรัน promotion-setup.sql ฉบับใหม่แล้ว */
 const OPTION_COLUMNS = ['opt_condition_value', 'opt_discount_item'];
+/** จำนวนที่เงื่อนไขกำหนด ("ทุกๆ x บาท" — เพิ่มทีหลังตัวเลือกของโปรในวันเดียวกัน จึงแยกเป็นอีกชั้นเพื่อให้ถอยกลับทีละชั้นได้) */
+const AMOUNT_COLUMNS = ['condition_amount'];
 
-export const PROMOTION_COLUMNS = [...BASE_COLUMNS, ...OPTION_COLUMNS].join(',');
+export const PROMOTION_COLUMNS = [...BASE_COLUMNS, ...OPTION_COLUMNS, ...AMOUNT_COLUMNS].join(',');
+/** ชุดคอลัมน์ที่มีตัวเลือกของโปรแต่ยังไม่มีจำนวนที่เงื่อนไขกำหนด — view ที่รัน SQL รอบแรกแล้วแต่ยังไม่รันรอบที่สอง (บรรทัด "ได้ส่วนลดทุกชิ้น" ต้องไม่หายในช่วงนั้น) */
+export const PROMOTION_COLUMNS_WITHOUT_AMOUNT = [...BASE_COLUMNS, ...OPTION_COLUMNS].join(',');
 /** ชุดคอลัมน์ก่อนมีตัวเลือกของโปร — ใช้ถอยกลับเมื่อ view ยังเป็นรุ่นเก่า (เว็บ deploy ก่อนรัน SQL) หน้าจะทำงานต่อได้ แค่ไม่มีบรรทัดเงื่อนไข */
 export const PROMOTION_COLUMNS_WITHOUT_OPTIONS = BASE_COLUMNS.join(',');
+/** ลองจากชุดเต็มไปชุดเดิม ทีละชั้น — ชั้นสุดท้ายคือชุดเดิมของหน้านี้ (ล้มที่ชั้นนั้นคือล้มจริง) */
+const COLUMN_TIERS = [PROMOTION_COLUMNS, PROMOTION_COLUMNS_WITHOUT_AMOUNT, PROMOTION_COLUMNS_WITHOUT_OPTIONS];
 
 /** Supabase คืนสูงสุด 1,000 แถวต่อคำขอ — ต้องแบ่งหน้าเอง ไม่งั้นโปรที่มีสินค้าเกิน 1,000 แถวหายเงียบ ๆ */
 export const PROMOTION_PAGE_SIZE = 1000;
@@ -49,6 +55,7 @@ export function normalizePromotionItem(raw: Record<string, unknown>): PromotionI
     priority_no: numOrNull(raw.priority_no),
     opt_condition_value: numOrNull(raw.opt_condition_value),
     opt_discount_item: numOrNull(raw.opt_discount_item),
+    condition_amount: numOrNull(raw.condition_amount),
     sku,
     item_name: textOrNull(raw.item_name),
     unit: textOrNull(raw.unit),
@@ -69,7 +76,7 @@ export function normalizePromotionItem(raw: Record<string, unknown>): PromotionI
 /** PostgREST ตอบ 42703 (undefined_column) เมื่อ select คอลัมน์ที่ view ยังไม่มี — เกิดเมื่อเว็บ deploy ก่อนที่ผู้ดูแลจะรัน promotion-setup.sql ฉบับใหม่ */
 class MissingOptionColumnsError extends Error {}
 const isMissingColumn = (error: { code?: string; message?: string }): boolean =>
-  error.code === '42703' || /opt_condition_value|opt_discount_item/.test(error.message ?? '');
+  error.code === '42703' || /opt_condition_value|opt_discount_item|condition_amount/.test(error.message ?? '');
 
 async function fetchAllItems(client: SupabaseClient, today: string, columns: string, tolerateMissingOptions: boolean): Promise<PromotionItem[]> {
   const byKey = new Map<string, PromotionItem>();
@@ -107,14 +114,17 @@ async function fetchAllItems(client: SupabaseClient, today: string, columns: str
  * ถ้า Agent ซิงค์ระหว่างโหลด ข้อมูลอาจเหลื่อมระหว่างหน้า — ซิงค์นั้นเพิ่ม data_version ทำให้หน้าโหลดใหม่เองอีกรอบ
  * ซ้ำกันที่เหลือ (ถ้ามี) ตัดทิ้งด้วยคีย์ เพื่อไม่ให้ React ได้ key ซ้ำ
  *
- * view ยังไม่มีคอลัมน์ตัวเลือกของโปร (ยังไม่รัน promotion-setup.sql ใหม่) → ถอยกลับไปใช้ชุดคอลัมน์เดิมอีกรอบเดียว ไม่ทำให้หน้าพังทั้งหน้า
- * (ผู้ใช้ได้รายการโปรครบ แค่ไม่มีบรรทัดเงื่อนไข) · ไม่จำผลข้ามการโหลด — รัน SQL แล้วโหลดหน้าใหม่ก็ได้คอลัมน์ครบเอง
+ * view ยังไม่มีคอลัมน์ใหม่ (ยังไม่รัน promotion-setup.sql ฉบับล่าสุด) → ถอยกลับทีละชั้น: เต็ม → ไม่มีจำนวนที่เงื่อนไขกำหนด → ชุดเดิม
+ * ไม่ทำให้หน้าพังทั้งหน้า (ผู้ใช้ได้รายการโปรครบ แค่ขาดบรรทัดเงื่อนไขบางแบบ) · ไม่จำผลข้ามการโหลด — รัน SQL แล้วโหลดหน้าใหม่ก็ได้คอลัมน์ครบเอง
  */
 export async function loadPromotionItems(client: SupabaseClient, today: string): Promise<PromotionItem[]> {
-  try {
-    return await fetchAllItems(client, today, PROMOTION_COLUMNS, true);
-  } catch (error) {
-    if (!(error instanceof MissingOptionColumnsError)) throw error;
-    return fetchAllItems(client, today, PROMOTION_COLUMNS_WITHOUT_OPTIONS, false);
+  for (let tier = 0; tier < COLUMN_TIERS.length; tier++) {
+    const last = tier === COLUMN_TIERS.length - 1;
+    try {
+      return await fetchAllItems(client, today, COLUMN_TIERS[tier], !last);
+    } catch (error) {
+      if (!(error instanceof MissingOptionColumnsError)) throw error;
+    }
   }
+  throw new Error('โหลดรายการโปรโมชั่นไม่สำเร็จ'); // ไม่ถึงที่นี่: ชั้นสุดท้ายไม่ throw MissingOptionColumnsError
 }

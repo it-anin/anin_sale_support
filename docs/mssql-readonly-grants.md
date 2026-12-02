@@ -4,7 +4,7 @@
 
 ## สรุปสั้น
 
-- Agent ทั้ง 4 ตัวบนเครื่องร้าน (**Pending, Stock, Price, Promotion**) ใช้ login เดียวกันจากไฟล์ `.env` (`MSSQL_USER` — ตามคู่มือคือ `web_readonly`) และรวมกันต้องอ่าน **18 ตาราง** (Promotion อ่าน 8 ตาราง: 4 ตารางโปรที่เพิ่มเมื่อ 2026-12-01 + `ITEMS`/`ITEMUNIT`/`UNITNAME` + `ITEMPRICELEVEL` ที่ใช้ร่วมกับ Stock อยู่แล้วจึงไม่เพิ่มจำนวนรวม — ราคาโปรอ่านจาก `ITEMPRICELEVEL` ระดับ 9 ตามรายงาน R05.105 ดู [คู่มือ Promotion](../วิธีติดตั้ง-agent-โปรโมชั่น.md))
+- Agent ทั้ง 4 ตัวบนเครื่องร้าน (**Pending, Stock, Price, Promotion**) ใช้ login เดียวกันจากไฟล์ `.env` (`MSSQL_USER` — ตามคู่มือคือ `web_readonly`) และรวมกันต้องอ่าน **19 ตาราง** (Promotion อ่าน 9 ตาราง: 4 ตารางโปรที่เพิ่มเมื่อ 2026-12-01 + `PROCONDITIONVALUE` ที่เพิ่ม 2026-12-02 (จำนวนที่เงื่อนไขกำหนด) + `ITEMS`/`ITEMUNIT`/`UNITNAME` + `ITEMPRICELEVEL` ที่ใช้ร่วมกับ Stock อยู่แล้วจึงไม่เพิ่มจำนวนรวม — ราคาโปรอ่านจาก `ITEMPRICELEVEL` ระดับ 9 ตามรายงาน R05.105 ดู [คู่มือ Promotion](../วิธีติดตั้ง-agent-โปรโมชั่น.md))
 - ใครแก้ `GRANT` / `REVOKE` / สร้าง user ใหม่ของ login นี้ (เช่น เอาไปใช้กับโปรเจ็คอื่น) จะกระทบ Agent ทั้ง 4 ตัวโดยไม่มีสัญญาณ: Pending/Stock ถาม ProMaxx เฉพาะตอนมีคนเปิดหน้า ส่วน Price ถามวันละครั้ง 08:00 น. และ Promotion วันละครั้ง 08:05 น. (สองตัวหลังไม่ลองซ้ำเมื่อล้ม)
 - **หลังแก้สิทธิ์ของ login นี้ทุกครั้ง ให้รัน [query ตรวจสิทธิ์](#ตรวจสิทธิ์-อ่านอย่างเดียว) ก่อนปิดงาน**
 
@@ -32,8 +32,9 @@
 | `PROSELECTITEM` |  |  |  | ✓ | สินค้าที่เข้าร่วม ประเภท `I` (เดี่ยว) / `L` (รายการ) / `G` (กลุ่ม) |
 | `PROSELECTITEMLIST` |  |  |  | ✓ | รายการสินค้าของโปรแบบ list (`L`) |
 | `PROFREEITEM` |  |  |  | ✓ | จำนวนแถม (`SUM(QUANTITY)`) และตรวจว่าโปรมีของแถมหรือไม่ (ตัดโปรที่มีของแถมทุกรูปแบบ — "ซื้อครบมูลค่า แถมสินค้า", "ซื้อ 1 แถม 1" — ไม่ทำป้าย — `GIFT_PROMOTION_PREDICATE`) |
+| `PROCONDITIONVALUE` |  |  |  | ✓ | จำนวนที่เงื่อนไขของโปรกำหนด — อ่านเฉพาะ `SYSPROMOTIONID`, `SYSCONDITIONNO`, `VALUEA`, `OPERATOR` (x ของ "ทุกๆ x บาท" = `VALUEA` · ตารางนี้มีคอลัมน์ผลลัพธ์อื่นด้วย — `PROFIXPRICE`, `PROFML…`, `PROFIXPRICELEVEL` — **ไม่อ่าน**) · **ยังไม่ได้ GRANT = Agent ข้ามเฉพาะจำนวนเงิน (ไม่ล้มทั้งรอบ)** แต่ "ทุกๆ x บาท" จะไม่ขึ้น — ต้องรัน GRANT บรรทัดนี้ (เพิ่ม 2026-12-02) |
 
-รวม: Pending 7 · Stock 10 · Price 5 · Promotion 8 · ไม่ซ้ำกัน **18 ตาราง**
+รวม: Pending 7 · Stock 10 · Price 5 · Promotion 9 · ไม่ซ้ำกัน **19 ตาราง**
 
 ## ตรวจสิทธิ์ (อ่านอย่างเดียว)
 
@@ -51,7 +52,8 @@ FROM (VALUES
   ('ITEMPRICELEVELONBRANCH','Stock'),  ('COMPANY','Stock'),
   ('ITEMBARCODE','Price'),             ('ITEMGROUPL1','Price'),
   ('PROMOTION','Promotion'),           ('PROSELECTITEM','Promotion'),
-  ('PROSELECTITEMLIST','Promotion'),   ('PROFREEITEM','Promotion')
+  ('PROSELECTITEMLIST','Promotion'),   ('PROFREEITEM','Promotion'),
+  ('PROCONDITIONVALUE','Promotion')
 ) AS t(name, used_by)
 ORDER BY can_select, t.name;
 ```
@@ -86,11 +88,12 @@ GRANT SELECT ON dbo.PROMOTION                 TO web_readonly;
 GRANT SELECT ON dbo.PROSELECTITEM             TO web_readonly;
 GRANT SELECT ON dbo.PROSELECTITEMLIST         TO web_readonly;
 GRANT SELECT ON dbo.PROFREEITEM               TO web_readonly;
+GRANT SELECT ON dbo.PROCONDITIONVALUE         TO web_readonly;
 ```
 
 - `SET LOCK_TIMEOUT 3000` — `GRANT` ต้องขอล็อกตารางแป๊บเดียว ถ้าตารางกำลังถูกรายงานหนักอ่านอยู่ คำสั่งจะยกเลิกตัวเองหลัง 3 วินาที แทนที่จะรอจนคำสั่งของ POS ต้องต่อคิว · ขึ้น `Lock request time out period exceeded` → รอจังหวะแล้วรันเฉพาะบรรทัดที่ยังไม่ผ่านซ้ำ
 - เป็นการให้สิทธิ์ "ผู้ใช้" อ่านอย่างเดียว ไม่ได้สร้างหรือแก้ตาราง ข้อมูล หรือ view ใน ProMaxx
-- 4 บรรทัดท้าย (`PROMOTION`…`PROFREEITEM`) เป็นของ Agent Promotion · `ITEMPRICELEVEL` ใช้ร่วมกับ Stock อยู่แล้ว (Promotion เพิ่มแค่ผู้ใช้ ไม่ต้อง `GRANT` เพิ่ม) · ถ้าวันหนึ่งพบว่าต้องอ่านตารางโปรอื่นเพิ่ม ให้เติมในตารางสิทธิ์ query ตรวจ และสคริปต์นี้พร้อมกัน
+- 5 บรรทัดท้าย (`PROMOTION`…`PROCONDITIONVALUE`) เป็นของ Agent Promotion · `ITEMPRICELEVEL` ใช้ร่วมกับ Stock อยู่แล้ว (Promotion เพิ่มแค่ผู้ใช้ ไม่ต้อง `GRANT` เพิ่ม) · ถ้าวันหนึ่งพบว่าต้องอ่านตารางโปรอื่นเพิ่ม ให้เติมในตารางสิทธิ์ query ตรวจ และสคริปต์นี้พร้อมกัน
 - ถ้าถูก `DENY` ไว้ด้วย `GRANT` จะไม่ช่วย (`DENY` ชนะ) ให้ตรวจ `sys.database_permissions` ของตารางนั้น
 
 ## ทดสอบแต่ละ Agent
@@ -112,6 +115,7 @@ GRANT SELECT ON dbo.PROFREEITEM               TO web_readonly;
 | `price-agent.log` มี `RequestError EREQUEST: The SELECT permission was denied on the object '<ตาราง>', database '<ฐาน>', schema 'dbo'.` | ตารางที่ชื่อในข้อความนั้นยังไม่มีสิทธิ์ (SQL Server รายงานตารางแรกที่เจอเท่านั้น — แก้แล้วให้รันตรวจ 18 ตารางซ้ำ) |
 | `stock-agent.log` มีบรรทัด `❌ ...` ที่มี `permission was denied` | Stock Agent อ่านไม่ได้ · หน้า Stock จะค้างที่ข้อมูลชุดล่าสุดที่ซิงค์สำเร็จ |
 | `promotion-agent.log` มี `The SELECT permission was denied on the object 'PROMOTION'` (หรือตารางโปรอื่น) | Agent Promotion อ่านไม่ได้ · หน้า Promotion จะค้างที่ข้อมูลชุดล่าสุดที่ซิงค์สำเร็จ (ไม่กระทบ Price/Stock/Pending เพราะแยก Agent และตารางสถานะกัน) |
+| `promotion-agent.log` มี `⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด …` (หรือ `--dry-run` ขึ้น `⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้`) | **ไม่กระทบการซิงค์โปร** — Agent ข้ามเฉพาะจำนวนเงิน/จำนวนของเงื่อนไข (`condition_amount` เป็น NULL) หน้าเว็บทำงานปกติ แต่บรรทัด "ทุกๆ x บาท" บนการ์ดจะไม่ขึ้น · แก้: รัน `GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly;` (ดูหัวข้อ GRANT) แล้วกด Admin อัปเดตข้อมูลโปรโมชั่น 1 ครั้ง |
 | หน้า Pending/Stock ขึ้นข้อความเครื่องในร้านผิดพลาด | ดู log ของ Agent นั้นบนเครื่องร้าน |
 
 แบนเนอร์ **ไม่ใช่เครื่องมือตรวจสุขภาพของ Agent ทั้งหมด:** ถ้าหลัง Agent ล้มมีคนอัปโหลด R05.106 ผ่าน Admin (CSV) สำเร็จ ฐานข้อมูลจะถือว่าตรวจข้อมูลสดแล้ว (`last_checked_at` ใหม่ และล้าง `last_error`) แถบจะหายทั้งที่ Agent ยังอ่าน SQL Server ไม่ได้ — ปัญหาจะโผล่อีกครั้งตอนรอบ 08:00 ถัดไป หรือดูได้จาก `price-agent.log` เสมอ
@@ -120,7 +124,7 @@ GRANT SELECT ON dbo.PROFREEITEM               TO web_readonly;
 
 | ทางเลือก | ข้อดี | ข้อเสีย |
 | --- | --- | --- |
-| ใช้ `web_readonly` ร่วมกัน (ปัจจุบัน) | จัดการง่าย ไม่ต้องสร้างบัญชีเพิ่ม | แก้ของโปรเจ็คหนึ่งกระทบอีกโปรเจ็คแบบเงียบ ๆ และทุกโปรเจ็คที่ใช้บัญชีนี้อ่านได้ครบทั้ง 18 ตาราง รวมใบโอน ข้อมูลบริษัท ราคาทุกระดับ และข้อมูลโปรโมชั่น |
+| ใช้ `web_readonly` ร่วมกัน (ปัจจุบัน) | จัดการง่าย ไม่ต้องสร้างบัญชีเพิ่ม | แก้ของโปรเจ็คหนึ่งกระทบอีกโปรเจ็คแบบเงียบ ๆ และทุกโปรเจ็คที่ใช้บัญชีนี้อ่านได้ครบทั้ง 19 ตาราง รวมใบโอน ข้อมูลบริษัท ราคาทุกระดับ และข้อมูลโปรโมชั่น |
 | **แยกบัญชีต่อโปรเจ็ค (แนะนำระยะยาว)** | แก้ฝั่งหนึ่งไม่ชนอีกฝั่ง และแต่ละโปรเจ็คอ่านได้เฉพาะตารางของตัวเอง | มีบัญชีและรหัสให้ดูแลเพิ่ม ต้องเปลี่ยนค่าเชื่อมต่อของโปรเจ็คที่ย้าย |
 
 Agent ทั้ง 4 ตัวอ่านค่าเชื่อมต่อจาก `.env` ไฟล์เดียว (`buildMssqlConfig` ใน `mssql-readonly.mjs`) การคง `web_readonly` ไว้กับ Agent แล้วสร้างบัญชีใหม่ให้โปรเจ็คอื่น จึงไม่ต้องแก้ `.env` ที่เครื่องร้าน · สร้างบัญชีด้วยรูปแบบเดียวกับ [คู่มือ Pending](../วิธีติดตั้ง-agent-เอกสารค้าง.md) (`CREATE LOGIN` → `CREATE USER` → `GRANT SELECT` เฉพาะตารางที่โปรเจ็คนั้นใช้)

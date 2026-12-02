@@ -22,6 +22,8 @@ export interface PromotionItem {
   /** ตัวเลือกของโปรใน ProMaxx (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) — เลขดิบ แปลงเป็นบรรทัด "เงื่อนไข" ด้วย describeCondition() · NULL = ยังไม่ได้ซิงค์ค่านี้ */
   opt_condition_value: number | null;
   opt_discount_item: number | null;
+  /** จำนวนที่เงื่อนไขของโปรกำหนด (PROCONDITIONVALUE.VALUEA) — x ของ "ทุกๆ x บาท" · หน่วยตามรูปแบบโปร (11–13 = บาท) · NULL = ยังไม่มี/ไม่มีสิทธิ์อ่าน/โปรหลายช่วง */
+  condition_amount: number | null;
   sku: string;
   item_name: string | null;
   unit: string | null;
@@ -126,27 +128,37 @@ export function wizardName(id: number | null | undefined): string {
 }
 
 /**
- * ข้อความ "เงื่อนไข" ของโปร — บรรทัดใต้ชื่อรูปแบบโปรบนการ์ด (ผู้ใช้ขอ 2026-12-02 ให้ตรงกับที่ ProMaxx แสดง เช่น "ได้ส่วนลดทุกชิ้น")
+ * ข้อความ "เงื่อนไข" ของโปร — บรรทัดใต้ชื่อรูปแบบโปรบนการ์ด (ผู้ใช้ขอ 2026-12-02 ให้ตรงกับที่ ProMaxx แสดง เช่น "ได้ส่วนลดทุกชิ้น", "ทุกๆ x บาท")
  *
  * ฐานข้อมูลเก็บเป็นเลขตัวเลือก (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ไม่ใช่ข้อความ จึงต้องมีตารางแปลง
  * ⚠️ ตารางนี้มีเฉพาะ "ชุดค่า" ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว — จับคู่รูปแบบโปร + ตัวเลือกทั้งสองค่าพร้อมกัน
  *    ไม่เดาความหมายของเลขแต่ละตัวแยกกัน (ยังไม่รู้ว่าเลขไหนคุมข้อความไหน) · ชุดที่ยังไม่อยู่ในตาราง = ไม่แสดงบรรทัดนี้
  *    (ไม่แสดงเลขดิบ ไม่เดา — ข้อความผิดบนการ์ดแย่กว่าไม่มีข้อความ)
+ * ข้อความที่มี {amount} = ต้องมีจำนวนที่เงื่อนไขกำหนด (condition_amount ← PROCONDITIONVALUE.VALUEA) · ไม่มีจำนวน = ไม่แสดงเลย ไม่แสดง "ทุกๆ  บาท"
  * เพิ่มข้อความ: เพิ่มแถวในตารางนี้ + บันทึกที่มา/วันที่ใน docs/promotion.md · ดูชุดค่าที่มีในร้านจริงด้วย node promotion-agent.mjs --dry-run
  */
 interface ConditionRule { wizard: number; condition: number; discount: number; text: string }
+const CONDITION_AMOUNT_SLOT = '{amount}';
 const CONDITION_RULES: readonly ConditionRule[] = [
-  // โปร "1-31 DEC 2026" (รูปแบบ 21 ซื้อสินค้า หลายชิ้น ครบจำนวนรวม) — ผู้ใช้ยืนยัน 2026-12-02 · ชุดค่าของโปรนี้ = 21/3/4 (ผล SSMS ใน docs/promotion.md)
+  // โปร "1-31 DEC 2026" (รูปแบบ 21 ซื้อสินค้า หลายชิ้น ครบจำนวนรวม) — ผู้ใช้ยืนยัน 2026-12-02 · ชุดค่าของโปรนี้ = 21/3/4 (ผล SSMS ใน docs/promotion.md) · โปรรายเดือนทั้ง 7 โปรใช้ชุดนี้ร่วมกัน
   { wizard: 21, condition: 3, discount: 4, text: 'ได้ส่วนลดทุกชิ้น' },
+  // โปรรูปแบบ 11 "ซื้อสินค้า ครบมูลค่า" ตัวเลือก 2/1 — ผู้ใช้ยืนยัน 2026-12-02 จากโปร `BMSs 490 free S00159` ("ทุกๆ x บาท")
+  // x = PROCONDITIONVALUE.VALUEA ของโปรนั้น: 306 = 490 · 294 = 890 · 285 = 1490 · 296 = 999 (ตรงกับตัวเลขในชื่อโปรทุกตัว — ผล SSMS 6.6)
+  { wizard: 11, condition: 2, discount: 1, text: `ทุกๆ ${CONDITION_AMOUNT_SLOT} บาท` },
 ];
 
 export function describeCondition(
   wizardId: number | null | undefined,
   optCondition: number | null | undefined,
   optDiscount: number | null | undefined,
+  amount?: number | null,
 ): string {
   if (wizardId == null || optCondition == null || optDiscount == null) return '';
-  return CONDITION_RULES.find(rule => rule.wizard === wizardId && rule.condition === optCondition && rule.discount === optDiscount)?.text ?? '';
+  const rule = CONDITION_RULES.find(candidate => candidate.wizard === wizardId && candidate.condition === optCondition && candidate.discount === optDiscount);
+  if (!rule) return '';
+  if (!rule.text.includes(CONDITION_AMOUNT_SLOT)) return rule.text;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) return '';
+  return rule.text.replace(CONDITION_AMOUNT_SLOT, formatMoney(amount).text);
 }
 
 // ── ข้อความแบนเนอร์ "ตรวจโปรโมชั่นล้มเหลว" (ตัดสินด้วย evaluatePriceSync ใน priceSyncHealth.ts — ใช้ชนิดโครงเดียวกัน) ──
@@ -273,7 +285,7 @@ export function groupItems(items: PromotionItem[], today: string, query: string,
     if (!group) {
       group = {
         id: item.sys_promotion_id, code: item.promo_code, name: item.promo_name, wizardId: item.wizard_id,
-        condition: describeCondition(item.wizard_id, item.opt_condition_value, item.opt_discount_item),
+        condition: describeCondition(item.wizard_id, item.opt_condition_value, item.opt_discount_item, item.condition_amount),
         begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0, hiddenCount: 0,
       };
       byPromotion.set(item.sys_promotion_id, group);

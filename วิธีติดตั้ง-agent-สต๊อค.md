@@ -71,7 +71,7 @@ node stock-agent.mjs --print-sql
 
 ตารางที่ Agent ต้องอ่าน: `TRANS`, `TRANDETAILITEM`, `VOUCHER`, `ITEMS`, `WAREHOUSE`, `ITEMUNIT`, `UNITNAME`, `ITEMPRICELEVEL`, `ITEMPRICELEVELONBRANCH`, `COMPANY` บัญชี `web_readonly` ของ Pending อาจยังไม่มีสิทธิ์ SELECT ตารางสินค้าหรือราคา ให้ผู้ดูแลตรวจและเพิ่มเฉพาะสิทธิ์อ่านตารางที่ขาด
 
-> ⚠️ **บัญชีเดียวกันนี้ถูกใช้ร่วมกับ Agent Pending, Price และ Promotion** (รวมกันต้องอ่าน 18 ตาราง) แก้สิทธิ์ของบัญชีนี้เมื่อไรต้องรันตรวจใหม่ — รายการ สคริปต์ตรวจ และสคริปต์ `GRANT` อยู่ที่ [docs/mssql-readonly-grants.md](docs/mssql-readonly-grants.md) · `ITEMPRICELEVEL` / `ITEMPRICELEVELONBRANCH` ต้อง `GRANT` ทั้งตาราง (จำกัดแถวไม่ได้ และน่าจะมีราคาทุนปนอยู่ด้วย) ส่วน `COMPANY` ให้สิทธิ์เฉพาะคอลัมน์ `WORKSYSBRANCHID` ได้ เพราะ Agent อ่านคอลัมน์เดียว (query เช็กสิทธิ์ระดับตารางจะยังขึ้น `0` ที่ `COMPANY` ตามปกติ)
+> ⚠️ **บัญชีเดียวกันนี้ถูกใช้ร่วมกับ Agent Pending, Price และ Promotion** (รวมกันต้องอ่าน 19 ตาราง) แก้สิทธิ์ของบัญชีนี้เมื่อไรต้องรันตรวจใหม่ — รายการ สคริปต์ตรวจ และสคริปต์ `GRANT` อยู่ที่ [docs/mssql-readonly-grants.md](docs/mssql-readonly-grants.md) · `ITEMPRICELEVEL` / `ITEMPRICELEVELONBRANCH` ต้อง `GRANT` ทั้งตาราง (จำกัดแถวไม่ได้ และน่าจะมีราคาทุนปนอยู่ด้วย) ส่วน `COMPANY` ให้สิทธิ์เฉพาะคอลัมน์ `WORKSYSBRANCHID` ได้ เพราะ Agent อ่านคอลัมน์เดียว (query เช็กสิทธิ์ระดับตารางจะยังขึ้น `0` ที่ `COMPANY` ตามปกติ)
 
 **ไม่สร้าง/แก้ไขตาราง, view, index, trigger หรือข้อมูลใน ProMaxx และไม่ทดลองเขียนเพื่อทดสอบสิทธิ์** Query ของ Agent เป็น SELECT เดียวและตรวจด้วย `assertReadOnlySql()` ก่อนส่งทุกครั้ง
 

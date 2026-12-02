@@ -184,18 +184,18 @@ test('อัปเกรดฐานข้อมูลเดิม (ตารา
     // (ถ้าไฟล์ใช้ `create or replace function` บนฟังก์ชันที่คืนคอลัมน์ต่างกัน Postgres จะตอบ "cannot change return type of existing function")
     await db.exec(`
       drop view public.v_promotion_items;
-      alter table public.promotion_items drop column opt_condition_value, drop column opt_discount_item;
+      alter table public.promotion_items drop column opt_condition_value, drop column opt_discount_item, drop column condition_amount;
       drop function public.promotion_parse_rows(jsonb);
       create function public.promotion_parse_rows(p_rows jsonb) returns table (sys_promotion_id bigint)
         language sql immutable set search_path = '' as $$ select null::bigint where false $$;
     `);
     await db.exec(setupSql);
     const columns = (await db.query(`select column_name from information_schema.columns
-      where table_schema = 'public' and table_name = 'promotion_items' and column_name in ('opt_condition_value', 'opt_discount_item') order by 1`)).rows;
-    assert.deepEqual(columns.map(r => r.column_name), ['opt_condition_value', 'opt_discount_item']);
+      where table_schema = 'public' and table_name = 'promotion_items' and column_name in ('opt_condition_value', 'opt_discount_item', 'condition_amount') order by 1`)).rows;
+    assert.deepEqual(columns.map(r => r.column_name), ['condition_amount', 'opt_condition_value', 'opt_discount_item']);
     assert.equal((await items(db)).length, 1, 'แถวเดิมต้องอยู่ครบ');
     await as(db, 'anon', async () => {
-      assert.deepEqual((await db.query('select opt_condition_value, opt_discount_item from public.v_promotion_items')).rows, [{ opt_condition_value: null, opt_discount_item: null }]);
+      assert.deepEqual((await db.query('select opt_condition_value, opt_discount_item, condition_amount from public.v_promotion_items')).rows, [{ opt_condition_value: null, opt_discount_item: null, condition_amount: null }]);
     });
     const dup = await db.query("select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'promotion_parse_rows'");
     assert.equal(dup.rows[0].n, 1);
@@ -203,6 +203,61 @@ test('อัปเกรดฐานข้อมูลเดิม (ตารา
     // ซิงค์รอบถัดไปของ Agent รุ่นใหม่เขียนค่าลงคอลัมน์ที่เพิ่งเติมได้
     await as(db, 'service_role', () => syncRows(db, [{ ...original, opt_condition_value: 3, opt_discount_item: 4 }]));
     assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item]), [[3, 4]]);
+  } finally { await db.close(); }
+});
+
+test('จำนวนที่เงื่อนไขกำหนด (condition_amount): เก็บทศนิยมได้และเห็นผ่าน view · เปลี่ยนค่าแล้วเว็บได้ชุดใหม่ (data_version เพิ่ม) แต่ไม่รีเซ็ต notify_at (ไม่ขึ้นจุดแดง) · ไม่ส่งคีย์ = NULL · ล้างเป็น NULL ได้', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const live = { beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null, wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1 };
+    const without = row({ ...live }); // Agent รุ่นก่อนเพิ่ม condition_amount — ไม่มีคีย์
+    const withAmount = row({ ...live, sys_item_id: 11, sku: '100002', condition_amount: 490 });
+    await as(db, 'service_role', () => syncRows(db, [without, withAmount]));
+    await as(db, 'anon', async () => {
+      const seen = (await db.query('select sku, opt_condition_value, condition_amount from public.v_promotion_items order by sku')).rows;
+      assert.deepEqual(seen.map(r => [r.sku, r.opt_condition_value, r.condition_amount === null ? null : Number(r.condition_amount)]), [['100001', 2, null], ['100002', 2, 490]]);
+    });
+
+    const notifyBefore = (await items(db)).map(r => r.notify_at.toISOString());
+    const versionBefore = Number((await status(db)).data_version);
+    // Agent รุ่นใหม่เริ่มส่งค่าของแถวแรก (999.5 — ทศนิยมต้องไม่ถูกปัดทิ้ง) และเจ้าของโปรแก้จำนวนของแถวที่สอง (490 → 590)
+    const next = [{ ...without, condition_amount: 999.5 }, { ...withAmount, condition_amount: 590 }];
+    await as(db, 'service_role', () => syncRows(db, next));
+    const after = await items(db);
+    assert.deepEqual(after.map(r => Number(r.condition_amount)), [999.5, 590]);
+    assert.equal(Number((await status(db)).data_version), versionBefore + 1, 'ข้อมูลเปลี่ยน → เว็บโหลดรายการใหม่เพื่อเห็นข้อความใหม่');
+    assert.deepEqual(after.map(r => r.notify_at.toISOString()), notifyBefore, 'จำนวนที่เงื่อนไขกำหนดไม่กระทบป้าย → ห้ามรีเซ็ต notify_at (จุดแดง/NEW ต้องไม่ขึ้น)');
+    assert.equal(await scalar(db, 'select public.promotion_unread_count($1, $2::date)', ['SRC', t]), 0);
+
+    await as(db, 'service_role', () => syncRows(db, next)); // ชุดเดิมซ้ำ = ไม่เปลี่ยน
+    assert.equal(Number((await status(db)).data_version), versionBefore + 1);
+    // สิทธิ์อ่านตารางถูกถอน/โปรกลายเป็นหลายช่วง → Agent ส่ง NULL → ล้างตามจริง ไม่ค้างค่าเก่า
+    await as(db, 'service_role', () => syncRows(db, [{ ...without, condition_amount: null }, { ...withAmount, condition_amount: null }]));
+    assert.deepEqual((await items(db)).map(r => r.condition_amount), [null, null]);
+  } finally { await db.close(); }
+});
+
+test('อัปเกรดจากสภาพที่ผู้ใช้อยู่จริง (รันไฟล์รอบก่อนแล้ว มี opt_* แต่ยังไม่มี condition_amount): เติมคอลัมน์ให้ ค่า opt_* เดิมอยู่ครบ ซิงค์ถัดไปเขียนจำนวนได้', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const original = row({ beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null, wizard_id: 21, opt_condition_value: 3, opt_discount_item: 4 });
+    await as(db, 'service_role', () => syncRows(db, [original]));
+    // ย้อนเป็นรุ่นก่อน: view ใหม่ที่ผูกกับคอลัมน์ → ตัดเฉพาะ condition_amount → ฟังก์ชัน parse รูปแบบเก่า (คืนชุดคอลัมน์ต่าง)
+    await db.exec(`
+      drop view public.v_promotion_items;
+      alter table public.promotion_items drop column condition_amount;
+      drop function public.promotion_parse_rows(jsonb);
+      create function public.promotion_parse_rows(p_rows jsonb) returns table (sys_promotion_id bigint)
+        language sql immutable set search_path = '' as $$ select null::bigint where false $$;
+    `);
+    await db.exec(setupSql);
+    assert.equal(await scalar(db, `select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'promotion_items' and column_name = 'condition_amount'`), 1);
+    const [kept] = await items(db);
+    assert.deepEqual([kept.opt_condition_value, kept.opt_discount_item, kept.condition_amount], [3, 4, null], 'ค่า opt_* เดิมต้องไม่หาย');
+    await as(db, 'service_role', () => syncRows(db, [{ ...original, condition_amount: 1 }]));
+    assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item, Number(r.condition_amount)]), [[3, 4, 1]]);
   } finally { await db.close(); }
 });
 

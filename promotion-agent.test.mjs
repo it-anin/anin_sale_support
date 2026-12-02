@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
-  PROMOTION_SQL, PROMOTION_SKIPPED_SQL, buildPromotionRows, promotionHash, pushPromotionSnapshot, bangkokDate,
+  PROMOTION_SQL, PROMOTION_SKIPPED_SQL, PROMOTION_CONDITION_SQL, isPermissionDenied, conditionAmountsByPromotion, buildPromotionRows, promotionHash, pushPromotionSnapshot, bangkokDate,
   scheduledPromotionDate, createPromotionJobs, createPromotionFailureReporter, createSource, loadPromotionConfig,
   sqlForSsms, describeDryRun, describeOptionCombos, main, computeLevelPrice, PROMO_PRICE_LEVEL, BASE_PRICE_LEVEL,
 } from './promotion-agent.mjs';
@@ -41,6 +41,14 @@ test('SQL อ่านอย่างเดียวและตรงกับ 
   assert.match(PROMOTION_SQL, /AS price_formula/);
   assert.match(PROMOTION_SQL, /AS level0_price/);
   assert.doesNotMatch(PROMOTION_SKIPPED_SQL, /ITEMPRICELEVEL/);
+  // คำสั่งจำนวนที่เงื่อนไขกำหนด: อ่านเฉพาะ 4 คอลัมน์ของ PROCONDITIONVALUE — ไม่ใช้ * และไม่แตะคอลัมน์ผลลัพธ์ของตารางนั้น (PROFIXPRICE / PROFML… / PROFIXPRICELEVEL ไม่ได้ใช้)
+  assert.equal(assertReadOnlySql(PROMOTION_CONDITION_SQL), PROMOTION_CONDITION_SQL);
+  assert.match(PROMOTION_CONDITION_SQL, /FROM PROCONDITIONVALUE CV\b/);
+  assert.match(PROMOTION_CONDITION_SQL, /JOIN PROMOTION P ON P\.SYSPROMOTIONID = CV\.SYSPROMOTIONID/);
+  assert.match(PROMOTION_CONDITION_SQL, /P\.FACTIVE = 1 AND P\.ENDDATE >= CAST\(@today AS date\)/);
+  assert.doesNotMatch(PROMOTION_CONDITION_SQL, /SELECT\s+\*|,\s*\*|\*\s*FROM|PROFIX|PROFML|PRORESULT|TRANPROMOTION|VALUEB/i);
+  assert.deepEqual([...new Set([...PROMOTION_CONDITION_SQL.matchAll(/\bCV\.([A-Z_]+)\b/g)].map(match => match[1]))].sort(), ['OPERATOR', 'SYSCONDITIONNO', 'SYSPROMOTIONID', 'VALUEA']);
+  assert.doesNotMatch(PROMOTION_CONDITION_SQL, /OPTCONDITIONVALUE|OPTPRODISCITEM|FNOTJOINTOTHERPROMOTION/, 'ไม่ปนกับตัวเลือกของโปร');
 });
 
 test('ด่าน read-only ปฏิเสธคำเขียนและ ";" แม้อยู่ในสตริง — ต้องระวังเมื่อใส่นิพจน์ราคาโปรลง SQL', () => {
@@ -78,7 +86,7 @@ test('แปลงแถวดิบเป็นแถวตาราง: trim, 
   assert.deepEqual(rows, [{
     sys_promotion_id: 7, sys_item_id: 501, sys_unit_id: 9, promo_code: 'PR-007', promo_name: 'โปรปีใหม่',
     beg_date: '2026-12-01', end_date: '2026-12-31', wizard_id: 23, result_type: 'F', priority_no: 2,
-    opt_condition_value: 3, opt_discount_item: 4,
+    opt_condition_value: 3, opt_discount_item: 4, condition_amount: null,
     sku: '100001', item_name: 'ยาทดสอบ 500 mg', unit: 'แผง', buy_qty: 2, free_qty: 1, limit_qty: null,
     promo_price: null, promo_text: null, every_day: true, all_branch: true, all_member: false,
   }]);
@@ -125,6 +133,48 @@ test('describeOptionCombos: รวมตามชุดค่า (รูปแ�
   ]);
   assert.equal(describeOptionCombos(rows), '11/2/1 × 2 (ครบมูลค่า, ครบมูลค่า อีกใบ) · 21/3/4 × 2 (1-31 DEC 2026) · 21/?/1 × 1 (โปรอื่น)');
   assert.equal(describeOptionCombos([]), '');
+});
+
+const cond = (id, extra = {}) => ({ sys_promotion_id: id, condition_rows: 1, value_a: '490.0000', cond_operator: '>=', ...extra });
+
+test('conditionAmountsByPromotion: ใช้เฉพาะโปรที่มีแถวเงื่อนไขเดียว + ">=" + ค่า > 0 · ที่เหลือไม่เดา (ไม่ส่งตัวเลข) พร้อมเหตุผล', () => {
+  const { amounts, reasons } = conditionAmountsByPromotion([
+    cond(306), cond(294, { value_a: '890.0000', cond_operator: '>= ' }), cond(285, { value_a: '1490' }), cond(305, { value_a: ' 65.5 ' }),
+    cond(10, { condition_rows: 2 }), cond(11, { cond_operator: '>' }), cond(12, { cond_operator: null }),
+    cond(13, { value_a: '0.0000' }), cond(14, { value_a: null }), cond(15, { value_a: 'abc' }), cond(16, { value_a: '-5' }), cond(null),
+  ]);
+  assert.deepEqual([...amounts], [[306, 490], [294, 890], [285, 1490], [305, 65.5]]);
+  assert.deepEqual([...reasons.keys()], [10, 11, 12, 13, 14, 15, 16], 'โปรที่ไม่มีรหัส (null) ข้ามเงียบ ๆ');
+  assert.match(reasons.get(10), /2 แถว/);
+  assert.match(reasons.get(11), /">"/);
+  assert.match(reasons.get(12), /"-"/);
+  for (const id of [13, 14, 15, 16]) assert.match(reasons.get(id), /VALUEA/);
+  assert.deepEqual(conditionAmountsByPromotion(undefined), { amounts: new Map(), reasons: new Map() });
+  assert.deepEqual(conditionAmountsByPromotion([]), { amounts: new Map(), reasons: new Map() });
+});
+
+test('แถวโปรได้ condition_amount จากรหัสโปร · โปรแถมที่ถูกตัดไม่ปนใน conditionInfo · ไม่มีแถวเงื่อนไข/หลายช่วง = null พร้อมเหตุผล · เปลี่ยนจำนวน = hash เปลี่ยน', () => {
+  const promo = (id, name, extra = {}) => raw({ sys_promotion_id: id, promo_name: name, sys_item_id: id * 10, sku: `S${id}`, ...extra });
+  const built = buildPromotionRows([
+    promo(296, 'VISTRA AUG2026', { wizard_id: 11 }),
+    promo(296, 'VISTRA AUG2026', { wizard_id: 11, sys_item_id: 2961, sku: 'S2961' }),
+    promo(307, '1-31 DEC 2026', { wizard_id: 21 }),
+    promo(308, 'หลายช่วง', { wizard_id: 12 }),
+    promo(309, 'ไม่มีแถวเงื่อนไข'),
+    promo(306, 'BMSs 490 free S00159', { wizard_id: 11, is_gift_promo: 1 }),
+  ], [cond(296, { value_a: '999.0000' }), cond(307, { value_a: '1.0000' }), cond(308, { condition_rows: 3 }), cond(306)]);
+  assert.deepEqual(built.rows.map(row => [row.sys_promotion_id, row.sku, row.condition_amount]), [[296, 'S296', 999], [296, 'S2961', 999], [307, 'S307', 1], [308, 'S308', null], [309, 'S309', null]]);
+  assert.deepEqual(built.conditionInfo.usable, [{ id: 296, name: 'VISTRA AUG2026', amount: 999 }, { id: 307, name: '1-31 DEC 2026', amount: 1 }]);
+  assert.deepEqual(built.conditionInfo.unusable.map(entry => [entry.id, entry.name]), [[308, 'หลายช่วง'], [309, 'ไม่มีแถวเงื่อนไข']]);
+  assert.match(built.conditionInfo.unusable[0].reason, /3 แถว/);
+  assert.equal(built.conditionInfo.unusable[1].reason, 'ไม่พบแถวใน PROCONDITIONVALUE');
+  assert.ok(!JSON.stringify(built.conditionInfo).includes('306'), 'โปรแถมที่ถูกตัด (306 · ค่า 490) ต้องไม่โผล่ในสรุป');
+  // ไม่ส่งเงื่อนไขมา (ยังไม่ได้ GRANT / Agent รุ่นเก่าเรียกแบบเดิม) = null ทุกแถว ไม่ error
+  assert.deepEqual(buildPromotionRows([raw()]).rows.map(row => row.condition_amount), [null]);
+  assert.deepEqual(buildPromotionRows([raw()], undefined).rows.map(row => row.condition_amount), [null]);
+  const hash = amount => promotionHash(buildPromotionRows([raw({ wizard_id: 11 })], [cond(7, { value_a: amount })]).rows, 0);
+  assert.notEqual(hash('490'), hash('590'), 'จำนวนเปลี่ยน → ชุดข้อมูลต่าง → Supabase รับชุดใหม่');
+  assert.equal(hash('490'), hash('490.0000'), 'รูปเลขต่างกันแต่ค่าเท่ากัน hash ต้องเท่าเดิม');
 });
 
 test('ตัดสินค้าที่ไม่ใช้งานและ DEPOSIT แล้วนับจำนวนให้ --dry-run · หน่วย NULL → 0 และนับแยก', () => {
@@ -374,16 +424,18 @@ function fakeSql(recordsets, log) {
   return { ConnectionPool, VarChar: length => ({ kind: 'VarChar', length }) };
 }
 
-test('การเชื่อมต่อ: ส่ง @today เป็น VarChar(10) ข้อความ YYYY-MM-DD ทั้งสองคำสั่ง · ปิด pool เมื่อพัง', async () => {
+test('การเชื่อมต่อ: ส่ง @today เป็น VarChar(10) ข้อความ YYYY-MM-DD ทั้งสามคำสั่ง · ปิด pool เมื่อพัง', async () => {
   const log = [];
   const config = loadPromotionConfig(env({ ...credentials, SUPABASE_SERVICE_KEY: 'k' }));
-  const source = createSource(config, fakeSql([[raw()], [{ skipped: '4' }]], log));
-  assert.deepEqual(await source.fetch('2026-12-01'), { items: [raw()], skipped: 4 });
+  const conditionRow = { sys_promotion_id: 7, condition_rows: 1, value_a: '490.0000', cond_operator: '>=' };
+  const source = createSource(config, fakeSql([[raw()], [{ skipped: '4' }], [conditionRow]], log));
+  assert.deepEqual(await source.fetch('2026-12-01'), { items: [raw()], skipped: 4, conditions: [conditionRow], conditionsDenied: false });
   const queries = log.filter(entry => entry.type === 'query');
-  assert.equal(queries.length, 2);
+  assert.equal(queries.length, 3);
   for (const query of queries) assert.deepEqual(query.inputs, [{ name: 'today', type: { kind: 'VarChar', length: 10 }, value: '2026-12-01' }]);
   assert.equal(queries[0].statement, PROMOTION_SQL);
   assert.equal(queries[1].statement, PROMOTION_SKIPPED_SQL);
+  assert.equal(queries[2].statement, PROMOTION_CONDITION_SQL);
   assert.equal(config.mssql.options.appName, 'anin-promotion-agent');
   assert.equal(config.mssql.requestTimeout, 60_000);
 
@@ -393,6 +445,45 @@ test('การเชื่อมต่อ: ส่ง @today เป็น VarCha
   broken.ConnectionPool.prototype.request = function () { const r = original.call(this); r.query = async () => { throw new Error('connection lost'); }; return r; };
   await assert.rejects(createSource(config, broken).fetch('2026-12-01'), /connection lost/);
   assert.ok(failLog.some(entry => entry.type === 'close'), 'ต้องปิด pool เพื่อต่อใหม่รอบหน้า');
+});
+
+// ตารางจำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE) ต้อง GRANT ให้ web_readonly ก่อน — ถ้ายังไม่ได้ GRANT ต้องข้ามเฉพาะส่วนนี้ ไม่ให้การซิงค์โปรทั้งรอบล้ม (เหตุการณ์ 2026-11-18 สอนว่าสิทธิ์ขาดตารางเดียวทำให้ทั้ง Agent ล้ม)
+function fakeSqlThirdQueryFails(error, log) {
+  const base = fakeSql([[raw()], [{ skipped: '2' }]], log);
+  const original = base.ConnectionPool.prototype.request;
+  base.ConnectionPool.prototype.request = function () {
+    const r = original.call(this);
+    const query = r.query;
+    r.query = async statement => {
+      if (statement === PROMOTION_CONDITION_SQL) { log.push({ type: 'query', statement }); throw error; }
+      return query(statement);
+    };
+    return r;
+  };
+  return base;
+}
+
+test('ยังไม่ได้ GRANT PROCONDITIONVALUE (SQL Server 229): ข้ามเฉพาะจำนวนที่เงื่อนไขกำหนด — โปรกับจำนวนโปรที่ข้ามยังซิงค์ได้ ไม่ปิด pool · ข้อผิดพลาดอื่นของคำสั่งนี้ยังล้มตามเดิม', async () => {
+  const config = loadPromotionConfig(env({ ...credentials, SUPABASE_SERVICE_KEY: 'k' }));
+  const denied = Object.assign(new Error("The SELECT permission was denied on the object 'PROCONDITIONVALUE', database 'X', schema 'dbo'."), { number: 229, code: 'EREQUEST' });
+  const log = [];
+  const result = await createSource(config, fakeSqlThirdQueryFails(denied, log)).fetch('2026-12-01');
+  assert.deepEqual(result, { items: [raw()], skipped: 2, conditions: [], conditionsDenied: true });
+  assert.ok(!log.some(entry => entry.type === 'close'), 'ปฏิเสธสิทธิ์ระดับคำสั่ง ไม่ใช่การเชื่อมต่อเสีย — ไม่ต้องปิด pool');
+  // ตรวจจากข้อความอย่างเดียวก็ได้ (driver บางรุ่นไม่ใส่ number)
+  const byMessage = await createSource(config, fakeSqlThirdQueryFails(new Error("The SELECT permission was denied on the object 'PROCONDITIONVALUE'"), [])).fetch('2026-12-01');
+  assert.equal(byMessage.conditionsDenied, true);
+  // ข้อผิดพลาดอื่น (timeout/เครือข่าย/ตารางไม่มี) ห้ามกลืน — ไม่งั้นข้อมูลจะกะพริบหายแล้วกลับมาโดยไม่มีใครรู้
+  const failLog = [];
+  await assert.rejects(createSource(config, fakeSqlThirdQueryFails(Object.assign(new Error('Timeout: Request failed to complete'), { number: undefined }), failLog)).fetch('2026-12-01'), /Timeout/);
+  assert.ok(failLog.some(entry => entry.type === 'close'), 'ข้อผิดพลาดอื่นต้องปิด pool เพื่อต่อใหม่รอบหน้า');
+  await assert.rejects(createSource(config, fakeSqlThirdQueryFails(Object.assign(new Error("Invalid object name 'PROCONDITIONVALUE'."), { number: 208 }), [])).fetch('2026-12-01'), /Invalid object name/);
+});
+
+test('isPermissionDenied: เฉพาะ 229 / ข้อความ "permission was denied" · ข้อผิดพลาดอื่น/ค่าว่างไม่ใช่', () => {
+  assert.equal(isPermissionDenied({ number: 229 }), true);
+  assert.equal(isPermissionDenied(new Error("The SELECT permission was denied on the object 'X'")), true);
+  for (const other of [{ number: 208 }, { number: 1205 }, new Error('connection lost'), null, undefined, {}, 'permission']) assert.equal(isPermissionDenied(other), false);
 });
 
 test('ตั้งค่า: ต้องมี MSSQL_* + SUPABASE_SERVICE_KEY (dry-run ไม่ต้องใช้คีย์)', () => {
@@ -408,6 +499,7 @@ test('--print-sql ใช้ได้โดยไม่มี credentials: หั
   assert.match(output, /^DECLARE @today varchar\(10\) = '\d{4}-\d{2}-\d{2}';/);
   assert.ok(output.includes(PROMOTION_SQL.trim()));
   assert.ok(output.includes(PROMOTION_SKIPPED_SQL.trim()));
+  assert.ok(output.includes(PROMOTION_CONDITION_SQL.trim()), 'ต้องพิมพ์คำสั่งที่สามด้วย — ผู้ใช้วางใน SSMS ตรวจสิทธิ์/ผลได้');
   assert.equal(sqlForSsms('2026-12-01').split('\n')[0], "DECLARE @today varchar(10) = '2026-12-01';");
   assert.match(execFileSync(process.execPath, ['promotion-agent.mjs', '--help'], { cwd: new URL('.', import.meta.url), encoding: 'utf8', env: { PATH: process.env.PATH } }), /08:05 Asia\/Bangkok/);
 });
@@ -438,6 +530,24 @@ test('สรุป --dry-run บอกรูปแบบโปรที่ใช
   const plain = describeDryRun({ ...buildPromotionRows([raw()]), skipped: 0 }, 'h');
   assert.doesNotMatch(plain, /ตัวอย่าง|แยกสาขา/);
   assert.match(plain, /คำนวณได้ 0\/1 .* ไม่มีระดับ 9\/ว่าง 1/);
+});
+
+test('สรุป --dry-run: บอกจำนวนที่เงื่อนไขกำหนดของแต่ละโปร + โปรที่ใช้ไม่ได้และเหตุผล · อ่านตารางไม่ได้ (ไม่มีสิทธิ์) = เตือนพร้อมคำสั่ง GRANT แทน', () => {
+  const rows = [
+    raw({ sys_promotion_id: 296, promo_name: 'VISTRA AUG2026', wizard_id: 11 }),
+    raw({ sys_promotion_id: 308, promo_name: 'หลายช่วง', wizard_id: 12, sys_item_id: 900, sku: 'R1' }),
+  ];
+  const built = buildPromotionRows(rows, [cond(296, { value_a: '999.0000' }), cond(308, { condition_rows: 3 })]);
+  const out = describeDryRun({ ...built, skipped: 0 }, 'h');
+  assert.match(out, /จำนวนที่เงื่อนไขกำหนด \(PROCONDITIONVALUE\.VALUEA[^)]*\): 296 VISTRA AUG2026 = 999/);
+  assert.match(out, /ใช้ไม่ได้ 1 โปร: 308 หลายช่วง \(มี 3 แถวเงื่อนไข/);
+  assert.doesNotMatch(out, /GRANT/);
+  const denied = describeDryRun({ ...buildPromotionRows(rows), skipped: 0, conditionsDenied: true }, 'h');
+  assert.match(denied, /อ่านตาราง PROCONDITIONVALUE ไม่ได้ \(ยังไม่มีสิทธิ์ SELECT\)/);
+  assert.match(denied, /GRANT SELECT ON dbo\.PROCONDITIONVALUE TO web_readonly;/);
+  assert.doesNotMatch(denied, /\(PROCONDITIONVALUE\.VALUEA|ใช้ไม่ได้ \d+ โปร/, 'อ่านไม่ได้ ไม่ควรสรุปเหมือนอ่านแล้วไม่เจอ');
+  // ผู้เรียกรุ่นเก่าที่ไม่ส่ง conditionInfo ก็ยังพิมพ์สรุปได้
+  assert.doesNotThrow(() => describeDryRun({ rows: built.rows, stats: built.stats, skipped: 0 }, 'h'));
 });
 
 test('สรุป --dry-run บอกโปรแถมที่ตัด (ชื่อ · จำนวนแถว) และคำอธิบายโปรที่ข้าม · ไม่มีโปรแถมก็ไม่มีบรรทัดนี้', () => {
@@ -476,6 +586,8 @@ test('รัน SQL จริงบน SQLite: ราคาโปรผูกถ
       CREATE TABLE ITEMUNIT (SYSITEMID INTEGER, SYSUNITID INTEGER);
       CREATE TABLE UNITNAME (SYSUNITID INTEGER, UNITNAME TEXT);
       CREATE TABLE ITEMPRICELEVEL (SYSITEMID INTEGER, SYSUNITID INTEGER, LEVELNO INTEGER, PRICE REAL, FMLPRICE TEXT);
+      -- ตารางเงื่อนไขของโปร (คอลัมน์จริงจากผล SSMS 2026-12-02) — PROFIXPRICE/VALUEB เป็นคอลัมน์ที่ Agent ต้องไม่อ่าน (ใส่ค่าเฝ้าระวัง 777.77 ไว้จับการรั่ว)
+      CREATE TABLE PROCONDITIONVALUE (SYSPROMOTIONID INTEGER, SYSCONDITIONNO INTEGER, VALUEA REAL, OPERATOR TEXT, VALUEB REAL, PROFIXPRICE REAL);
 
       INSERT INTO UNITNAME VALUES (10, 'ขวด'), (11, 'ลัง');
       INSERT INTO ITEMS VALUES
@@ -509,6 +621,10 @@ test('รัน SQL จริงบน SQLite: ราคาโปรผูกถ
         (100, 'I', 1, 1, 10), (100, 'I', 2, 1, 11), (100, 'I', 3, 2, 10), (100, 'I', 4, 3, 10), (100, 'I', 5, 6, 10), (100, 'I', 6, 7, 10),
         (101, 'L', 1, 0, 0), (102, 'I', 1, 1, 10), (103, 'I', 1, 1, 10), (105, 'G', 1, 0, 0), (106, 'I', 1, 1, 10), (107, 'I', 1, 2, 10);
       INSERT INTO PROSELECTITEMLIST VALUES (101, 1, 4, 10), (101, 1, 5, 99);
+      -- 100 = ครบ 490 (OPERATOR เป็น char(n) มีช่องว่างท้ายแบบ MSSQL) · 101 = สองช่วง (5 และ 10) · 102 หมดอายุแล้ว (SQL ต้องตัดออก) · 106 ตัวดำเนินการ '>' · 107 ค่า 0 · 103–105 ไม่มีแถวเงื่อนไข
+      INSERT INTO PROCONDITIONVALUE VALUES
+        (100, 1, 490, '>=  ', 0, 777.77), (101, 1, 5, '>=', 0, 777.77), (101, 2, 10, '>=', 0, 777.77),
+        (102, 1, 1, '>=', 0, 0), (106, 1, 3, '>', 0, 0), (107, 1, 0, '>=', 0, 0);
       -- ไม่ใส่ PROFREEITEM ให้โปรในชุดนี้: โปรที่มีของแถมถูกตัดทั้งโปร (ดูเทส "โปรที่มีของแถมทุกรูปแบบ" ด้านล่าง) ชุดนี้ตรวจราคา/หน่วย/ราคาทุน
     `);
     const forSqlite = sql => {
@@ -519,6 +635,7 @@ test('รัน SQL จริงบน SQLite: ราคาโปรผูกถ
     const params = { today: '2026-12-10' };
     const rawRows = db.prepare(forSqlite(PROMOTION_SQL)).all(params).map(row => ({ ...row }));
     const skipped = Number(db.prepare(forSqlite(PROMOTION_SKIPPED_SQL)).get(params).skipped);
+    const conditionRows = db.prepare(forSqlite(PROMOTION_CONDITION_SQL)).all(params).map(row => ({ ...row }));
 
     assert.equal(skipped, 2, 'ทั้งร้าน (A) + กลุ่มสินค้า (G) — โปรหมดอายุ/ปิดใช้งานไม่นับ');
     assert.equal(rawRows.length, 10);
@@ -551,6 +668,15 @@ test('รัน SQL จริงบน SQLite: ราคาโปรผูกถ
     assert.deepEqual(built.rows.map(row => [row.sys_promotion_id, row.opt_condition_value, row.opt_discount_item]), [
       [100, 3, 4], [100, 3, 4], [100, 3, 4], [100, 3, 4], [101, 2, null], [101, 2, null], [106, 3, 4], [107, null, null],
     ]);
+    // จำนวนที่เงื่อนไขกำหนด: SQL รวมเป็นแถวเดียวต่อโปรที่ยังใช้งาน (102 หมดอายุไม่มา) · OPERATOR ถูก RTRIM
+    assert.deepEqual(conditionRows.map(row => [row.sys_promotion_id, row.condition_rows, Number(row.value_a), row.cond_operator]).sort((a, b) => a[0] - b[0]),
+      [[100, 1, 490, '>='], [101, 2, 5, '>='], [106, 1, 3, '>'], [107, 1, 0, '>=']]);
+    const withConditions = buildPromotionRows(rawRows, conditionRows);
+    assert.deepEqual(withConditions.rows.map(row => [row.sys_promotion_id, row.condition_amount]), [
+      [100, 490], [100, 490], [100, 490], [100, 490], [101, null], [101, null], [106, null], [107, null],
+    ], '490 ใช้ได้ · สองช่วง/ตัวดำเนินการ ">"/ค่า 0 ไม่เดา');
+    assert.deepEqual(withConditions.conditionInfo.usable, [{ id: 100, name: 'โปรปกติ', amount: 490 }]);
+    assert.ok(!JSON.stringify([conditionRows, withConditions.rows]).includes('777.77'), 'คอลัมน์ผลลัพธ์ของ PROCONDITIONVALUE (PROFIXPRICE) ต้องไม่หลุดออกมา');
     assert.deepEqual(built.samples, [
       { sku: '600309', unit: 'ลัง', level0: '6000', formula: '-10%', price: 5400 },
       { sku: '600310', unit: 'ขวด', level0: '100', formula: '+20', price: 120 },
@@ -674,10 +800,10 @@ test('ตารางที่ SQL ของ Agent อ่าน ต้องอ�
   const { readFile } = await import('node:fs/promises');
   const doc = await readFile(new URL('./docs/mssql-readonly-grants.md', import.meta.url), 'utf8');
   const tables = new Set();
-  for (const statement of [PROMOTION_SQL, PROMOTION_SKIPPED_SQL]) {
+  for (const statement of [PROMOTION_SQL, PROMOTION_SKIPPED_SQL, PROMOTION_CONDITION_SQL]) {
     for (const match of statement.matchAll(/\b(?:FROM|JOIN)\s+([A-Z_]+)\b/g)) tables.add(match[1]);
   }
-  assert.deepEqual([...tables].sort(), ['ITEMPRICELEVEL', 'ITEMS', 'ITEMUNIT', 'PROFREEITEM', 'PROMOTION', 'PROSELECTITEM', 'PROSELECTITEMLIST', 'UNITNAME']);
+  assert.deepEqual([...tables].sort(), ['ITEMPRICELEVEL', 'ITEMS', 'ITEMUNIT', 'PROCONDITIONVALUE', 'PROFREEITEM', 'PROMOTION', 'PROSELECTITEM', 'PROSELECTITEMLIST', 'UNITNAME']);
   const levelRow = doc.split('\n').find(line => line.startsWith('| `ITEMPRICELEVEL` |'));
   assert.match(levelRow, /Promotion อ่านเฉพาะระดับ 0 และ 9/, 'ต้องบันทึกในเอกสารว่า Promotion อ่านระดับไหน (ระดับ 4 = ทุน)');
   for (const table of tables) {
@@ -688,7 +814,7 @@ test('ตารางที่ SQL ของ Agent อ่าน ต้องอ�
     assert.match(doc, new RegExp(`\\('${table}','[^']*Promotion`), `${table}: ไม่อยู่ใน query ตรวจสิทธิ์ (ติดป้าย Promotion)`);
     assert.match(doc, new RegExp(`GRANT SELECT ON dbo\\.${table}\\s+TO web_readonly;`), `${table}: ไม่มีบรรทัด GRANT`);
   }
-  assert.match(doc, /ไม่ซ้ำกัน \*\*18 ตาราง\*\*/);
+  assert.match(doc, /ไม่ซ้ำกัน \*\*19 ตาราง\*\*/);
 });
 
 test('ไฟล์ .bat เป็น CRLF ตาม .gitattributes และเรียก Agent ถูกตัว', async () => {
