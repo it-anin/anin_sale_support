@@ -95,7 +95,7 @@ test('wizardName: 6 แบบที่ R17 ถอดรหัสได้ · อ
   assert.equal(wizardName(undefined), '');
 });
 
-test('describeCondition: ข้อความเงื่อนไขของโปรที่ผู้ใช้ยืนยันแล้ว (21/3/4 = "ได้ส่วนลดทุกชิ้น" · 11/2/1 = "ทุกๆ x บาท") · ชุดค่าอื่น/ข้อมูลไม่ครบ = ว่าง ไม่เดา ไม่แสดงเลขดิบ', () => {
+test('describeCondition: ข้อความเงื่อนไขของโปรที่ผู้ใช้ยืนยันแล้ว (21/3/4 = "ได้ส่วนลดทุกชิ้น" · 11/2/1 = "ซื้อครบ x บาท") · ชุดค่าอื่น/ข้อมูลไม่ครบ = ว่าง ไม่เดา ไม่แสดงเลขดิบ', () => {
   assert.equal(describeCondition(21, 3, 4), 'ได้ส่วนลดทุกชิ้น', 'โปร 1-31 DEC 2026');
   assert.equal(describeCondition(21, 3, 4, 1), 'ได้ส่วนลดทุกชิ้น', 'จำนวนที่เงื่อนไขกำหนด (1 ชิ้น) ไม่ปนในข้อความนี้');
   // จับคู่ทั้งสามค่าพร้อมกัน — เปลี่ยนค่าใดค่าหนึ่งแล้วต้องไม่ได้ข้อความ (ยังไม่รู้ว่าเลขตัวไหนคุมข้อความไหน)
@@ -111,14 +111,14 @@ test('describeCondition: ข้อความเงื่อนไขของ�
   assert.doesNotMatch(describeCondition(21, 3, 4), /\d/, 'ข้อความต้องไม่มีเลขดิบของตัวเลือก');
 });
 
-test('describeCondition 11/2/1 "ทุกๆ x บาท": x มาจากจำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA) · คั่นหลักพัน · ทศนิยมเฉพาะที่มี · ไม่มี/ไม่ใช่ตัวเลข/ไม่เกิน 0 = ไม่แสดงเลย', () => {
-  assert.equal(describeCondition(11, 2, 1, 490), 'ทุกๆ 490 บาท', 'BMSs 490 free S00159');
-  assert.equal(describeCondition(11, 2, 1, 890), 'ทุกๆ 890 บาท', 'NU890FREEGIFT');
-  assert.equal(describeCondition(11, 2, 1, 999), 'ทุกๆ 999 บาท', 'VISTRA AUG2026');
-  assert.equal(describeCondition(11, 2, 1, 1490), 'ทุกๆ 1,490 บาท', 'ABBOTT G0016 FREE@1490');
-  assert.equal(describeCondition(11, 2, 1, 65.5), 'ทุกๆ 65.50 บาท');
-  assert.equal(describeCondition(11, 2, 1, 490.0), 'ทุกๆ 490 บาท', '490.0 ไม่ขึ้นทศนิยม');
-  // ไม่มีจำนวน = ไม่เดา และไม่ปล่อย "ทุกๆ  บาท" / "ทุกๆ NaN บาท"
+test('describeCondition 11/2/1 "ซื้อครบ x บาท": x มาจากจำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA) · คั่นหลักพัน · ทศนิยมเฉพาะที่มี · ไม่มี/ไม่ใช่ตัวเลข/ไม่เกิน 0 = ไม่แสดงเลย', () => {
+  assert.equal(describeCondition(11, 2, 1, 490), 'ซื้อครบ 490 บาท', 'BMSs 490 free S00159');
+  assert.equal(describeCondition(11, 2, 1, 890), 'ซื้อครบ 890 บาท', 'NU890FREEGIFT');
+  assert.equal(describeCondition(11, 2, 1, 999), 'ซื้อครบ 999 บาท', 'VISTRA AUG2026');
+  assert.equal(describeCondition(11, 2, 1, 1490), 'ซื้อครบ 1,490 บาท', 'ABBOTT G0016 FREE@1490');
+  assert.equal(describeCondition(11, 2, 1, 65.5), 'ซื้อครบ 65.50 บาท');
+  assert.equal(describeCondition(11, 2, 1, 490.0), 'ซื้อครบ 490 บาท', '490.0 ไม่ขึ้นทศนิยม');
+  // ไม่มีจำนวน = ไม่เดา และไม่ปล่อย "ซื้อครบ  บาท" / "ซื้อครบ NaN บาท"
   for (const bad of [null, undefined, 0, -5, NaN, Infinity, '490', {}]) assert.equal(describeCondition(11, 2, 1, bad), '', `amount = ${String(bad)}`);
   assert.equal(describeCondition(11, 2, 1), '');
   for (const text of [describeCondition(11, 2, 1, 490), describeCondition(11, 2, 1, 1490)]) assert.doesNotMatch(text, /\{amount\}|undefined|NaN/);
@@ -136,7 +136,7 @@ test('groupItems: กลุ่มโปรมี condition ตามชุดต
     item({ sys_promotion_id: 309, promo_name: 'ยังไม่ซิงค์ตัวเลือก', wizard_id: 21, priority_no: 207, sys_item_id: 4, sku: 'D4' }), // opt_* เป็น null
   ];
   const conditions = groups => groups.map(group => [group.id, group.condition]);
-  const expected = [[296, 'ทุกๆ 999 บาท'], [307, 'ได้ส่วนลดทุกชิ้น'], [297, ''], [308, ''], [309, '']];
+  const expected = [[296, 'ซื้อครบ 999 บาท'], [307, 'ได้ส่วนลดทุกชิ้น'], [297, ''], [308, ''], [309, '']];
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', '', 0, { includeUnpriced: false })), expected);
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', '', 0)), expected, 'แสดงแถวไร้ราคาด้วยก็เหมือนกัน');
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', 'Tiger', 0)), [[307, 'ได้ส่วนลดทุกชิ้น']], 'คำค้นไม่ทำให้ข้อความเปลี่ยน');
