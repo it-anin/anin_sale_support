@@ -317,7 +317,10 @@ $$;
 revoke all on function public.request_promotion_refresh() from public, anon, authenticated;
 grant execute on function public.request_promotion_refresh() to anon, authenticated;
 
--- จำนวนแถวที่อยู่ในช่วงวันนี้และยังไม่เคยรับทราบ (จุดแดงที่ปุ่ม Promotion)
+-- จำนวนแถวที่อยู่ในช่วงวันนี้ "และปริ้นป้ายได้" (มีราคาโปรหรือข้อความโปร) และยังไม่เคยรับทราบ (จุดแดงที่ปุ่ม Promotion)
+-- แถวที่ไม่มีราคาโปร/ข้อความโปรไม่นับ (2026-12-02): โปรแบบ "ซื้อครบ…" ลิสต์สินค้า "นับตามเงื่อนไข" ทั้งชุดแม้ลดราคาจริงแค่บางรายการ
+-- แถวพวกนั้นหน้าเว็บซ่อนไว้ตั้งต้นและพิมพ์ป้ายไม่ได้ — ถ้านับด้วย จุดแดง/"(N ใหม่)" จะโตเป็นสิบ ๆ ทั้งที่ตารางไม่เห็นอะไรใหม่
+-- เงื่อนไขต้องตรงกับ canPrint() ใน promotionRows.ts · แถวที่เพิ่งได้ราคาโปรภายหลัง notify_at ขยับ (ดู sync_promotion_items) จึงกลับมานับเอง
 -- "วันนี้" = วันที่เวลาไทยของฐานข้อมูล ไม่ขึ้นกับนาฬิกาเครื่องผู้ใช้ · p_today มีไว้ให้เทสทดสอบขอบเขตวัน
 -- (PGlite fake now() ไม่ได้) เว็บไม่ส่งค่านี้ · รหัสโปรไฟล์ที่ไม่รู้จัก = นับเสมือนไม่เคยรับทราบอะไร
 create or replace function public.promotion_unread_count(p_profile text, p_today date default null)
@@ -326,6 +329,7 @@ returns integer language sql stable security invoker set search_path = '' as $$
     from public.promotion_items i
    where i.beg_date <= coalesce(p_today, (now() at time zone 'Asia/Bangkok')::date)
      and i.end_date >= coalesce(p_today, (now() at time zone 'Asia/Bangkok')::date)
+     and (i.promo_price is not null or nullif(btrim(i.promo_text), '') is not null)
      and i.notify_at > coalesce(
            (select s.last_seen_at from public.promotion_seen s where s.profile_id = upper(btrim(coalesce(p_profile, '')))),
            '1970-01-01T00:00:00Z'::timestamptz);

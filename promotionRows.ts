@@ -210,6 +210,13 @@ export interface PromotionGroup {
   priority: number | null;
   rows: PromotionItem[];
   newCount: number;
+  /** แถวของโปรนี้ที่อยู่ในช่วงวัน+ตรงคำค้น แต่ถูกซ่อนเพราะไม่มีราคาโปร/ข้อความโปร (เมื่อ includeUnpriced = false) */
+  hiddenCount: number;
+}
+
+export interface GroupOptions {
+  /** false = ซ่อนแถวที่ปริ้นไม่ได้ (ไม่มีราคาโปรและข้อความโปร) แล้วนับไว้ใน hiddenCount · ค่าเริ่มต้น true (แสดงทุกแถว) */
+  includeUnpriced?: boolean;
 }
 
 const compareNullsLast = (a: number | null, b: number | null) =>
@@ -220,27 +227,54 @@ const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * เฉพาะแถวที่อยู่ในช่วงโปรวันนี้ + ตรงคำค้น แล้วจัดกลุ่มตามโปร
  * เรียงกลุ่มตามความสำคัญ (PRIORITYNO ต่ำ = มาก่อน · ไม่มีค่า = ท้ายสุด) แล้วรหัสโปร · แถวในกลุ่มเรียงตาม SKU
  * โปรที่หมดวันแล้ว (end_date < วันนี้) และโปรที่ยังไม่ถึงวันเริ่มไม่ปรากฏ — เรียกซ้ำเมื่อวันเปลี่ยนก็พอ ไม่ต้องดึงข้อมูลใหม่
+ * includeUnpriced = false: ซ่อนแถวที่ไม่มีราคาโปร/ข้อความโปร (ผู้ใช้เลือก 2026-12-02 — ฝ่ายขายยืนยันว่าโปรแถมลดจริงแค่บาง SKU
+ *   แต่ ProMaxx ลิสต์สินค้าที่ "นับตามเงื่อนไข" ทั้งหมด) · กลุ่มที่ไม่เหลือแถวให้เห็นเลยไม่ถูกสร้าง แต่ hiddenCount ของกลุ่มที่เหลือบอกจำนวนที่ซ่อน
  */
-export function groupItems(items: PromotionItem[], today: string, query: string, seenMs: number): PromotionGroup[] {
+export function groupItems(items: PromotionItem[], today: string, query: string, seenMs: number, options: GroupOptions = {}): PromotionGroup[] {
+  const includeUnpriced = options.includeUnpriced ?? true;
   const byPromotion = new Map<number, PromotionGroup>();
+  const hidden = new Map<number, number>();
   for (const item of items) {
     if (!isInRange(item, today) || !matchesQuery(item, query)) continue;
+    if (!includeUnpriced && !canPrint(item)) {
+      hidden.set(item.sys_promotion_id, (hidden.get(item.sys_promotion_id) ?? 0) + 1);
+      continue;
+    }
     let group = byPromotion.get(item.sys_promotion_id);
     if (!group) {
       group = {
         id: item.sys_promotion_id, code: item.promo_code, name: item.promo_name, wizardId: item.wizard_id,
-        begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0,
+        begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0, hiddenCount: 0,
       };
       byPromotion.set(item.sys_promotion_id, group);
     }
     group.rows.push(item);
-    if (isNewItem(item, seenMs)) group.newCount++;
+    // "ใหม่" นับเฉพาะแถวที่ปริ้นได้ — ตรงกับ promotion_unread_count ฝั่ง SQL (จุดแดง / "(N ใหม่)" / ป้าย NEW ต้องเล่าเรื่องเดียวกัน)
+    if (canPrint(item) && isNewItem(item, seenMs)) group.newCount++;
   }
   const groups = [...byPromotion.values()];
   for (const group of groups) {
     group.rows.sort((a, b) => compareText(a.sku, b.sku) || a.sys_item_id - b.sys_item_id || a.sys_unit_id - b.sys_unit_id);
+    group.hiddenCount = hidden.get(group.id) ?? 0;
   }
   return groups.sort((a, b) => compareNullsLast(a.priority, b.priority) || a.id - b.id);
+}
+
+export interface UnpricedCount { rows: number; promotions: number }
+
+/**
+ * แถวที่อยู่ในช่วงวันนี้ + ตรงคำค้น แต่ปริ้นไม่ได้ (ไม่มีราคาโปรและข้อความโปร) — ใช้บอกจำนวนที่ซ่อน/แสดงที่แถบเครื่องมือ
+ * นับรวมโปรที่ไม่เหลือแถวให้เห็นเลยด้วย (groupItems ไม่สร้างกลุ่มให้โปรเหล่านั้น)
+ */
+export function countUnpriced(items: PromotionItem[], today: string, query: string): UnpricedCount {
+  const promotions = new Set<number>();
+  let rows = 0;
+  for (const item of items) {
+    if (!isInRange(item, today) || !matchesQuery(item, query) || canPrint(item)) continue;
+    rows++;
+    promotions.add(item.sys_promotion_id);
+  }
+  return { rows, promotions: promotions.size };
 }
 
 export interface PromotionSummary { promotions: number; rows: number; printable: number; fresh: number }
