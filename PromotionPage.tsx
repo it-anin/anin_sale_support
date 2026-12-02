@@ -258,7 +258,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                     <th className="promo-col-sku">SKU</th>
                     <th className="promo-col-name">NAME</th>
                     <th className="promo-col-price">Price</th>
-                    <th className="promo-col-promo">Promotion</th>
+                    <th className="promo-col-promo" title="ราคาโปร = ราคาระดับ 9 (FMLPRICE) ใน ProMaxx">Promotion</th>
                     <th className="promo-col-qty">จำนวนป้าย</th>
                     <th className="promo-col-act">ปริ้น</th>
                   </tr>
@@ -321,7 +321,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                               <td className="promo-col-promo">
                                 {promo.kind === 'price' && <span className="promo-chip promo-chip--price">฿{formatMoney(promo.price).text}</span>}
                                 {promo.kind === 'text' && <span className="promo-chip promo-chip--text" title={promo.text}>{promo.text}</span>}
-                                {promo.kind === 'none' && <span className="promo-chip promo-chip--none" title={facts || 'ยังไม่มีราคาหรือข้อความโปรจาก ProMaxx'}>ยังไม่มีราคาโปร</span>}
+                                {promo.kind === 'none' && <span className="promo-chip promo-chip--none" title={facts || 'ไม่มีราคาระดับ 9 ของสินค้า/หน่วยนี้ใน ProMaxx'}>ยังไม่มีราคาโปร</span>}
                               </td>
                               <td className="promo-col-qty">
                                 <span className="promo-qty">
@@ -338,7 +338,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
                                 <button type="button" className="promo-icon-btn" title="ดูตัวอย่างป้าย" aria-label={`ดูตัวอย่างป้าย ${row.sku}`}
                                   onClick={() => setPreview(row)}>🔍</button>
                                 <button type="button" className="promo-icon-btn promo-icon-btn--print"
-                                  title={printable ? `พิมพ์ป้าย ${qty} ใบ` : 'ยังไม่มีราคาหรือข้อความโปร — พิมพ์ไม่ได้'}
+                                  title={printable ? `พิมพ์ป้าย ${qty} ใบ` : 'ไม่มีราคาระดับ 9 หรือข้อความโปร — พิมพ์ไม่ได้'}
                                   aria-label={`พิมพ์ป้าย ${row.sku}`} disabled={!printable} onClick={() => printRow(row)}>🖨️</button>
                               </td>
                             </tr>
@@ -369,7 +369,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
               <ul className="promo-preview-notes">
                 <li>ช่วงโปร {formatPromoRange(preview.beg_date, preview.end_date)} · {preview.promo_name ?? preview.promo_code ?? ''}</li>
                 {itemWarnings(preview).map(w => <li key={w.code} className={w.level === 'warn' ? 'is-warn' : undefined}>{w.level === 'warn' ? '⚠️' : 'ℹ️'} {w.text}</li>)}
-                {!canPrint(preview) && <li className="is-warn">⚠️ ยังไม่มีราคาหรือข้อความโปร — พิมพ์ไม่ได้{describeFacts(preview) ? ` (ProMaxx: ${describeFacts(preview)})` : ''}</li>}
+                {!canPrint(preview) && <li className="is-warn">⚠️ ไม่มีราคาระดับ 9 ของสินค้า/หน่วยนี้ใน ProMaxx (และไม่มีข้อความโปร) — พิมพ์ไม่ได้{describeFacts(preview) ? ` (ProMaxx: ${describeFacts(preview)})` : ''}</li>}
               </ul>
             </div>
             <div className="modal-footer">
