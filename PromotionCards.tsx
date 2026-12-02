@@ -89,6 +89,7 @@ export function PromotionCard({ group, today, matchCount, selection, generateBar
           {group.newCount > 0 && <span className="promo-badge-new">NEW {group.newCount}</span>}
         </div>
         {kind && <div className="promo-card-kind">{kind}</div>}
+        {group.condition && <div className="promo-card-cond">{group.condition}</div>}
         {group.code && group.name && group.code !== group.name && <div className="promo-card-code">{group.code}</div>}
         <div className="promo-card-meta">
           <CalendarIcon />

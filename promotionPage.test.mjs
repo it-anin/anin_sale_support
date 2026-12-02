@@ -69,3 +69,14 @@ test('ไทล์ป้าย: เลือกด้วยคีย์บอร
   assert.match(cardsSource, /role="button"[\s\S]{0,40}tabIndex=\{0\}/);
   assert.match(cardsSource, /event\.key === 'Enter' \|\| event\.key === ' '/);
 });
+
+test('หน้า Promotion: ไม่มีโน้ต "โปรโมชั่นที่ไม่แสดง" และไม่มีข้อความแนะนำ "แตะที่ภาพป้ายเพื่อเลือก" บนหัวโปร (ผู้ใช้สั่งเอาออก 2026-12-02) · CSS ของสองข้อความนั้นถูกลบด้วย', () => {
+  const code = pageSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /ไม่แสดงในหน้านี้|แตะที่ภาพป้ายเพื่อเลือก|promo-note|promo-detail-tip|skippedPromotions/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /promo-note|promo-detail-tip/);
+});
+
+test('การ์ดโปร: บรรทัดเงื่อนไข (group.condition) อยู่ถัดจากบรรทัดชนิดโปร (ซื้อสินค้า …) และแสดงเมื่อมีข้อความเท่านั้น', () => {
+  assert.match(cardsSource, /\{kind && <div className="promo-card-kind">\{kind\}<\/div>\}\s*\{group\.condition && <div className="promo-card-cond">\{group\.condition\}<\/div>\}/);
+  assert.match(css, /\.promo-page \.promo-card-cond\s*\{/);
+});

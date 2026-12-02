@@ -18,11 +18,6 @@
   font: 400 13px/1.7 'Noto Sans Thai', sans-serif;
 }
 .promo-page .promo-state strong { color: #2d6cad; font-size: 15px; }
-.promo-page .promo-note {
-  margin: 0 auto 1rem; padding: 9px 14px; max-width: 1100px;
-  background: #eaf3fc; border: 1px solid #cfe0f2; border-radius: 10px; color: #2d5c8a;
-  font: 400 12.5px/1.6 'Noto Sans Thai', sans-serif;
-}
 .promo-page .promo-error {
   margin: 0 0 .8rem; padding: 9px 14px; background: #fdf1ef; border: 1px solid #f3d8d3; border-radius: 10px;
   color: #b04a3a; font: 600 13px/1.5 'Noto Sans Thai', sans-serif;
@@ -114,6 +109,8 @@
 .promo-page .promo-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .promo-page .promo-card-name { margin: 0; font: 800 22px/1.2 'Outfit', 'Noto Sans Thai', sans-serif; letter-spacing: normal; color: var(--promo-nv); overflow-wrap: anywhere; }
 .promo-page .promo-card-kind { font: 400 12px/1.5 'Noto Sans Thai', sans-serif; color: #7a8da3; }
+/* เงื่อนไขของโปร (เช่น "ได้ส่วนลดทุกชิ้น") — อยู่ถัดจากชื่อรูปแบบโปร เข้มกว่าเล็กน้อยเพราะเป็นข้อมูลที่ต้องอ่านก่อนเลือกป้าย */
+.promo-page .promo-card-cond { margin-top: -4px; font: 600 12.5px/1.5 'Noto Sans Thai', sans-serif; color: #2d6cad; }
 .promo-page .promo-card-code { font: 500 11.5px 'Outfit', sans-serif; color: #7a8da3; }
 .promo-page .promo-card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 400 13px 'Noto Sans Thai', sans-serif; color: #4a6178; }
 .promo-page .promo-card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; padding-top: 10px; border-top: 1px dashed #cfe0f2; }
@@ -141,10 +138,6 @@
 .promo-page .promo-detail-name { margin-bottom: 6px; font: 800 24px/1.2 'Outfit', 'Noto Sans Thai', sans-serif; color: var(--promo-nv); overflow-wrap: anywhere; }
 .promo-page .promo-detail-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 400 12.5px 'Noto Sans Thai', sans-serif; color: #4a6178; }
 .promo-page .promo-detail-range { display: inline-flex; align-items: center; gap: 6px; }
-.promo-page .promo-detail-tip {
-  padding: 7px 12px; border: 1px dashed #ffb066; border-radius: 10px; background: #fff6ec; color: #a35f00;
-  font: 400 12.5px/1.6 'Noto Sans Thai', sans-serif;
-}
 .promo-page .promo-detail-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .promo-page .promo-itemsearch { flex: 0 1 260px; max-width: 260px; margin: 0; }
 .promo-page .promo-itemsearch .search-input-premium { padding-top: 9px; padding-bottom: 9px; font-size: 14px; }

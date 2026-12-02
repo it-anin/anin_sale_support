@@ -268,7 +268,6 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
               )}
             </div>
           </div>
-          <div className="promo-detail-tip">👆 แตะที่ภาพป้ายเพื่อเลือก · ตัวเลขใต้ป้าย = จำนวนที่จะพิมพ์</div>
         </div>
 
         <div className="promo-detail-tools">
@@ -425,12 +424,6 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
 
         {available === true && items && !neverSynced && (
           <>
-            {promotion.skippedPromotions > 0 && (
-              <div className="promo-note" role="note">
-                ℹ️ มี {promotion.skippedPromotions.toLocaleString()} โปรโมชั่นที่ไม่แสดงในหน้านี้ — โปรแบบ “ทั้งร้าน / กลุ่มสินค้า” ที่ไม่ระบุสินค้าเจาะจง และโปรแบบ “แถมสินค้า” (เช่น ซื้อครบมูลค่า แถมสินค้า, ซื้อ 1 แถม 1) ที่ไม่ใช้ป้ายราคา (ดูได้ใน ProMaxx)
-              </div>
-            )}
-
             {openGroup ? renderDetail(openGroup) : renderOverview()}
 
             {/* แถบพิมพ์ติดล่าง: ในหน้าโปรแสดงตลอด · หน้าการ์ดแสดงเมื่อมีของในตะกร้า (ตะกร้าจำข้ามโปร) */}

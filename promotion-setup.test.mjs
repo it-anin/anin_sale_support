@@ -138,6 +138,74 @@ test('ซิงค์แบบ delta: ครั้งแรกไม่ใหม
   } finally { await db.close(); }
 });
 
+test('ตัวเลือกของโปร (opt_condition_value / opt_discount_item): เก็บเลขดิบและเห็นผ่าน view · เปลี่ยนค่าแล้วเว็บได้ชุดใหม่ (data_version เพิ่ม) แต่ไม่รีเซ็ต notify_at (ไม่ขึ้นจุดแดง) · Agent รุ่นเก่าที่ไม่ส่งคีย์ = NULL', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const live = { beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null };
+    const plain = row({ ...live }); // ไม่มีคีย์ opt_* เหมือนที่ Agent รุ่นก่อนส่ง
+    const withOptions = row({ ...live, sys_item_id: 11, sku: '100002', opt_condition_value: 3, opt_discount_item: 4 });
+    await as(db, 'service_role', () => syncRows(db, [plain, withOptions]));
+    await as(db, 'anon', async () => {
+      const seen = (await db.query('select sku, opt_condition_value, opt_discount_item from public.v_promotion_items order by sku')).rows;
+      assert.deepEqual(seen, [
+        { sku: '100001', opt_condition_value: null, opt_discount_item: null },
+        { sku: '100002', opt_condition_value: 3, opt_discount_item: 4 },
+      ]);
+    });
+
+    const notifyBefore = (await items(db)).map(r => r.notify_at.toISOString());
+    const versionBefore = Number((await status(db)).data_version);
+    // Agent รุ่นใหม่เริ่มส่งค่าของแถวแรก และเจ้าของโปรแก้ตัวเลือกของแถวที่สอง (4 → 1)
+    const next = [{ ...plain, opt_condition_value: 3, opt_discount_item: 4 }, { ...withOptions, opt_discount_item: 1 }];
+    await as(db, 'service_role', () => syncRows(db, next));
+    const after = await items(db);
+    assert.deepEqual(after.map(r => [r.opt_condition_value, r.opt_discount_item]), [[3, 4], [3, 1]]);
+    assert.equal(Number((await status(db)).data_version), versionBefore + 1, 'ข้อมูลเปลี่ยน → เว็บต้องโหลดรายการใหม่เพื่อเห็นข้อความเงื่อนไขใหม่');
+    assert.deepEqual(after.map(r => r.notify_at.toISOString()), notifyBefore, 'ข้อความเงื่อนไขไม่กระทบป้าย → ห้ามรีเซ็ต notify_at (จุดแดง/NEW ต้องไม่ขึ้น)');
+    assert.equal(await scalar(db, 'select public.promotion_unread_count($1, $2::date)', ['SRC', t]), 0);
+
+    // ส่งชุดเดิมซ้ำ = ไม่เปลี่ยนอะไร
+    await as(db, 'service_role', () => syncRows(db, next));
+    assert.equal(Number((await status(db)).data_version), versionBefore + 1);
+    // ค่าถูกล้างใน ProMaxx (เป็น NULL) → ล้างตามจริง ไม่ค้างค่าเก่า
+    await as(db, 'service_role', () => syncRows(db, [plain, { ...withOptions, opt_condition_value: null, opt_discount_item: null }]));
+    assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item]), [[null, null], [null, null]]);
+  } finally { await db.close(); }
+});
+
+test('อัปเกรดฐานข้อมูลเดิม (ตารางไม่มีคอลัมน์ opt_* และ promotion_parse_rows คืนชุดคอลัมน์เก่า): รันไฟล์ซ้ำเติมให้ได้โดยข้อมูลเดิมไม่หาย', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const original = row({ beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null });
+    await as(db, 'service_role', () => syncRows(db, [original]));
+    // ย้อนกลับเป็นสภาพก่อนเพิ่มคอลัมน์: view → คอลัมน์ → ฟังก์ชันที่คืนชุดคอลัมน์ต่างจากของใหม่
+    // (ถ้าไฟล์ใช้ `create or replace function` บนฟังก์ชันที่คืนคอลัมน์ต่างกัน Postgres จะตอบ "cannot change return type of existing function")
+    await db.exec(`
+      drop view public.v_promotion_items;
+      alter table public.promotion_items drop column opt_condition_value, drop column opt_discount_item;
+      drop function public.promotion_parse_rows(jsonb);
+      create function public.promotion_parse_rows(p_rows jsonb) returns table (sys_promotion_id bigint)
+        language sql immutable set search_path = '' as $$ select null::bigint where false $$;
+    `);
+    await db.exec(setupSql);
+    const columns = (await db.query(`select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = 'promotion_items' and column_name in ('opt_condition_value', 'opt_discount_item') order by 1`)).rows;
+    assert.deepEqual(columns.map(r => r.column_name), ['opt_condition_value', 'opt_discount_item']);
+    assert.equal((await items(db)).length, 1, 'แถวเดิมต้องอยู่ครบ');
+    await as(db, 'anon', async () => {
+      assert.deepEqual((await db.query('select opt_condition_value, opt_discount_item from public.v_promotion_items')).rows, [{ opt_condition_value: null, opt_discount_item: null }]);
+    });
+    const dup = await db.query("select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'promotion_parse_rows'");
+    assert.equal(dup.rows[0].n, 1);
+    await as(db, 'anon', () => assert.rejects(db.query("select * from public.promotion_parse_rows('[]'::jsonb)"), /permission denied/));
+    // ซิงค์รอบถัดไปของ Agent รุ่นใหม่เขียนค่าลงคอลัมน์ที่เพิ่งเติมได้
+    await as(db, 'service_role', () => syncRows(db, [{ ...original, opt_condition_value: 3, opt_discount_item: 4 }]));
+    assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item]), [[3, 4]]);
+  } finally { await db.close(); }
+});
+
 test('ลบแถวที่หายไป · ชุดว่างส่งได้ · ตารางว่างแล้วโปรใหม่ต้อง "ใหม่" (seed epoch เฉพาะ data_version = 0)', async () => {
   const db = await createDb();
   try {

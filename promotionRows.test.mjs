@@ -9,7 +9,7 @@ const tsPath = fileURLToPath(new URL('./promotionRows.ts', import.meta.url));
 const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
 const rows = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const {
-  bangkokToday, isInRange, isNewItem, promotionKey, daysLeft, describeDaysLeft, formatPromoRange, formatMoney, wizardName,
+  bangkokToday, isInRange, isNewItem, promotionKey, daysLeft, describeDaysLeft, formatPromoRange, formatMoney, wizardName, describeCondition,
   promoValue, canPrint, itemWarnings, describeFacts, matchesQuery, groupItems, countUnpriced, summarize,
   normalizeQty, parseCart, pruneCart, countLabels, EMPTY_CART, MAX_LABELS_PER_ROW, describePromotionProblem,
   LABELS_PER_SHEET, sheetCount, summarizeCart, groupSelection, fanSlots,
@@ -18,6 +18,7 @@ const {
 const item = (extra = {}) => ({
   sys_promotion_id: 7, sys_item_id: 501, sys_unit_id: 9, promo_code: 'PR-007', promo_name: 'โปรปีใหม่',
   beg_date: '2026-12-01', end_date: '2026-12-31', wizard_id: 23, result_type: 'F', priority_no: 2,
+  opt_condition_value: null, opt_discount_item: null,
   sku: '100001', item_name: 'Antacil 1x10', unit: 'แผง', buy_qty: null, free_qty: null, limit_qty: null,
   promo_price: 12, promo_text: null, every_day: true, all_branch: true, all_member: true,
   notify_at: '2026-12-01T00:00:00+07:00', barcode: '8851234567890', price: 15, ...extra,
@@ -92,6 +93,36 @@ test('wizardName: 6 แบบที่ R17 ถอดรหัสได้ · อ
   assert.equal(wizardName(99), 'รูปแบบ 99');
   assert.equal(wizardName(null), '');
   assert.equal(wizardName(undefined), '');
+});
+
+test('describeCondition: ข้อความเงื่อนไขของโปรที่ผู้ใช้ยืนยันแล้ว (21/3/4 = "ได้ส่วนลดทุกชิ้น") · ชุดค่าอื่น/ข้อมูลไม่ครบ = ว่าง ไม่เดา ไม่แสดงเลขดิบ', () => {
+  assert.equal(describeCondition(21, 3, 4), 'ได้ส่วนลดทุกชิ้น', 'โปร 1-31 DEC 2026');
+  // จับคู่ทั้งสามค่าพร้อมกัน — เปลี่ยนค่าใดค่าหนึ่งแล้วต้องไม่ได้ข้อความ (ยังไม่รู้ว่าเลขตัวไหนคุมข้อความไหน)
+  for (const [wizard, condition, discount] of [[11, 3, 4], [22, 3, 4], [23, 3, 4], [21, 1, 4], [21, 2, 4], [21, 4, 4], [21, 3, 1], [21, 3, 3], [21, 3, 5], [99, 9, 9]]) {
+    assert.equal(describeCondition(wizard, condition, discount), '', `${wizard}/${condition}/${discount} ยังไม่มีข้อความที่ยืนยัน`);
+  }
+  // ชุดค่าของโปรอื่นที่ร้านมีอยู่ (ผล SSMS 2026-12-02: 11/1/1 MYBACIN · 11/2/1 BMSs 490) ยังไม่รู้ข้อความทั้งคู่ ("ทุกๆ x บาท" ต้องมีจำนวนเงินซึ่งยังไม่รู้ที่เก็บ)
+  assert.equal(describeCondition(11, 1, 1), '');
+  assert.equal(describeCondition(11, 2, 1), '');
+  // ข้อมูลไม่ครบ (ยังไม่ซิงค์ค่า / view รุ่นเก่า) = ว่าง
+  for (const args of [[null, 3, 4], [21, null, 4], [21, 3, null], [undefined, undefined, undefined], [21, 3, undefined]]) {
+    assert.equal(describeCondition(...args), '');
+  }
+  assert.doesNotMatch(describeCondition(21, 3, 4), /\d/, 'ข้อความต้องไม่มีเลขดิบของตัวเลือก');
+});
+
+test('groupItems: กลุ่มโปรมี condition ตามชุดตัวเลือกของโปร · ชุดที่ไม่รู้ข้อความ = ว่าง · ไม่ขึ้นกับแถวที่ซ่อน/คำค้น', () => {
+  const dec = extra => item({ sys_promotion_id: 307, promo_name: '1-31 DEC 2026', wizard_id: 21, opt_condition_value: 3, opt_discount_item: 4, priority_no: 205, ...extra });
+  const items = [
+    dec({ sys_item_id: 1, sku: 'A1', promo_price: null, promo_text: null }), // แถวแรกตาม SKU ไม่มีราคา (ซ่อน) — เงื่อนไขต้องยังถูก
+    dec({ sys_item_id: 2, sku: 'B2', item_name: 'Tiger Balm' }),
+    item({ sys_promotion_id: 308, promo_name: 'โปรอื่น', wizard_id: 21, opt_condition_value: 1, opt_discount_item: 4, priority_no: 206, sys_item_id: 3, sku: 'C3' }),
+    item({ sys_promotion_id: 309, promo_name: 'ยังไม่ซิงค์ตัวเลือก', wizard_id: 21, priority_no: 207, sys_item_id: 4, sku: 'D4' }), // opt_* เป็น null
+  ];
+  const conditions = groups => groups.map(group => [group.id, group.condition]);
+  assert.deepEqual(conditions(groupItems(items, '2026-12-10', '', 0, { includeUnpriced: false })), [[307, 'ได้ส่วนลดทุกชิ้น'], [308, ''], [309, '']]);
+  assert.deepEqual(conditions(groupItems(items, '2026-12-10', '', 0)), [[307, 'ได้ส่วนลดทุกชิ้น'], [308, ''], [309, '']], 'แสดงแถวไร้ราคาด้วยก็เหมือนกัน');
+  assert.deepEqual(conditions(groupItems(items, '2026-12-10', 'Tiger', 0)), [[307, 'ได้ส่วนลดทุกชิ้น']], 'คำค้นไม่ทำให้ข้อความเปลี่ยน');
 });
 
 test('promoValue/canPrint: ราคามาก่อนข้อความ · ราคา 0 ใช้ได้ · ไม่มีทั้งคู่ปริ้นไม่ได้', () => {
