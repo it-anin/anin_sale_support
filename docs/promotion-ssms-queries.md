@@ -6,7 +6,7 @@
 - รันใน SSMS: New Query → เลือกฐานข้อมูล ProMaxx (ค่าเดียวกับ `MSSQL_DATABASE` ใน `.env`) → รัน **ทีละคำสั่ง** (คลุมเฉพาะคำสั่งนั้นแล้วกด F5) → คลิกขวาที่ตารางผล → **Copy with Headers**
 - ข้อ 1–4 ใช้ล็อกอิน `web_readonly` ได้ (ตารางโปรทั้ง 4 + `ITEMS` ให้สิทธิ์ไว้แล้ว) · **ข้อ 5 ต้องใช้ admin** (ไม่งั้นมองไม่เห็นตารางที่ไม่ได้ `GRANT`)
 - ผู้ใช้รันครบทั้ง 5 ชุดบน SQL Server จริงสำเร็จเมื่อ 2026-12-02 (รวมข้อ 3 ที่ใช้ `FOR XML`) · ผลที่ได้บันทึกไว้ใน [promotion.md](promotion.md#โปรแถม--ไม่ทำป้าย)
-- **ข้อ 6 (หาข้อความ "เงื่อนไข" ของโปร) เพิ่มทีหลัง 2026-12-02 — ยังไม่เคยรันจริง** ผู้เขียนเข้า SQL Server ของร้านไม่ได้ จึงเขียนจากชื่อตาราง/คอลัมน์ที่เคยเห็นในผลข้อ 1–5 เท่านั้น ถ้ารัน error ให้ส่งข้อความ error มา (อย่าแก้ฐานข้อมูล)
+- **ข้อ 6 (หาข้อความ "เงื่อนไข" ของโปร) เพิ่มทีหลัง 2026-12-02** — ข้อ 6.1 และคำสั่งดูแถวตัวอย่างใน 6.2 **ผู้ใช้รันสำเร็จแล้ว 2026-12-02** (ผลบันทึกใน [promotion.md](promotion.md#เงื่อนไขของโปร--บรรทัดใต้ชนิดโปรบนการ์ด)) · ข้อ 6.3–6.5 เพิ่มหลังเห็นผลนั้น **ยังไม่เคยรันจริง** ผู้เขียนเข้า SQL Server ของร้านไม่ได้ จึงเขียนจากชื่อตาราง/คอลัมน์ที่เคยเห็นในผลเท่านั้น ถ้ารัน error ให้ส่งข้อความ error มา (อย่าแก้ฐานข้อมูล)
 - ตารางโปรเล็กมาก (ไม่กี่สิบแถว) แต่ ProMaxx เป็น SQL Server Express ที่ POS ทุกสาขาใช้ร่วมกัน — ใส่คำสั่งนี้ก่อน (ติดล็อกเกิน 3 วินาทีให้ยกเลิกเอง ไม่แย่งคิวกับ POS):
 
 ```sql
@@ -198,7 +198,11 @@ SELECT 'PROFREEITEM' AS tbl, * FROM dbo.PROFREEITEM WHERE SYSPROMOTIONID IN (305
 
 (รันทีละคำสั่ง — คลุมเฉพาะบรรทัดนั้นแล้วกด F5 · เลข 305/306/307 = `SYSPROMOTIONID` ของ `200776 MYBACIN` / `BMSs 490 free S00159` / `1-31 DEC 2026` ตามผลข้อ 1)
 
-**ถ้าไม่เจอเลข 490 ในสามตารางนี้ → ใช้ admin** หารายชื่อตารางทั้งหมดที่เกี่ยวกับโปร (อ่านแค่รายชื่อใน catalog ไม่แตะข้อมูลจริง):
+**ผลที่ได้ (2026-12-02):** เลข 490 **ไม่อยู่** ใน 5 แถวแรกของ `PROSELECTITEM` (คอลัมน์ `CONVALUE` = 0.0000 ทุกแถว) หรือ `PROFREEITEM` (มีแต่จำนวนของแถม 1) → ต้องอยู่ในตารางอื่นที่ล็อกอิน `web_readonly` อาจมองไม่เห็น (`INFORMATION_SCHEMA` แสดงเฉพาะวัตถุที่ล็อกอินนั้นมีสิทธิ์) — ดูข้อ 6.3
+
+### 6.3 หาตารางอื่นของโปรที่ล็อกอิน `web_readonly` มองไม่เห็น (**ต้องใช้ admin**)
+
+`PROFREEITEM` มีคอลัมน์ `SYSRESULTSETNO` ซึ่งบอกว่ามี "ชุดผลลัพธ์/เงื่อนไข" ผูกด้วยเลขชุดนี้ — คำสั่งนี้หาทุกตารางที่มีคอลัมน์ `SYSRESULTSETNO` หรือ `SYSPROMOTIONID` (อ่านแค่รายชื่อใน catalog ไม่แตะข้อมูลจริง):
 
 ```sql
 SELECT DISTINCT c.TABLE_NAME
@@ -207,14 +211,39 @@ JOIN INFORMATION_SCHEMA.TABLES AS t
   ON t.TABLE_SCHEMA = c.TABLE_SCHEMA
  AND t.TABLE_NAME   = c.TABLE_NAME
  AND t.TABLE_TYPE   = 'BASE TABLE'
-WHERE c.TABLE_NAME LIKE 'PRO%'
-   OR c.COLUMN_NAME LIKE '%PROMOTION%'
+WHERE c.COLUMN_NAME IN ('SYSRESULTSETNO', 'SYSPROMOTIONID')
 ORDER BY c.TABLE_NAME;
 ```
 
-ส่งรายชื่อกลับมา — ตารางที่มีชื่อแนว "ผลลัพธ์/เงื่อนไข" ของโปรเป็นตัวต้องสงสัย (ผู้เขียนเดาจากชื่อ `SYSRESULTSETNO` ในตาราง `PROFREEITEM` ว่าน่าจะมีตารางชุดผลลัพธ์/เงื่อนไขแยกอยู่ — **ยังไม่ยืนยัน**) แล้วค่อยดูแถวของโปร 306 ในตารางนั้นด้วย `SELECT TOP 5 * FROM dbo.<ชื่อตาราง> WHERE SYSPROMOTIONID = 306;` · ตารางใหม่ที่ Agent จะอ่านต้อง `GRANT SELECT` ให้ `web_readonly` และบันทึกใน [mssql-readonly-grants.md](mssql-readonly-grants.md) ก่อนเสมอ
+ส่งรายชื่อกลับมา — ตารางที่ไม่ใช่ `PROMOTION` / `PROSELECTITEM` / `PROSELECTITEMLIST` / `PROFREEITEM` คือผู้ต้องสงสัย (ชื่อแนว "ผลลัพธ์/เงื่อนไข") แล้วค่อยดูแถวของโปร 306 ในตารางนั้นด้วย `SELECT TOP 5 * FROM dbo.<ชื่อตาราง> WHERE SYSPROMOTIONID = 306;` · ตารางใหม่ที่ Agent จะอ่านต้อง `GRANT SELECT` ให้ `web_readonly` และบันทึกใน [mssql-readonly-grants.md](mssql-readonly-grants.md) ก่อนเสมอ (เทสเทียบตารางใน SQL กับเอกสารนั้นให้ครบ)
 
-> ทางลัดที่ไม่ต้องแตะ SQL Server เลย: แคปภาพหน้าจอ ProMaxx ที่แสดงเงื่อนไขของโปร 306 และ 307 ส่งมา — ได้ข้อความตรงตัวทันที (ส่วนเลขจำนวนเงิน x ยังต้องรู้ว่าเก็บที่ไหนถ้าจะให้ระบบดึงเอง)
+### 6.4 `CONVALUE` ของ `PROSELECTITEM` มีโปรไหนใช้บ้าง (ใช้ `web_readonly` ได้ · เบา)
+
+ข้อ 6.2 ดูได้แค่ 5 แถวแรกของโปร 306 — คำสั่งนี้สรุปทุกโปรว่ามีแถวไหนที่ `CONVALUE` ไม่ใช่ 0 ไหม (ถ้ามี อาจเป็นจำนวนเงิน/จำนวนชิ้นของโปรแบบ "ตาม Item"):
+
+```sql
+SET LOCK_TIMEOUT 3000;
+SELECT SYSPROMOTIONID, COUNT(*) AS items, MIN(CONVALUE) AS min_conv, MAX(CONVALUE) AS max_conv
+FROM dbo.PROSELECTITEM
+GROUP BY SYSPROMOTIONID
+ORDER BY SYSPROMOTIONID;
+```
+
+### 6.5 รายชื่อโปรทั้ง 15 โปร พร้อมชุดค่า วันสิ้นสุด และเป็นโปรแถมหรือไม่ (ใช้ `web_readonly` ได้ · 15 แถว)
+
+ใช้เลือกว่าจะเปิดโปรไหนใน ProMaxx เพื่ออ่านข้อความ "เงื่อนไข" ของแต่ละชุดค่า และใช้ `SYSPROMOTIONID` ที่ได้ไปถามตารางในข้อ 6.3:
+
+```sql
+SET LOCK_TIMEOUT 3000;
+SELECT P.SYSPROMOTIONID, P.PROMOTIONNAME, P.PROWIZARDID, P.OPTCONDITIONVALUE, P.OPTPRODISCITEM,
+       CONVERT(char(10), P.ENDDATE, 23) AS end_date,
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.PROFREEITEM F WHERE F.SYSPROMOTIONID = P.SYSPROMOTIONID)
+            THEN 1 ELSE 0 END AS has_free_item
+FROM dbo.PROMOTION AS P
+ORDER BY P.PROWIZARDID, P.OPTCONDITIONVALUE, P.OPTPRODISCITEM, P.SYSPROMOTIONID;
+```
+
+> ทางลัดที่ไม่ต้องแตะ SQL Server เลย: แคปภาพหน้าจอ ProMaxx ที่แสดงเงื่อนไขของโปรตัวอย่างแต่ละชุดค่า (โดยเฉพาะ `BMSs 490 free S00159` ที่เห็นคำว่า "ทุกๆ … บาท" และตำแหน่งที่กรอกเลข 490) ส่งมา — ได้ข้อความตรงตัวทันที และเห็นว่าหน้าจอเก็บตัวเลขไว้ที่ส่วนไหนของโปร
 
 ## ทางลัดฝั่ง Supabase (ไม่แตะ MSSQL ของ POS)
 
