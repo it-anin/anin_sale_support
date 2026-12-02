@@ -19,6 +19,9 @@ export interface PromotionItem {
   wizard_id: number | null;
   result_type: string | null;
   priority_no: number | null;
+  /** ตัวเลือกของโปรใน ProMaxx (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) — เลขดิบ แปลงเป็นบรรทัด "เงื่อนไข" ด้วย describeCondition() · NULL = ยังไม่ได้ซิงค์ค่านี้ */
+  opt_condition_value: number | null;
+  opt_discount_item: number | null;
   sku: string;
   item_name: string | null;
   unit: string | null;
@@ -122,6 +125,30 @@ export function wizardName(id: number | null | undefined): string {
   return WIZARD_NAMES[id] ?? `รูปแบบ ${id}`;
 }
 
+/**
+ * ข้อความ "เงื่อนไข" ของโปร — บรรทัดใต้ชื่อรูปแบบโปรบนการ์ด (ผู้ใช้ขอ 2026-12-02 ให้ตรงกับที่ ProMaxx แสดง เช่น "ได้ส่วนลดทุกชิ้น")
+ *
+ * ฐานข้อมูลเก็บเป็นเลขตัวเลือก (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ไม่ใช่ข้อความ จึงต้องมีตารางแปลง
+ * ⚠️ ตารางนี้มีเฉพาะ "ชุดค่า" ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว — จับคู่รูปแบบโปร + ตัวเลือกทั้งสองค่าพร้อมกัน
+ *    ไม่เดาความหมายของเลขแต่ละตัวแยกกัน (ยังไม่รู้ว่าเลขไหนคุมข้อความไหน) · ชุดที่ยังไม่อยู่ในตาราง = ไม่แสดงบรรทัดนี้
+ *    (ไม่แสดงเลขดิบ ไม่เดา — ข้อความผิดบนการ์ดแย่กว่าไม่มีข้อความ)
+ * เพิ่มข้อความ: เพิ่มแถวในตารางนี้ + บันทึกที่มา/วันที่ใน docs/promotion.md · ดูชุดค่าที่มีในร้านจริงด้วย node promotion-agent.mjs --dry-run
+ */
+interface ConditionRule { wizard: number; condition: number; discount: number; text: string }
+const CONDITION_RULES: readonly ConditionRule[] = [
+  // โปร "1-31 DEC 2026" (รูปแบบ 21 ซื้อสินค้า หลายชิ้น ครบจำนวนรวม) — ผู้ใช้ยืนยัน 2026-12-02 · ชุดค่าของโปรนี้ = 21/3/4 (ผล SSMS ใน docs/promotion.md)
+  { wizard: 21, condition: 3, discount: 4, text: 'ได้ส่วนลดทุกชิ้น' },
+];
+
+export function describeCondition(
+  wizardId: number | null | undefined,
+  optCondition: number | null | undefined,
+  optDiscount: number | null | undefined,
+): string {
+  if (wizardId == null || optCondition == null || optDiscount == null) return '';
+  return CONDITION_RULES.find(rule => rule.wizard === wizardId && rule.condition === optCondition && rule.discount === optDiscount)?.text ?? '';
+}
+
 // ── ข้อความแบนเนอร์ "ตรวจโปรโมชั่นล้มเหลว" (ตัดสินด้วย evaluatePriceSync ใน priceSyncHealth.ts — ใช้ชนิดโครงเดียวกัน) ──
 export interface PromotionSyncProblemLike { kind: 'error' | 'stale'; since: string | null }
 
@@ -205,6 +232,8 @@ export interface PromotionGroup {
   code: string | null;
   name: string | null;
   wizardId: number | null;
+  /** บรรทัดเงื่อนไขใต้ชื่อรูปแบบโปร (describeCondition) · ว่าง = ยังไม่มีข้อความที่ยืนยันสำหรับชุดตัวเลือกของโปรนี้ */
+  condition: string;
   begDate: string;
   endDate: string;
   priority: number | null;
@@ -244,6 +273,7 @@ export function groupItems(items: PromotionItem[], today: string, query: string,
     if (!group) {
       group = {
         id: item.sys_promotion_id, code: item.promo_code, name: item.promo_name, wizardId: item.wizard_id,
+        condition: describeCondition(item.wizard_id, item.opt_condition_value, item.opt_discount_item),
         begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0, hiddenCount: 0,
       };
       byPromotion.set(item.sys_promotion_id, group);

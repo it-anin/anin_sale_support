@@ -7,19 +7,20 @@ import { transformWithEsbuild } from 'vite';
 // promotionData.ts import เฉพาะชนิด (import type) ซึ่ง esbuild ลบทิ้ง → โหลดผ่าน data: URL ได้
 const tsPath = fileURLToPath(new URL('./promotionData.ts', import.meta.url));
 const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
-const { loadPromotionItems, normalizePromotionItem, PROMOTION_COLUMNS, PROMOTION_PAGE_SIZE } =
+const { loadPromotionItems, normalizePromotionItem, PROMOTION_COLUMNS, PROMOTION_COLUMNS_WITHOUT_OPTIONS, PROMOTION_PAGE_SIZE } =
   await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 const raw = (i, extra = {}) => ({
   sys_promotion_id: 1 + Math.floor(i / 500), sys_item_id: i, sys_unit_id: 9, promo_code: 'P', promo_name: 'โปร',
   beg_date: '2026-12-01', end_date: '2026-12-31', wizard_id: 23, result_type: 'F', priority_no: 1,
+  opt_condition_value: 3, opt_discount_item: 4,
   sku: String(100000 + i), item_name: `สินค้า ${i}`, unit: 'แผง', buy_qty: 2, free_qty: 1, limit_qty: null,
   promo_price: 12, promo_text: null, every_day: true, all_branch: true, all_member: true,
   notify_at: '2026-12-01T00:00:00+00:00', barcode: String(8850000000000 + i), price: 15, ...extra,
 });
 
 // จำลอง PostgREST: กรอง gte, เรียงตามที่สั่ง, จำกัด 1,000 แถวต่อคำขอ (เหมือน max-rows ของ backend)
-function fakeClient(rows, { failAt = null } = {}) {
+function fakeClient(rows, { failAt = null, missing = [] } = {}) {
   const calls = [];
   return {
     calls,
@@ -33,8 +34,14 @@ function fakeClient(rows, { failAt = null } = {}) {
           call.range = [from, to];
           calls.push(call);
           if (failAt !== null && calls.length === failAt) return { data: null, error: { message: 'timeout' } };
+          const selected = call.select.split(',');
+          const absent = selected.find(column => missing.includes(column));
+          // PostgREST ตอบ 42703 เมื่อ select คอลัมน์ที่ view ไม่มี (view รุ่นก่อนรัน promotion-setup.sql ฉบับใหม่)
+          if (absent) return { data: null, error: { code: '42703', message: `column v_promotion_items.${absent} does not exist` } };
           const filtered = rows.filter(row => call.gte.every(([column, value]) => row[column] >= value));
-          return { data: filtered.slice(from, Math.min(to + 1, from + 1000)), error: null };
+          // คืนเฉพาะคอลัมน์ที่ขอ (เหมือน PostgREST) — ไม่งั้นเทสถอยกลับจะผ่านเพราะข้อมูลเกินที่ไม่ได้ขอ
+          const projected = filtered.map(row => Object.fromEntries(selected.map(column => [column, row[column]])));
+          return { data: projected.slice(from, Math.min(to + 1, from + 1000)), error: null };
         },
       };
       return query;
@@ -57,6 +64,39 @@ test('แบ่งหน้าครบทุกแถว (2,350 แถว = 3 �
       ['priority_no', 'sys_promotion_id', 'sku', 'sys_item_id', 'sys_unit_id'], 'ลำดับต้องไม่ซ้ำทุกแถว ไม่งั้นแบ่งหน้าแล้วแถวซ้ำ/หาย');
     assert.deepEqual(call.orders[0][1], { ascending: true, nullsFirst: false });
   }
+});
+
+
+test('ตัวเลือกของโปร (เงื่อนไข): view ที่มีคอลัมน์ครบ → ขอครั้งเดียวด้วยชุดเต็ม และแถวมีค่าติดมา · ชุดเต็มต่างจากชุดเดิมเฉพาะ 2 คอลัมน์นี้', async () => {
+  const client = fakeClient(Array.from({ length: 3 }, (_, i) => raw(i)));
+  const items = await loadPromotionItems(client, '2026-12-10');
+  assert.equal(client.calls.length, 1, 'ไม่ต้องถอยกลับเมื่อ view ใหม่แล้ว');
+  assert.equal(client.calls[0].select, PROMOTION_COLUMNS);
+  assert.deepEqual(items.map(item => [item.opt_condition_value, item.opt_discount_item]), [[3, 4], [3, 4], [3, 4]]);
+  const added = PROMOTION_COLUMNS.split(',').filter(column => !PROMOTION_COLUMNS_WITHOUT_OPTIONS.split(',').includes(column));
+  assert.deepEqual(added, ['opt_condition_value', 'opt_discount_item']);
+  assert.equal(PROMOTION_COLUMNS_WITHOUT_OPTIONS.split(',').length + 2, PROMOTION_COLUMNS.split(',').length);
+});
+
+test('เว็บ deploy ก่อนรัน promotion-setup.sql: view ยังไม่มีคอลัมน์ opt_* (42703) → ถอยกลับชุดเดิมอีกรอบเดียว โหลดรายการครบ (ไม่มีเงื่อนไข) ไม่พังทั้งหน้า', async () => {
+  const rows = Array.from({ length: 1200 }, (_, i) => raw(i));
+  const client = fakeClient(rows, { missing: ['opt_condition_value', 'opt_discount_item'] });
+  const items = await loadPromotionItems(client, '2026-12-10');
+  assert.equal(items.length, 1200, 'ได้รายการโปรครบทุกแถวแม้ไม่มีคอลัมน์ใหม่');
+  assert.deepEqual(client.calls.map(call => call.select), [PROMOTION_COLUMNS, PROMOTION_COLUMNS_WITHOUT_OPTIONS, PROMOTION_COLUMNS_WITHOUT_OPTIONS],
+    'ลองชุดเต็มล้ม 1 ครั้ง แล้วแบ่งหน้าด้วยชุดเดิม (1,200 แถว = 2 หน้า) — ไม่วนซ้ำ');
+  assert.deepEqual(client.calls.slice(1).map(call => call.range), [[0, 999], [1000, 1999]]);
+  assert.ok(items.every(item => item.opt_condition_value === null && item.opt_discount_item === null), 'ไม่มีค่า = null (การ์ดไม่แสดงบรรทัดเงื่อนไข)');
+  assert.equal(items[0].promo_price, 12, 'ข้อมูลอื่นครบ');
+});
+
+test('ถอยกลับเฉพาะกรณีคอลัมน์ตัวเลือกของโปรหาย: ข้อผิดพลาดอื่น (timeout) ไม่ถอยกลับ · คอลัมน์อื่นหายก็ล้มตามจริง ไม่วนซ้ำ', async () => {
+  const timeout = fakeClient([raw(1)], { failAt: 1 });
+  await assert.rejects(loadPromotionItems(timeout, '2026-12-10'), /โหลดรายการโปรโมชั่นไม่สำเร็จ: timeout/);
+  assert.equal(timeout.calls.length, 1, 'timeout ไม่ใช่เรื่องคอลัมน์ → ไม่ยิงซ้ำด้วยชุดอื่น');
+  const otherColumn = fakeClient([raw(1)], { missing: ['promo_price'] });
+  await assert.rejects(loadPromotionItems(otherColumn, '2026-12-10'), /โหลดรายการโปรโมชั่นไม่สำเร็จ: column v_promotion_items\.promo_price does not exist/);
+  assert.equal(otherColumn.calls.length, 2, 'ชุดเต็มล้ม → ถอยกลับครั้งเดียว → ล้มอีก → รายงานข้อผิดพลาด (ไม่วน)');
 });
 
 test('พอดี 1,000 แถว: ต้องถามหน้าถัดไปอีกหนึ่งครั้งเพื่อยืนยันว่าหมดแล้ว · ไม่มีข้อมูล = อาร์เรย์ว่าง', async () => {

@@ -49,6 +49,8 @@ create table if not exists public.promotion_items (
   wizard_id integer,
   result_type text,
   priority_no integer,
+  opt_condition_value integer,
+  opt_discount_item integer,
   sku text not null,
   item_name text,
   unit text,
@@ -63,6 +65,10 @@ create table if not exists public.promotion_items (
   notify_at timestamptz not null default now(),
   primary key (sys_promotion_id, sys_item_id, sys_unit_id)
 );
+-- ตัวเลือกของโปรใน ProMaxx (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) — เลขดิบ ให้เว็บแปลงเป็นบรรทัด "เงื่อนไข" บนการ์ดโปร
+-- (เพิ่ม 2026-12-02 · additive: รันซ้ำบนตารางเดิมได้ ไม่ล้างข้อมูล · แถวเดิมเป็น NULL จนกว่า Agent รุ่นใหม่จะซิงค์รอบถัดไป)
+alter table public.promotion_items add column if not exists opt_condition_value integer;
+alter table public.promotion_items add column if not exists opt_discount_item integer;
 create index if not exists promotion_items_end_date_idx on public.promotion_items (end_date);
 create index if not exists promotion_items_notify_at_idx on public.promotion_items (notify_at);
 
@@ -108,7 +114,8 @@ grant select on public.promotion_seen to service_role;
 drop view if exists public.v_promotion_items;
 create view public.v_promotion_items with (security_invoker = true) as
 select i.sys_promotion_id, i.sys_item_id, i.sys_unit_id, i.promo_code, i.promo_name, i.beg_date, i.end_date,
-       i.wizard_id, i.result_type, i.priority_no, i.sku, i.item_name, i.unit, i.buy_qty, i.free_qty, i.limit_qty,
+       i.wizard_id, i.result_type, i.priority_no, i.opt_condition_value, i.opt_discount_item,
+       i.sku, i.item_name, i.unit, i.buy_qty, i.free_qty, i.limit_qty,
        i.promo_price, i.promo_text, i.every_day, i.all_branch, i.all_member, i.notify_at,
        p.barcode, p.price
   from public.promotion_items i
@@ -124,21 +131,28 @@ grant select on public.v_promotion_items to anon, authenticated;
 
 -- ── 6. ตัวช่วยของ Agent (service_role เท่านั้น) ──
 -- แปลง JSON ของ Agent เป็นแถว — ใช้ซ้ำในหลายคำสั่งของ sync โดยไม่ต้องเขียนนิยามคอลัมน์ซ้ำ
-create or replace function public.promotion_parse_rows(p_rows jsonb)
+-- drop ก่อนเสมอ: `create or replace` เปลี่ยนชุดคอลัมน์ที่คืนไม่ได้ (เพิ่ม opt_* 2026-12-02) — ฟังก์ชัน sync ที่เรียกใช้ถูกสร้างใหม่ด้านล่างในไฟล์เดียวกัน
+-- (ฟังก์ชัน plpgsql/sql ไม่ผูก dependency กับตัวที่เรียก จึง drop ได้โดยไม่ลาก sync_promotion_items ไปด้วย)
+-- JSON จาก Agent รุ่นเก่าที่ไม่มี opt_* = NULL (jsonb_to_recordset ไม่ error เมื่อคีย์หาย)
+drop function if exists public.promotion_parse_rows(jsonb);
+create function public.promotion_parse_rows(p_rows jsonb)
 returns table (
   sys_promotion_id bigint, sys_item_id bigint, sys_unit_id bigint, promo_code text, promo_name text,
   beg_date date, end_date date, wizard_id integer, result_type text, priority_no integer,
+  opt_condition_value integer, opt_discount_item integer,
   sku text, item_name text, unit text, buy_qty numeric, free_qty numeric, limit_qty numeric,
   promo_price numeric, promo_text text, every_day boolean, all_branch boolean, all_member boolean
 )
 language sql immutable set search_path = '' as $$
   select r.sys_promotion_id, r.sys_item_id, coalesce(r.sys_unit_id, 0), r.promo_code, r.promo_name,
          r.beg_date, r.end_date, r.wizard_id, r.result_type, r.priority_no,
+         r.opt_condition_value, r.opt_discount_item,
          r.sku, r.item_name, r.unit, r.buy_qty, r.free_qty, r.limit_qty,
          r.promo_price, r.promo_text, r.every_day, r.all_branch, r.all_member
     from jsonb_to_recordset(p_rows) as r(
       sys_promotion_id bigint, sys_item_id bigint, sys_unit_id bigint, promo_code text, promo_name text,
       beg_date date, end_date date, wizard_id integer, result_type text, priority_no integer,
+      opt_condition_value integer, opt_discount_item integer,
       sku text, item_name text, unit text, buy_qty numeric, free_qty numeric, limit_qty numeric,
       promo_price numeric, promo_text text, every_day boolean, all_branch boolean, all_member boolean
     );
@@ -194,6 +208,7 @@ grant execute on function public.mark_promotion_unchanged(text, bigint) to servi
 --   • ผลว่างส่งได้ (โปรชุดเก่าหมดก่อนชุดใหม่เริ่มเป็นเรื่องปกติ) — ความผิดพลาดของ SQL/สิทธิ์ไม่ถึงขั้นเขียนที่นี่อยู่แล้ว
 --   • notify_at: แถวใหม่ = promotion_notify_at(beg_date) · แถวเดิมที่ ราคาโปร/ข้อความโปร/วันเริ่ม/วันสิ้นสุด เปลี่ยน
 --     = รีเซ็ตด้วยสูตรเดียวกัน (ป้ายที่ติดอยู่ต้องปริ้นใหม่) · แถวอื่นไม่แตะ
+--     (opt_condition_value / opt_discount_item เปลี่ยน = แก้ข้อความบนการ์ดเท่านั้น ไม่กระทบป้าย → ไม่รีเซ็ต notify_at ไม่ขึ้นจุดแดง)
 --   • ซิงค์ครั้งแรกของระบบ (data_version = 0 — ไม่ใช่ "ตารางว่าง" เพราะโปรหมดทุกตัวแล้วตารางว่างได้ตามปกติ
 --     และโปรแรกที่เข้ามาใหม่ต้องแจ้ง) ตั้ง notify_at = epoch เฉพาะแถวที่เริ่มแล้ว กันจุดแดงขึ้นพร้อมกันทุกเครื่องวันเปิดระบบ
 --     แถวที่ยังไม่ถึงวันเริ่มยังแจ้งตอนถึงวันเริ่ม
@@ -230,18 +245,19 @@ begin
   with incoming as materialized (select * from public.promotion_parse_rows(p_rows))
   insert into public.promotion_items as t (
     sys_promotion_id, sys_item_id, sys_unit_id, promo_code, promo_name, beg_date, end_date, wizard_id, result_type,
-    priority_no, sku, item_name, unit, buy_qty, free_qty, limit_qty, promo_price, promo_text,
-    every_day, all_branch, all_member, notify_at)
+    priority_no, opt_condition_value, opt_discount_item, sku, item_name, unit, buy_qty, free_qty, limit_qty, promo_price,
+    promo_text, every_day, all_branch, all_member, notify_at)
   select r.sys_promotion_id, r.sys_item_id, r.sys_unit_id, r.promo_code, r.promo_name, r.beg_date, r.end_date, r.wizard_id,
-         r.result_type, r.priority_no, r.sku, r.item_name, r.unit, r.buy_qty, r.free_qty, r.limit_qty, r.promo_price,
-         r.promo_text, r.every_day, r.all_branch, r.all_member,
+         r.result_type, r.priority_no, r.opt_condition_value, r.opt_discount_item, r.sku, r.item_name, r.unit, r.buy_qty,
+         r.free_qty, r.limit_qty, r.promo_price, r.promo_text, r.every_day, r.all_branch, r.all_member,
          case when first_run and r.beg_date <= today then '1970-01-01T00:00:00Z'::timestamptz
               else public.promotion_notify_at(r.beg_date) end
     from incoming r
   on conflict (sys_promotion_id, sys_item_id, sys_unit_id) do update
      set promo_code = excluded.promo_code, promo_name = excluded.promo_name, beg_date = excluded.beg_date,
          end_date = excluded.end_date, wizard_id = excluded.wizard_id, result_type = excluded.result_type,
-         priority_no = excluded.priority_no, sku = excluded.sku, item_name = excluded.item_name, unit = excluded.unit,
+         priority_no = excluded.priority_no, opt_condition_value = excluded.opt_condition_value,
+         opt_discount_item = excluded.opt_discount_item, sku = excluded.sku, item_name = excluded.item_name, unit = excluded.unit,
          buy_qty = excluded.buy_qty, free_qty = excluded.free_qty, limit_qty = excluded.limit_qty,
          promo_price = excluded.promo_price, promo_text = excluded.promo_text, every_day = excluded.every_day,
          all_branch = excluded.all_branch, all_member = excluded.all_member,
@@ -250,12 +266,14 @@ begin
                 is distinct from (excluded.promo_price, excluded.promo_text, excluded.beg_date, excluded.end_date)
            then public.promotion_notify_at(excluded.beg_date)
            else t.notify_at end
-   where (t.promo_code, t.promo_name, t.beg_date, t.end_date, t.wizard_id, t.result_type, t.priority_no, t.sku,
+   where (t.promo_code, t.promo_name, t.beg_date, t.end_date, t.wizard_id, t.result_type, t.priority_no,
+          t.opt_condition_value, t.opt_discount_item, t.sku,
           t.item_name, t.unit, t.buy_qty, t.free_qty, t.limit_qty, t.promo_price, t.promo_text,
           t.every_day, t.all_branch, t.all_member)
          is distinct from
          (excluded.promo_code, excluded.promo_name, excluded.beg_date, excluded.end_date, excluded.wizard_id,
-          excluded.result_type, excluded.priority_no, excluded.sku, excluded.item_name, excluded.unit,
+          excluded.result_type, excluded.priority_no, excluded.opt_condition_value, excluded.opt_discount_item,
+          excluded.sku, excluded.item_name, excluded.unit,
           excluded.buy_qty, excluded.free_qty, excluded.limit_qty, excluded.promo_price, excluded.promo_text,
           excluded.every_day, excluded.all_branch, excluded.all_member);
   get diagnostics affected = row_count;

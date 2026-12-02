@@ -12,6 +12,8 @@
  *    🚨 อ่านเฉพาะระดับ 0 กับ 9 · ระดับ 4 = ราคาทุน ห้ามอ่านและห้ามส่งขึ้น Supabase (ตารางที่ anon อ่านได้) — มีเทสตรวจเลข LEVELNO ใน SQL
  *    ราคาแยกสาขา (ITEMPRICELEVELONBRANCH) ยังไม่อ่านตามรายงาน R05.105 — --dry-run นับสินค้า FONEPRICEALLBRANCH = 0 ให้ตรวจ
  *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
+ *    opt_condition_value / opt_discount_item (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ส่งขึ้นเป็นเลขดิบให้เว็บแปลงเป็นบรรทัด "เงื่อนไข"
+ *    บนการ์ดโปร (เช่น "ได้ส่วนลดทุกชิ้น") — เป็นข้อมูลแสดงผลอย่างเดียว ไม่ใช้ตัดสินว่าโปรไหนเข้า/ออก
  *
  * 🎁 โปรแถม = โปรที่มีของแถม (มีแถวใน PROFREEITEM) ไม่ว่ารูปแบบโปรใด → ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: "ซื้อครบมูลค่า แถมสินค้า" และ "ซื้อ 1 แถม 1")
  *    ผล SSMS ของร้านยืนยันว่า PRORESULTTYPE เป็น 'P' ทุกโปร และ COUNTINGQUANTITY เป็น 1 ทุกโปร (แยกอะไรไม่ได้) — ดู GIFT_PROMOTION_PREDICATE
@@ -41,6 +43,9 @@ const GIFT_PROMOTION_PREDICATE = 'EXISTS (SELECT 1 FROM PROFREEITEM GF WHERE GF.
 // เพื่อให้ --dry-run บอกได้ว่าตัดไปกี่แถว · ห้ามมี ';' และคำเขียนอย่าง UPDATE/INTO แม้ในสตริง — assertReadOnlySql ปฏิเสธ
 // ราคาระดับ 9/0 ใช้ scalar subquery (แบบเดียวกับ free_qty, R17 และ Stock) — ไม่คูณจำนวนแถวแม้ ITEMPRICELEVEL มีแถวซ้ำ
 // FMLPRICE เป็น char(400) (มีช่องว่างท้าย) ส่งดิบให้ JS ตัดช่องว่างและคำนวณสูตร · PRICE ส่งเป็นข้อความเก็บทศนิยมเดิม
+// OPTCONDITIONVALUE / OPTPRODISCITEM = ตัวเลือกของโปรในตาราง PROMOTION — อ่านเป็น "ข้อมูลแสดงผล" อย่างเดียว (ผู้ใช้ขอให้การ์ดโปรบอกเงื่อนไข 2026-12-02):
+// ส่งขึ้นเป็นเลขดิบ (opt_condition_value / opt_discount_item) แล้วให้เว็บแปลงชุดค่า (รูปแบบโปร + สองค่านี้) เป็นข้อความ (promotionRows.ts describeCondition)
+// ข้อความแก้ได้ที่เว็บอย่างเดียว ไม่ต้องกลับมาแก้ Agent ที่ร้าน · 🚫 ห้ามใช้สองค่านี้เป็นเงื่อนไขกรอง/ตัดโปรเด็ดขาด (ยังไม่ทราบความหมายครบ — เทสกัน)
 const ITEM_COLUMNS = `P.SYSPROMOTIONID AS sys_promotion_id,
        P.PROMOTIONID AS promo_code,
        P.PROMOTIONNAME AS promo_name,
@@ -49,6 +54,8 @@ const ITEM_COLUMNS = `P.SYSPROMOTIONID AS sys_promotion_id,
        P.PROWIZARDID AS wizard_id,
        P.PRORESULTTYPE AS result_type,
        P.PRIORITYNO AS priority_no,
+       CAST(P.OPTCONDITIONVALUE AS varchar(40)) AS opt_condition_value,
+       CAST(P.OPTPRODISCITEM AS varchar(40)) AS opt_discount_item,
        CAST(P.COUNTINGQUANTITY AS varchar(40)) AS buy_qty,
        CAST(P.LIMITSAMEITEM AS varchar(40)) AS limit_qty,
        P.FEVERYDAY AS every_day,
@@ -237,6 +244,7 @@ export function buildPromotionRows(rawRows) {
         promo_code: textOrNull(raw.promo_code), promo_name: textOrNull(raw.promo_name),
         beg_date: begDate, end_date: endDate,
         wizard_id: intOrNull(raw.wizard_id), result_type: textOrNull(raw.result_type), priority_no: intOrNull(raw.priority_no),
+        opt_condition_value: intOrNull(raw.opt_condition_value), opt_discount_item: intOrNull(raw.opt_discount_item),
         sku, item_name: text(raw.item_name).split(/[\r\n]/)[0].trim() || null, unit: textOrNull(raw.unit),
         buy_qty: numOrNull(raw.buy_qty), free_qty: numOrNull(raw.free_qty), limit_qty: numOrNull(raw.limit_qty),
         promo_price: price.price, promo_text: textOrNull(raw.promo_text),
@@ -425,6 +433,25 @@ const WIZARD_NAMES = {
 };
 
 /**
+ * ชุดค่าตัวเลือกของโปร (รูปแบบโปร / OPTCONDITIONVALUE / OPTPRODISCITEM) ที่มีจริงในชุดข้อมูล พร้อมจำนวนแถวและชื่อโปร — ให้ผู้ใช้เทียบกับข้อความ "เงื่อนไข"
+ * ที่ ProMaxx แสดง แล้วบอกข้อความของชุดที่เว็บยังไม่รู้ (เว็บแสดงข้อความเฉพาะชุดที่ยืนยันแล้ว — promotionRows.ts) · ค่าที่อ่านไม่ได้ขึ้น "?"
+ */
+export function describeOptionCombos(rows) {
+  const combos = new Map();
+  for (const row of rows) {
+    const key = [row.wizard_id, row.opt_condition_value, row.opt_discount_item].map(value => value ?? '?').join('/');
+    const entry = combos.get(key) ?? { rows: 0, names: new Set() };
+    entry.rows++;
+    entry.names.add(row.promo_name ?? row.promo_code ?? String(row.sys_promotion_id));
+    combos.set(key, entry);
+  }
+  return [...combos]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, entry]) => `${key} × ${entry.rows} (${[...entry.names].join(', ')})`)
+    .join(' · ');
+}
+
+/**
  * สรุปสำหรับ --dry-run: บอกว่าร้านใช้โปรรูปแบบไหนจริง (พร้อมจำนวนที่ได้ราคาโปรต่อรูปแบบ) ตัวเลขที่ถูกตัด/รวม ความครอบคลุมของราคาระดับ 9
  * และตัวอย่างแถว (ระดับ 0 · FMLPRICE ระดับ 9 → ราคาโปร) ให้ผู้ใช้เทียบกับหน้าจอ R05.105 ก่อนเปิดใช้จริง
  */
@@ -442,6 +469,7 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [] 
   const lines = [
     `Dry run: ${rows.length} rows from ${promos} promotions; ${skipped} promotions skipped (ทั้งร้าน/กลุ่มสินค้า/โปรแถม); hash ${hash}; no Supabase writes`,
     `  รูปแบบโปร (แถว): ${wizards}`,
+    `  ชุดค่าตัวเลือกโปร (รูปแบบ/OPTCONDITIONVALUE/OPTPRODISCITEM — เว็บแปลงเป็นบรรทัดเงื่อนไขใต้ชื่อรูปแบบบนการ์ด): ${describeOptionCombos(rows) || '-'}`,
     `  ดึงมา ${stats.total} แถว · ตัดสินค้าที่ไม่ใช้งาน (FUSED/FShowOnReport) ${stats.inactive} · ตัด DEPOSIT ${stats.deposit} · รวมแถวซ้ำ ${stats.merged} · ไม่ระบุหน่วย ${stats.withoutUnit}`,
     `  ราคาโปร (ระดับ ${PROMO_PRICE_LEVEL}): คำนวณได้ ${stats.priced}/${rows.length} (ตัวเลขตรง ${stats.byNumber} · สูตร %/+/- ${stats.byFormula}) · `
       + `ไม่มีระดับ ${PROMO_PRICE_LEVEL}/ว่าง ${stats.noLevel9} · ใช้ไม่ได้ ${stats.invalidPrice} (อ่านสูตรไม่ออก/สูตรไม่มีราคาระดับ ${BASE_PRICE_LEVEL}/ผลไม่เกิน 0) · `

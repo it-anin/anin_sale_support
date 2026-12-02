@@ -1,4 +1,4 @@
-# คำสั่ง SSMS ตรวจชนิดของโปรโมชั่น (โปรแถม / โปรลดราคา)
+# คำสั่ง SSMS ตรวจชนิดของโปรโมชั่น (โปรแถม / โปรลดราคา / ข้อความเงื่อนไข)
 
 ใช้เมื่อสงสัยว่าโปรไหนเป็น **โปรแถม** (มีของแถม เช่น "ซื้อครบมูลค่า แถมสินค้า", "ซื้อ 1 แถม 1" — ไม่ทำป้าย) หรือโปรไหนควรมีป้ายแต่ไม่ขึ้นหน้า Promotion · ผลที่เคยตรวจและกฎที่ใช้: [promotion.md หัวข้อ "โปรแถม"](promotion.md#โปรแถม--ไม่ทำป้าย)
 
@@ -6,6 +6,7 @@
 - รันใน SSMS: New Query → เลือกฐานข้อมูล ProMaxx (ค่าเดียวกับ `MSSQL_DATABASE` ใน `.env`) → รัน **ทีละคำสั่ง** (คลุมเฉพาะคำสั่งนั้นแล้วกด F5) → คลิกขวาที่ตารางผล → **Copy with Headers**
 - ข้อ 1–4 ใช้ล็อกอิน `web_readonly` ได้ (ตารางโปรทั้ง 4 + `ITEMS` ให้สิทธิ์ไว้แล้ว) · **ข้อ 5 ต้องใช้ admin** (ไม่งั้นมองไม่เห็นตารางที่ไม่ได้ `GRANT`)
 - ผู้ใช้รันครบทั้ง 5 ชุดบน SQL Server จริงสำเร็จเมื่อ 2026-12-02 (รวมข้อ 3 ที่ใช้ `FOR XML`) · ผลที่ได้บันทึกไว้ใน [promotion.md](promotion.md#โปรแถม--ไม่ทำป้าย)
+- **ข้อ 6 (หาข้อความ "เงื่อนไข" ของโปร) เพิ่มทีหลัง 2026-12-02 — ยังไม่เคยรันจริง** ผู้เขียนเข้า SQL Server ของร้านไม่ได้ จึงเขียนจากชื่อตาราง/คอลัมน์ที่เคยเห็นในผลข้อ 1–5 เท่านั้น ถ้ารัน error ให้ส่งข้อความ error มา (อย่าแก้ฐานข้อมูล)
 - ตารางโปรเล็กมาก (ไม่กี่สิบแถว) แต่ ProMaxx เป็น SQL Server Express ที่ POS ทุกสาขาใช้ร่วมกัน — ใส่คำสั่งนี้ก่อน (ติดล็อกเกิน 3 วินาทีให้ยกเลิกเอง ไม่แย่งคิวกับ POS):
 
 ```sql
@@ -162,6 +163,59 @@ WHERE c.COLUMN_NAME = 'SYSPROMOTIONID'
 ORDER BY c.TABLE_NAME;
 ```
 
+## 6. หาข้อความ "เงื่อนไข" ของโปร (บรรทัดใต้ชนิดโปรบนการ์ดหน้า Promotion)
+
+ผู้ใช้ขอให้การ์ดโปรบอกเงื่อนไขเหมือนที่ ProMaxx แสดง (เช่น `1-31 DEC 2026` = "ได้ส่วนลดทุกชิ้น", `BMSs 490 free S00159` = "ทุกๆ x บาท") แต่ฐานข้อมูลเก็บเป็น **เลขตัวเลือก** (`OPTCONDITIONVALUE`, `OPTPRODISCITEM` ในตาราง `PROMOTION`) ยังไม่เคยเห็นข้อความเงื่อนไขเป็นตัวอักษรในตารางใดเลย — ข้อความที่ใช้อยู่ตอนนี้มีชุดเดียว (รูปแบบ 21 / 3 / 4) ตามที่ผู้ใช้ยืนยัน · วิธีที่ง่ายที่สุดคือ **เทียบทีละ "ชุดค่า"** กับหน้าจอ ProMaxx:
+
+### 6.1 ชุดค่าตัวเลือกที่มีในร้านทั้งหมด (ใช้ `web_readonly` ได้ · เบามาก ตาราง `PROMOTION` มีไม่กี่สิบแถว)
+
+```sql
+SET LOCK_TIMEOUT 3000;
+SELECT P.PROWIZARDID,
+       P.OPTCONDITIONVALUE,
+       P.OPTPRODISCITEM,
+       COUNT(*)                              AS promos,
+       MIN(P.PROMOTIONNAME)                  AS example_name_a,
+       MAX(P.PROMOTIONNAME)                  AS example_name_b,
+       MAX(CONVERT(char(10), P.ENDDATE, 23)) AS latest_end_date
+FROM dbo.PROMOTION AS P
+GROUP BY P.PROWIZARDID, P.OPTCONDITIONVALUE, P.OPTPRODISCITEM
+ORDER BY P.PROWIZARDID, P.OPTCONDITIONVALUE, P.OPTPRODISCITEM;
+```
+
+แต่ละแถว = 1 ชุดค่า · **ขั้นต่อไป:** เปิดโปรตัวอย่าง (`example_name_a`) ของแต่ละชุดใน ProMaxx แล้วจดข้อความ "เงื่อนไข" ที่หน้าจอแสดง (หรือแคปภาพ) → ส่ง "ชุดค่า → ข้อความ" มา ผู้พัฒนาจะเพิ่มในตาราง `CONDITION_RULES` (`promotionRows.ts`) — เว็บ deploy เองไม่ต้องไปแก้ Agent ที่ร้าน · ชุดที่ถูกยืนยันแล้วดูตารางใน [promotion.md](promotion.md#เงื่อนไขของโปร--บรรทัดใต้ชนิดโปรบนการ์ด)
+
+### 6.2 หาที่เก็บ "จำนวนเงิน x" ของข้อความอย่าง "ทุกๆ x บาท"
+
+เลข 490 ของโปร `BMSs 490 free S00159` ไม่อยู่ในตาราง `PROMOTION` (ข้อ 3 เทียบทุกคอลัมน์แล้ว) — ต้องอยู่ในตารางลูก · **ก่อนอื่นดูแถวตัวอย่างของตารางลูกที่ Agent อ่านอยู่แล้ว** (ใช้ `web_readonly` ได้ · `TOP` จำกัดจำนวนแถว) แล้วหาคอลัมน์ที่มีเลข 490:
+
+```sql
+SET LOCK_TIMEOUT 3000;
+SELECT TOP 5 'PROSELECTITEM' AS tbl, * FROM dbo.PROSELECTITEM WHERE SYSPROMOTIONID = 306 ORDER BY SELECTITEMNO;
+SELECT TOP 5 'PROSELECTITEM' AS tbl, * FROM dbo.PROSELECTITEM WHERE SYSPROMOTIONID = 307 ORDER BY SELECTITEMNO;
+SELECT 'PROFREEITEM' AS tbl, * FROM dbo.PROFREEITEM WHERE SYSPROMOTIONID IN (305, 306);
+```
+
+(รันทีละคำสั่ง — คลุมเฉพาะบรรทัดนั้นแล้วกด F5 · เลข 305/306/307 = `SYSPROMOTIONID` ของ `200776 MYBACIN` / `BMSs 490 free S00159` / `1-31 DEC 2026` ตามผลข้อ 1)
+
+**ถ้าไม่เจอเลข 490 ในสามตารางนี้ → ใช้ admin** หารายชื่อตารางทั้งหมดที่เกี่ยวกับโปร (อ่านแค่รายชื่อใน catalog ไม่แตะข้อมูลจริง):
+
+```sql
+SELECT DISTINCT c.TABLE_NAME
+FROM INFORMATION_SCHEMA.COLUMNS AS c
+JOIN INFORMATION_SCHEMA.TABLES AS t
+  ON t.TABLE_SCHEMA = c.TABLE_SCHEMA
+ AND t.TABLE_NAME   = c.TABLE_NAME
+ AND t.TABLE_TYPE   = 'BASE TABLE'
+WHERE c.TABLE_NAME LIKE 'PRO%'
+   OR c.COLUMN_NAME LIKE '%PROMOTION%'
+ORDER BY c.TABLE_NAME;
+```
+
+ส่งรายชื่อกลับมา — ตารางที่มีชื่อแนว "ผลลัพธ์/เงื่อนไข" ของโปรเป็นตัวต้องสงสัย (ผู้เขียนเดาจากชื่อ `SYSRESULTSETNO` ในตาราง `PROFREEITEM` ว่าน่าจะมีตารางชุดผลลัพธ์/เงื่อนไขแยกอยู่ — **ยังไม่ยืนยัน**) แล้วค่อยดูแถวของโปร 306 ในตารางนั้นด้วย `SELECT TOP 5 * FROM dbo.<ชื่อตาราง> WHERE SYSPROMOTIONID = 306;` · ตารางใหม่ที่ Agent จะอ่านต้อง `GRANT SELECT` ให้ `web_readonly` และบันทึกใน [mssql-readonly-grants.md](mssql-readonly-grants.md) ก่อนเสมอ
+
+> ทางลัดที่ไม่ต้องแตะ SQL Server เลย: แคปภาพหน้าจอ ProMaxx ที่แสดงเงื่อนไขของโปร 306 และ 307 ส่งมา — ได้ข้อความตรงตัวทันที (ส่วนเลขจำนวนเงิน x ยังต้องรู้ว่าเก็บที่ไหนถ้าจะให้ระบบดึงเอง)
+
 ## ทางลัดฝั่ง Supabase (ไม่แตะ MSSQL ของ POS)
 
 Agent ซิงค์โปรที่ใช้งานอยู่ขึ้น Supabase ไว้แล้ว — รันใน Supabase → SQL Editor จะเห็นรูปแบบโปร จำนวนที่ต้องซื้อ และจำนวนแถวที่มีราคาโปรต่อโปร โดยไม่ต้องใช้ SSMS · ⚠️ `free_qty_max` ตรงนี้ผูกกับ "ของแถมเป็นสินค้าตัวเดียวกับที่เข้าร่วมโปร" จึงไม่เห็นของแถมต่างตัวอย่าง `S00159` (ใช้ข้อ 2 แทน) · หลังเปิดใช้กฎโปรแถม โปรแถมจะไม่อยู่ในตารางนี้อีก
@@ -186,6 +240,16 @@ group by sys_promotion_id, promo_code, promo_name, wizard_id, result_type, prior
 order by sys_promotion_id;
 ```
 
+และดูชุดค่าตัวเลือกของโปรที่ใช้งานอยู่ (หลัง Agent รุ่นเงื่อนไขซิงค์แล้ว · ไม่รวมโปรแถมที่ถูกตัด) — เทียบกับข้อความ "เงื่อนไข" ใน ProMaxx ได้โดยไม่ต้องใช้ SSMS:
+
+```sql
+select wizard_id, opt_condition_value, opt_discount_item,
+       count(*) as total_rows, min(promo_name) as example_promo
+from public.promotion_items
+group by wizard_id, opt_condition_value, opt_discount_item
+order by wizard_id, opt_condition_value, opt_discount_item;
+```
+
 ## อ่านผลอย่างไร
 
 เลขรูปแบบโปร (`PROWIZARDID`): 11 = ครบมูลค่า · 12 = ครบมูลค่าตามช่วง · 13 = ครบมูลค่าตาม Item · 21 = หลายชิ้นครบจำนวนรวม · 22 = หลายชิ้นตามช่วง · 23 = ครบจำนวนตาม Item
@@ -195,5 +259,5 @@ order by sys_promotion_id;
 | `free_item_rows` > 0 (รูปแบบโปรใดก็ได้ — ครบมูลค่า 11–13 หรือ "ซื้อ 1 แถม 1" 21–23) | **โปรแถม** — Agent ตัดโปรนี้ (ไม่ทำป้าย) ผู้ใช้สั่ง 2026-12-02 |
 | `free_item_rows` = 0 | ไม่ใช่โปรแถม — Agent ส่งขึ้นหน้า Promotion ตามปกติ (ถ้ามีราคาระดับ 9) |
 | `PRORESULTTYPE`, `COUNTINGQUANTITY` | เท่ากันทุกโปร (`P`, `1`) ใช้แยกอะไรไม่ได้ |
-| `OPTCONDITIONVALUE`, `OPTPRODISCITEM`, `FNOTJOINTOTHERPROMOTION` ต่างกันระหว่างโปร | ยังไม่ทราบความหมาย อย่าเดา · ใช้เป็นข้อมูลประกอบเท่านั้น |
+| `OPTCONDITIONVALUE`, `OPTPRODISCITEM`, `FNOTJOINTOTHERPROMOTION` ต่างกันระหว่างโปร | ยังไม่ทราบความหมายของเลขแต่ละตัว อย่าเดา · **ห้ามใช้ตัดสินโปรแถม/ตัดโปร** · `OPTCONDITIONVALUE` + `OPTPRODISCITEM` ใช้แสดงบรรทัดเงื่อนไขบนการ์ดผ่านชุดค่าที่ผู้ใช้ยืนยันข้อความแล้วเท่านั้น (ข้อ 6) |
 | ข้อ 2 ว่างทั้งที่โปรเป็นโปรแถมใน ProMaxx | ของแถมอาจเก็บที่อื่น → ใช้ข้อ 5 หาตาราง |
