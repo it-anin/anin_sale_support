@@ -18,6 +18,8 @@ export interface PageNavDef {
   icon: ReactNode;
   label: string;
   title: string;
+  // ป้ายข้อความที่มุมบนซ้ายของปุ่ม (เช่น 'DEMO') — ไม่ใส่ = ไม่มีป้าย · ลบค่านี้ออกเมื่อพร้อมใช้งานจริง
+  badge?: string;
 }
 
 // ไอคอนแบบเส้น (Line Regular) — ไม่มีสีในตัว ใช้ currentColor จึงเปลี่ยนสีตามสถานะปุ่มเอง
@@ -130,7 +132,7 @@ export const PAGE_NAV: PageNavDef[] = [
   { id: 'outbound',        icon: IconTruck, label: 'Outbound', title: 'เบิกสินค้าด่วน' },
   { id: 'salesupport',     icon: IconBell,  label: 'Support',  title: 'SaleSupport' },
   { id: 'pendingdocs',     icon: IconDocClock, label: 'Pending', title: 'เอกสารที่ยังไม่กดส่ง' },
-  { id: 'promotion',       icon: IconPercent, label: 'Promotion', title: 'โปรโมชั่น' },
+  { id: 'promotion',       icon: IconPercent, label: 'Promotion', title: 'โปรโมชั่น', badge: 'DEMO' },
 ];
 
 const EDIT_PRICE_NAV: PageNavDef = {
@@ -240,6 +242,7 @@ export function PageNavRow({ current, handlers }: { current: PageId; handlers: N
           {visible[p.id] && !!notifications[p.id] && p.id !== current && (
             <span className="page-nav-notification-dot" aria-label="มีข้อมูลอัปเดตใหม่" />
           )}
+          {p.badge && <span className="page-nav-badge">{p.badge}</span>}
           <span className="page-nav-icon">{p.icon}</span>
           <span className="page-nav-label">{p.label}</span>
         </button>
