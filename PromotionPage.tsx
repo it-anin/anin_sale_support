@@ -403,7 +403,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
               <ul className="promo-preview-notes">
                 <li>ช่วงโปร {formatPromoRange(preview.beg_date, preview.end_date)} · {preview.promo_name ?? preview.promo_code ?? ''}</li>
                 {itemWarnings(preview).map(w => <li key={w.code} className={w.level === 'warn' ? 'is-warn' : undefined}>{w.level === 'warn' ? '⚠️' : 'ℹ️'} {w.text}</li>)}
-                {!canPrint(preview) && <li className="is-warn">⚠️ ไม่มีราคาระดับ 9 ของสินค้า/หน่วยนี้ใน ProMaxx (และไม่มีข้อความโปร) — พิมพ์ไม่ได้{describeFacts(preview) ? ` (ProMaxx: ${describeFacts(preview)})` : ''}</li>}
+                {!canPrint(preview) && <li className="is-warn">⚠️ ไม่มีราคาโปรโมชั่น</li>}
               </ul>
             </div>
             <div className="modal-footer">
