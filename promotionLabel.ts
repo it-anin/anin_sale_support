@@ -4,9 +4,10 @@
  * ไฟล์นี้ต้องไม่ import อะไร: เทสต์โหลดผ่าน esbuild เป็น data: URL
  * ค่าที่รับเข้ามาเป็นข้อความที่จัดรูปแล้ว (ดู promotionRows.ts: formatMoney/formatPromoRange) — ที่นี่มีหน้าที่ประกอบ HTML เท่านั้น
  *
- * 🎨 ดีไซน์ที่ใช้อยู่ = "แบบที่ 11 · แถบส้มบนสุด" (ส้ม-ขาว ประหยัดหมึกที่สุดกลุ่มที่มีพื้นสี) จาก public/promotion-label-designs.html
- *    ⚠️ ชั่วคราวระหว่างรอผู้ใช้เลือก "แบบที่ N" — เลือกแล้วแทนที่เฉพาะส่วน "ดีไซน์" ใน PROMOTION_LABEL_CSS (ท้ายกลุ่มกฎโครงร่วม)
- *    คัดลอก CSS ของแบบนั้นจากแกลเลอรีตรง ๆ (ตัด prefix .vN ออก) และถ้าแบบมีลายตกแต่ง SVG ต้องเพิ่มใน buildPromotionLabelHtml ด้วย
+ * 🎨 ดีไซน์ที่ใช้อยู่ = "แบบที่ 4 · ขอบฟันปลา" (ผู้ใช้เลือกเมื่อ 2026-12-02) จาก public/promotion-label-designs.html
+ *    ครึ่งบนน้ำเงิน ครึ่งล่างส้มขอบฟันปลา — ราคา/บาร์โค้ดอยู่บนพื้นส้ม · ใช้หมึกมาก (พื้นสีเต็มใบ) ควรพิมพ์ทดลองก่อนพิมพ์จริง
+ *    เปลี่ยนแบบในอนาคต: แทนที่ส่วน "ดีไซน์" ท้าย PROMOTION_LABEL_CSS ด้วย CSS ของแบบนั้นจากแกลเลอรีตรง ๆ (ตัด prefix .vN ออก)
+ *    และถ้าแบบมีลายตกแต่ง SVG ให้แก้ PROMOTION_LABEL_DECO ด้วย
  *
  * 🚫 ห้ามใส่ @page ใน PROMOTION_LABEL_CSS — ไฟล์นี้ถูก inject เข้าหน้าเว็บหลักด้วย (พรีวิว) และ @page ในเอกสารหลัก
  *    จะไปทับการพิมพ์ของหน้า Price · @page อยู่ใน PROMOTION_PRINT_PAGE_CSS ซึ่งใช้เฉพาะใน popup พิมพ์
@@ -54,6 +55,19 @@ export function textFontPt(text: string): number {
 /** รับเฉพาะรูปที่ฝังมาเป็น data URL — กันค่าอื่นหลุดเข้า attribute src */
 const isImageDataUrl = (value: string) => /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value);
 
+/**
+ * ลายขอบฟันปลาของแบบที่ 4 — SVG viewBox 170×151 ≈ ป้าย 4.5×4 cm (ยืดตามกล่องด้วย preserveAspectRatio="none")
+ * พื้นส้มเริ่มที่ y = 66 ซิกแซกขึ้นไปที่ y = 58 ทุก 8.5 หน่วย (x = 0…170 รวม 21 จุด) แล้วปิดที่มุมล่างขวา/ซ้าย
+ * ค่าคงที่ล้วน ๆ (ไม่รับค่าจากข้อมูล) — ชื่อ 3 บรรทัดจบที่ราว 1.47 cm ส่วนยอดฟัน y = 58 อยู่ที่ 1.54 cm จึงไม่ทับ
+ */
+const SAW_POINTS = (() => {
+  const points = ['0,66'];
+  for (let x = 0; x <= 170; x += 8.5) points.push(`${x},${(x / 8.5) % 2 ? 58 : 66}`);
+  points.push('170,151', '0,151');
+  return points.join(' ');
+})();
+export const PROMOTION_LABEL_DECO = `<svg viewBox="0 0 170 151" preserveAspectRatio="none" aria-hidden="true"><polygon style="fill:var(--or)" points="${SAW_POINTS}"/></svg>`;
+
 /** ป้าย 1 ใบ — โครง DOM เดียวกับแกลเลอรี (ทุกค่าที่มาจากข้อมูลผ่าน escapeHtml) */
 export function buildPromotionLabelHtml(d: PromotionLabelData): string {
   const old = d.oldPrice ? `<span class="pl-old"><s>฿${escapeHtml(d.oldPrice)}</s></span>` : '';
@@ -63,7 +77,7 @@ export function buildPromotionLabelHtml(d: PromotionLabelData): string {
     : `<span class="pl-promo is-text" style="--pf:${textFontPt(d.promoText)}pt">${escapeHtml(d.promoText)}</span>`;
   const bars = d.barcodeSrc && isImageDataUrl(d.barcodeSrc) ? `<img class="bars" src="${escapeHtml(d.barcodeSrc)}" alt="">` : '';
   const caption = [d.sku, d.barcode].filter(Boolean).map(escapeHtml).join(' · ');
-  return `<div class="pl"><div class="pl-deco"></div>`
+  return `<div class="pl"><div class="pl-deco">${PROMOTION_LABEL_DECO}</div>`
     + `<div class="pl-head"><span class="pl-new"><span>NEW</span></span><span class="pl-period">${escapeHtml(d.period)}</span></div>`
     + `<div class="pl-body"><div class="pl-nameRow"><div class="pl-name">${escapeHtml(d.name)}</div></div>`
     + `<div class="pl-prices"><span class="pl-left">${old}${unit}</span>${promo}</div></div>`
@@ -86,6 +100,7 @@ export const PROMOTION_LABEL_CSS = `
   break-inside:avoid;page-break-inside:avoid;
 }
 .pl-deco{position:absolute;inset:0;z-index:0;pointer-events:none}
+.pl-deco>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pl>*:not(.pl-deco){position:relative;z-index:1}
 .pl-head{display:flex;align-items:center;justify-content:space-between;gap:.1cm;min-height:.46cm}
 .pl-new{font-family:'Lilita One','Inter',sans-serif;font-size:9pt;line-height:1;letter-spacing:.3pt;white-space:nowrap;isolation:isolate}
@@ -111,14 +126,15 @@ export const PROMOTION_LABEL_CSS = `
 .pl-bar .bars{display:block;height:.82cm;width:auto;max-width:3.7cm;object-fit:contain}
 .pl-bar .num{font-size:3.5pt;color:#000;margin-top:.5pt;line-height:1;white-space:nowrap}
 
-/* ───────── ดีไซน์: แบบที่ 11 · แถบส้มบนสุด (ชั่วคราว) ───────── */
-/* เส้นขอบบางสีเทาอ่อนด้านในป้าย = เส้นนำตัดกระดาษ (พื้นขาว ไม่มีกรอบ ตัดแล้วขอบซ้าย/ขวาไม่มีอะไรให้ยึด) ไม่ทำให้ขนาดป้ายเปลี่ยน */
-.pl{box-shadow:inset 0 0 0 .1mm #cfd8e3,inset 0 -.07cm 0 var(--or)}
-.pl-deco{background:linear-gradient(var(--or) 0 .57cm,transparent .57cm)}
-.pl-new{color:#fff;font-size:11pt}
-.pl-period{color:var(--nv-d);font-size:5pt}
-.pl-old{color:#5b6f90}
-.pl-promo{color:var(--or-d)}
+/* ───────── ดีไซน์: แบบที่ 4 · ขอบฟันปลา (ผู้ใช้เลือก 2026-12-02) ───────── */
+/* ครึ่งบนน้ำเงิน (พื้นของ .pl) ครึ่งล่างส้มขอบฟันปลา (SVG ใน .pl-deco) — ชื่ออยู่บนน้ำเงินตัวขาว ราคา/ราคาปกติ/หน่วยอยู่บนส้มตัวน้ำเงินเข้ม */
+.pl{background:var(--nv);color:#fff}
+.pl-new{background:var(--or);color:var(--nv-d);padding:.05cm .17cm .035cm;border-radius:.06cm}
+.pl-period{color:var(--or-l)}
+.pl-old,.pl-promo,.pl-unit{color:var(--nv-d)}
+/* เส้นนำตัดสีขาวบางด้านในป้าย — ป้ายพื้นเข้ม 30 ใบพิมพ์ชิดกัน (ไม่มีช่องไฟ) รอยต่อจะมองไม่เห็นถ้าไม่มีเส้นนี้
+   ใช้ ::after (z-index เหนือลายส้ม) ไม่ใช่ box-shadow ของ .pl เพราะลายส้มจะทับเส้นตรงครึ่งล่าง · ไม่ทำให้ขนาดป้ายเปลี่ยน */
+.pl::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 .15mm rgba(255,255,255,.75)}
 `;
 
 /** เฉพาะหน้าต่างพิมพ์ — A4 แนวนอน margin .5cm เท่าหน้า Price (ป้ายอาจติดบนสติกเกอร์ตัดไว้ล่วงหน้า ห้ามเปลี่ยน margin) */
