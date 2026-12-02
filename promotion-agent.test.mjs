@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import {
   PROMOTION_SQL, PROMOTION_SKIPPED_SQL, buildPromotionRows, promotionHash, pushPromotionSnapshot, bangkokDate,
   scheduledPromotionDate, createPromotionJobs, createPromotionFailureReporter, createSource, loadPromotionConfig,
-  sqlForSsms, describeDryRun, main, computeLevelPrice, PROMO_PRICE_LEVEL, BASE_PRICE_LEVEL,
+  sqlForSsms, describeDryRun, main, computeLevelPrice, PROMO_PRICE_LEVEL, BASE_PRICE_LEVEL, GIFT_WIZARD_IDS,
 } from './promotion-agent.mjs';
 import { assertReadOnlySql } from './mssql-readonly.mjs';
 
@@ -49,6 +49,19 @@ test('ด่าน read-only ปฏิเสธคำเขียนและ ";
   assert.throws(() => assertReadOnlySql('WITH x AS (SELECT 1 AS a) SELECT a FROM x'), /SELECT/);
 });
 
+test('SQL โปรแถม: ธง is_gift_promo ทั้งสองก้อน + ตัวนับโปรที่ข้ามใช้เงื่อนไขเดียวกัน (รูปแบบ 11–13 + มีแถวใน PROFREEITEM) · ไม่ใช้คอลัมน์ที่แยกอะไรไม่ได้', () => {
+  assert.deepEqual(GIFT_WIZARD_IDS, [11, 12, 13]);
+  assert.equal(PROMOTION_SQL.match(/AS is_gift_promo/g).length, 2, 'ก้อน I และ L ก้อนละธง');
+  assert.equal(PROMOTION_SQL.match(/P\.PROWIZARDID IN \(11, 12, 13\)/g).length, 2);
+  assert.equal(PROMOTION_SKIPPED_SQL.match(/P\.PROWIZARDID IN \(11, 12, 13\)/g).length, 1);
+  for (const statement of [PROMOTION_SQL, PROMOTION_SKIPPED_SQL]) {
+    assert.match(statement, /EXISTS \(SELECT 1 FROM PROFREEITEM GF WHERE GF\.SYSPROMOTIONID = P\.SYSPROMOTIONID\)/);
+  }
+  // ผล SSMS ของร้าน (docs/promotion.md): PRORESULTTYPE = 'P' และ COUNTINGQUANTITY = 1 ทุกโปร · OPTCONDITIONVALUE ฯลฯ มีตัวอย่างโปรละ 1 ตัว
+  // ถ้าเอามาเป็นเงื่อนไข โปรแถมจะหลุดหรือโปรลดราคาจะโดนตัด — ห้ามใช้เป็นตัวแยก (อ่านเป็นคอลัมน์ข้อมูลประกอบได้ แต่ห้ามอยู่ในเงื่อนไข)
+  assert.doesNotMatch(PROMOTION_SQL + PROMOTION_SKIPPED_SQL, /PRORESULTTYPE\s*[=<>]|COUNTINGQUANTITY\s*[=<>]|OPTCONDITIONVALUE|OPTPRODISCITEM|FNOTJOINTOTHERPROMOTION/);
+});
+
 test('แปลงแถวดิบเป็นแถวตาราง: trim, ชื่อบรรทัดเดียว, ตัวเลข/วันที่/ธง, ราคาโปรมาจากสูตรระดับ 9 (ไม่มีสูตร = null)', () => {
   const { rows, stats } = buildPromotionRows([raw()]);
   assert.deepEqual(rows, [{
@@ -79,6 +92,31 @@ test('ตัดสินค้าที่ไม่ใช้งานและ D
   assert.deepEqual(stats, { total: 6, inactive: 2, deposit: 2, merged: 0, withoutUnit: 1, priced: 0, byNumber: 0, byFormula: 0, noLevel9: 2, invalidPrice: 0, branchPriced: 0 });
   assert.equal(rows[1].sys_unit_id, 0);
   assert.equal(rows[1].unit, null);
+});
+
+test('โปรแถม (is_gift_promo = 1) ไม่เข้าตาราง: ข้ามก่อนเช็คอย่างอื่น · รายงานชื่อและจำนวนแถวต่อโปร · ไม่กวนสถิติของแถวอื่น · ราคาของ SKU ในโปรแถมไม่หลุดขึ้น', () => {
+  const gift = (extra = {}) => raw({ sys_promotion_id: 306, promo_name: ' BMSs 490 free S00159 ', wizard_id: 11, is_gift_promo: 1, ...extra });
+  const built = buildPromotionRows([
+    raw({ is_gift_promo: 0 }),
+    gift({ sys_item_id: 601, sku: '500084', price_formula: '490', level0_price: '490' }),
+    gift({ sys_item_id: 602, sku: '500085' }),
+    gift({ sys_item_id: 603, sku: 'DEPOSIT' }), // ไม่นับเป็น deposit
+    gift({ sys_item_id: 604, sku: '500086', item_used: 0 }), // ไม่นับเป็น inactive
+    gift({ sys_item_id: 605, sku: '  ', beg_date: null }), // แถวผิดรูปของโปรที่ไม่ใช้ ต้องไม่ทำให้ทั้งชุดล้ม
+    raw({ sys_promotion_id: 305, promo_name: '200776 MYBACIN', wizard_id: 11, sys_item_id: 701, sku: '200001', is_gift_promo: 1 }),
+  ]);
+  assert.deepEqual(built.rows.map(row => row.sku), ['100001']);
+  assert.deepEqual(built.gifts, [{ id: 305, name: '200776 MYBACIN', rows: 1 }, { id: 306, name: 'BMSs 490 free S00159', rows: 5 }]);
+  assert.deepEqual(built.stats, { total: 7, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0, priced: 0, byNumber: 0, byFormula: 0, noLevel9: 1, invalidPrice: 0, branchPriced: 0 });
+  assert.ok(!JSON.stringify(built).includes('500084'), 'SKU/ราคาในโปรแถมต้องไม่โผล่ทั้งในแถวที่ส่งขึ้นและตัวอย่าง');
+  // ไม่มีธง / ธงเป็น 0 = ไม่ใช่โปรแถม (แถวดิบจาก Agent รุ่นก่อนไม่มีคอลัมน์นี้ ต้องทำงานเหมือนเดิม)
+  assert.deepEqual(buildPromotionRows([raw()]).gifts, []);
+  assert.deepEqual(buildPromotionRows([raw({ is_gift_promo: 0 })]).gifts, []);
+  assert.equal(buildPromotionRows([raw({ is_gift_promo: 0 })]).rows.length, 1);
+  // โปรแถมล้วน = ชุดว่างผ่านได้ (เหมือนโปรหมดทุกตัว) · ไม่มีรหัสโปรก็ยังรายงานได้
+  const onlyGift = buildPromotionRows([raw({ sys_promotion_id: null, promo_code: 'G-1', promo_name: null, is_gift_promo: 1 })]);
+  assert.deepEqual(onlyGift.rows, []);
+  assert.deepEqual(onlyGift.gifts, [{ id: null, name: 'G-1', rows: 1 }]);
 });
 
 test('รายการเดียวกันซ้ำหลายกลุ่มของโปรเดียวกันรวมเป็นแถวเดียว (เก็บ SELECTITEMNO ต่ำสุด) และไม่ throw', () => {
@@ -353,6 +391,21 @@ test('สรุป --dry-run บอกรูปแบบโปรที่ใช
   assert.match(plain, /คำนวณได้ 0\/1 .* ไม่มีระดับ 9\/ว่าง 1/);
 });
 
+test('สรุป --dry-run บอกโปรแถมที่ตัด (ชื่อ · จำนวนแถว) และคำอธิบายโปรที่ข้าม · ไม่มีโปรแถมก็ไม่มีบรรทัดนี้', () => {
+  const giftRow = extra => raw({ wizard_id: 11, is_gift_promo: 1, ...extra });
+  const built = buildPromotionRows([
+    raw(),
+    giftRow({ sys_promotion_id: 306, promo_name: 'BMSs 490 free S00159', sys_item_id: 601, sku: '500084' }),
+    giftRow({ sys_promotion_id: 306, promo_name: 'BMSs 490 free S00159', sys_item_id: 602, sku: '500085' }),
+    giftRow({ sys_promotion_id: 305, promo_name: '200776 MYBACIN', sys_item_id: 701, sku: '200001' }),
+  ]);
+  const out = describeDryRun({ ...built, skipped: 2 }, promotionHash(built.rows, 2));
+  assert.match(out, /1 rows from 1 promotions; 2 promotions skipped \(ทั้งร้าน\/กลุ่มสินค้า\/โปรแถม\)/);
+  assert.match(out, /โปรแถม \(รูปแบบ 11\/12\/13 \+ มีของแถม\) ไม่ทำป้าย: 2 โปร \(3 แถว ไม่ส่งขึ้นตาราง\) — 200776 MYBACIN · BMSs 490 free S00159/);
+  assert.match(out, /ดึงมา 4 แถว/);
+  assert.doesNotMatch(describeDryRun({ ...buildPromotionRows([raw()]), skipped: 0 }, 'h'), /โปรแถม \(รูปแบบ/);
+});
+
 // รัน SQL ของ Agent จริงกับตารางจำลองบน SQLite (Node 22.13+) — เครื่องทดสอบไม่มี MSSQL จึงเป็นด่านเดียวที่จับ SQL ผิดรูป ราคาผูกผิดหน่วย หรือราคาทุนหลุด
 // shim แค่ 2 อย่างของ T-SQL: CONVERT(char(10), x, 23) และ CAST(@today AS date) (SQLite แปลงเป็น NUMERIC เหลือแค่ปี → เทียบวันที่ผิดเงียบ ๆ)
 const { DatabaseSync } = await import('node:sqlite').catch(() => ({}));
@@ -453,6 +506,80 @@ test('รัน SQL จริงบน SQLite: ราคาโปรผูกถ
     const out = describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped));
     assert.match(out, /8 rows from 4 promotions; 2 promotions skipped/);
     assert.match(out, /คำนวณได้ 5\/8 \(ตัวเลขตรง 2 · สูตร %\/\+\/- 3\)/);
+  } finally {
+    db.close();
+  }
+});
+
+// โปรแถม: ตรวจเงื่อนไข "รูปแบบ 11–13 + มีของแถม" กับ SQL จริง — ขอบเขตของกฎต้องแม่น (โปรที่ไม่ใช่โปรแถมห้ามถูกตัด) และโปรที่เข้าหลายเงื่อนไขต้องนับเป็น "โปรที่ข้าม" ครั้งเดียว
+// ค่าที่ร้านใช้จริง (ผล SSMS 2026-12-02): PRORESULTTYPE = 'P', COUNTINGQUANTITY = 1 ทุกโปร — fixture ตั้งตามนั้นเพื่อไม่ให้เทสพึ่งค่าที่แยกอะไรไม่ได้
+test('รัน SQL จริงบน SQLite: โปรแถม (11–13 + มีของแถม) ถูกติดธงและนับเป็นโปรที่ข้ามโปรละครั้งเดียว · โปรลดราคา / ครบมูลค่าไม่มีของแถม / ซื้อ N แถม M แบบ 21–23 ไม่ถูกตัด', { skip: !DatabaseSync }, () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.function('CONVERT', { varargs: true }, (_type, value) => (value == null ? null : String(value).slice(0, 10)));
+    db.exec(`
+      CREATE TABLE PROMOTION (SYSPROMOTIONID INTEGER, PROMOTIONID TEXT, PROMOTIONNAME TEXT, BEGDATE TEXT, ENDDATE TEXT,
+        PROWIZARDID INTEGER, PRORESULTTYPE TEXT, PRIORITYNO INTEGER, COUNTINGQUANTITY REAL, LIMITSAMEITEM REAL,
+        FEVERYDAY INTEGER, FALLBRANCH INTEGER, FALLMEMBERTYPE INTEGER, FACTIVE INTEGER, FALLITEM TEXT);
+      CREATE TABLE PROSELECTITEM (SYSPROMOTIONID INTEGER, SELECTITEMTYPE TEXT, SELECTITEMNO INTEGER, SYSITEMID INTEGER, SYSUNITID INTEGER);
+      CREATE TABLE PROSELECTITEMLIST (SYSPROMOTIONID INTEGER, SELECTITEMNO INTEGER, SYSITEMID INTEGER, SYSUNITID INTEGER);
+      CREATE TABLE PROFREEITEM (SYSPROMOTIONID INTEGER, SYSITEMID INTEGER, QUANTITY REAL);
+      CREATE TABLE ITEMS (SYSITEMID INTEGER, ITEMID TEXT, ITEMNAME TEXT, FUSED INTEGER, FSHOWONREPORT INTEGER, FONEPRICEALLBRANCH INTEGER);
+      CREATE TABLE ITEMUNIT (SYSITEMID INTEGER, SYSUNITID INTEGER);
+      CREATE TABLE UNITNAME (SYSUNITID INTEGER, UNITNAME TEXT);
+      CREATE TABLE ITEMPRICELEVEL (SYSITEMID INTEGER, SYSUNITID INTEGER, LEVELNO INTEGER, PRICE REAL, FMLPRICE TEXT);
+
+      INSERT INTO UNITNAME VALUES (10, 'ขวด');
+      INSERT INTO ITEMS VALUES
+        (1, '700001', 'สินค้า 1', 1, 1, 1), (2, '700002', 'สินค้า 2', 1, 1, 1), (3, '700003', 'สินค้า 3', 1, 1, 1),
+        (4, '700004', 'สินค้า 4', 1, 1, 1), (5, '700005', 'สินค้า 5', 1, 1, 1), (6, '700006', 'สินค้า 6', 1, 1, 1),
+        (98, 'FREE98', 'ของแถม 98', 1, 1, 1), (99, 'FREE99', 'ของแถม 99', 1, 1, 1);
+      INSERT INTO ITEMUNIT VALUES (1, 10), (2, 10), (3, 10), (4, 10), (5, 10), (6, 10);
+      -- ราคาโปรระดับ 9: สินค้า 1 (อยู่ในโปรแถม 301 → ต้องไม่หลุดขึ้นไป) · สินค้า 3 (โปร 302 ที่ไม่ใช่โปรแถม → ต้องได้ราคา)
+      INSERT INTO ITEMPRICELEVEL VALUES (1, 10, 0, 100, ''), (1, 10, 9, 0, '80'), (3, 10, 0, 120, ''), (3, 10, 9, 0, '90');
+
+      -- วันนี้ = 2026-12-10
+      -- 301 โปรแถม ครบมูลค่า (11) → ตัด · 302 ครบมูลค่าแต่ไม่มีของแถม → เก็บ · 303 ซื้อ 1 แถม 1 แบบ 21 → เก็บ
+      -- 304 โปรแถมแบบทั้งร้าน (12 + FALLITEM A) → ไม่มีแถว นับเป็นโปรที่ข้ามครั้งเดียว · 305 โปรแถมที่หมดอายุเมื่อวาน · 306 โปรแถมที่ปิดใช้งาน
+      -- 307 โปรแถม (13) ที่มีทั้งส่วนกลุ่มสินค้า G และส่วนสินค้าเดี่ยว I → แถวสินค้าถูกตัด และนับเป็นโปรที่ข้ามครั้งเดียว
+      -- 308 ซื้อครบจำนวนตาม Item (23) + ของแถมเป็นสินค้าตัวเดียวกัน → เก็บ (กฎเดิมของโปรแบบ ซื้อ N แถม M)
+      INSERT INTO PROMOTION VALUES
+        (301, 'P301', 'โปรแถม A', '2026-12-01', '2026-12-31', 11, 'P', 1, 1, 0, 1, 1, 1, 1, 'S'),
+        (302, 'P302', 'ครบมูลค่า ลดราคา', '2026-12-01', '2026-12-31', 11, 'P', 2, 1, 0, 1, 1, 1, 1, 'S'),
+        (303, 'P303', 'ซื้อ 1 แถม 1', '2026-12-01', '2026-12-31', 21, 'P', 3, 1, 0, 1, 1, 1, 1, 'S'),
+        (304, 'P304', 'โปรแถมทั้งร้าน', '2026-12-01', '2026-12-31', 12, 'P', 4, 1, 0, 1, 1, 1, 1, 'A'),
+        (305, 'P305', 'โปรแถมหมดอายุ', '2026-11-01', '2026-12-09', 11, 'P', 5, 1, 0, 1, 1, 1, 1, 'S'),
+        (306, 'P306', 'โปรแถมปิดใช้งาน', '2026-12-01', '2026-12-31', 11, 'P', 6, 1, 0, 1, 1, 1, 0, 'S'),
+        (307, 'P307', 'โปรแถมมีส่วนกลุ่มสินค้า', '2026-12-01', '2026-12-31', 13, 'P', 7, 1, 0, 1, 1, 1, 1, 'S'),
+        (308, 'P308', 'ซื้อ 2 แถม 1', '2026-12-01', '2026-12-31', 23, 'P', 8, 1, 0, 1, 1, 1, 1, 'S');
+      INSERT INTO PROSELECTITEM VALUES
+        (301, 'I', 1, 1, 10), (301, 'I', 2, 2, 10), (302, 'I', 1, 3, 10), (303, 'I', 1, 4, 10),
+        (305, 'I', 1, 1, 10), (306, 'I', 1, 1, 10), (307, 'G', 1, 0, 0), (307, 'I', 2, 5, 10), (308, 'I', 1, 6, 10);
+      INSERT INTO PROFREEITEM VALUES (301, 99, 1), (303, 98, 1), (304, 99, 1), (305, 99, 1), (306, 99, 1), (307, 99, 1), (308, 6, 1);
+    `);
+    const forSqlite = sql => {
+      const converted = sql.replaceAll('CAST(@today AS date)', '@today');
+      assert.notEqual(converted, sql, 'ไม่พบ CAST(@today AS date) ให้แทน — SQL เปลี่ยนรูป ต้องปรับ shim นี้ตาม');
+      return converted;
+    };
+    const params = { today: '2026-12-10' };
+    const rawRows = db.prepare(forSqlite(PROMOTION_SQL)).all(params).map(row => ({ ...row }));
+    const skipped = Number(db.prepare(forSqlite(PROMOTION_SKIPPED_SQL)).get(params).skipped);
+
+    const flagOf = id => [...new Set(rawRows.filter(row => row.sys_promotion_id === id).map(row => row.is_gift_promo))];
+    assert.deepEqual([...new Set(rawRows.map(row => row.sys_promotion_id))].sort((a, b) => a - b), [301, 302, 303, 307, 308], '304 ทั้งร้านไม่มีแถว · 305 หมดอายุ · 306 ปิดใช้งาน');
+    assert.deepEqual([301, 302, 303, 307, 308].map(flagOf), [[1], [0], [0], [1], [0]], 'ธงตรงกับ "11–13 + มีของแถม" เท่านั้น (21 และ 23 ที่มีของแถมไม่ใช่โปรแถม)');
+    // 301 (โปรแถม) + 304 (ทั้งร้าน + โปรแถม — นับครั้งเดียว) + 307 (กลุ่มสินค้า + โปรแถม — นับครั้งเดียว) · 302/303/308 ต้องไม่ถูกนับ · 305/306 ไม่ใช้งาน
+    assert.equal(skipped, 3);
+
+    const built = buildPromotionRows(rawRows);
+    assert.deepEqual(built.rows.map(row => [row.sys_promotion_id, row.sku, row.promo_price, row.free_qty]), [
+      [302, '700003', 90, null], [303, '700004', null, null], [308, '700006', null, 1],
+    ]);
+    assert.deepEqual(built.gifts, [{ id: 301, name: 'โปรแถม A', rows: 2 }, { id: 307, name: 'โปรแถมมีส่วนกลุ่มสินค้า', rows: 1 }]);
+    assert.ok(!JSON.stringify(built).includes('700001'), 'สินค้าในโปรแถมต้องไม่หลุดขึ้นตารางที่ส่งไป Supabase');
+    assert.equal(built.stats.total, 6);
+    assert.match(describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped)), /3 rows from 3 promotions; 3 promotions skipped/);
   } finally {
     db.close();
   }
