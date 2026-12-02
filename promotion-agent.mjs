@@ -14,6 +14,8 @@
  *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
  *    opt_condition_value / opt_discount_item (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ส่งขึ้นเป็นเลขดิบให้เว็บแปลงเป็นบรรทัด "เงื่อนไข"
  *    บนการ์ดโปร (เช่น "ได้ส่วนลดทุกชิ้น") — เป็นข้อมูลแสดงผลอย่างเดียว ไม่ใช้ตัดสินว่าโปรไหนเข้า/ออก
+ *    condition_amount (PROCONDITIONVALUE.VALUEA — x ของ "ทุกๆ x บาท" · ผู้ใช้หาตารางเจอ 2026-12-02: โปร 306 = 490, 294 = 890, 285 = 1490)
+ *    อ่านด้วยคำสั่งแยก PROMOTION_CONDITION_SQL และ **ทนต่อ "ยังไม่มีสิทธิ์ SELECT"** (ข้ามจำนวนเงิน ไม่ล้มทั้งรอบซิงค์) — ตารางนี้ต้อง GRANT ให้ web_readonly
  *
  * 🎁 โปรแถม = โปรที่มีของแถม (มีแถวใน PROFREEITEM) ไม่ว่ารูปแบบโปรใด → ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: "ซื้อครบมูลค่า แถมสินค้า" และ "ซื้อ 1 แถม 1")
  *    ผล SSMS ของร้านยืนยันว่า PRORESULTTYPE เป็น 'P' ทุกโปร และ COUNTINGQUANTITY เป็น 1 ทุกโปร (แยกอะไรไม่ได้) — ดู GIFT_PROMOTION_PREDICATE
@@ -109,6 +111,21 @@ WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
        OR (${GIFT_PROMOTION_PREDICATE}))
 `;
 
+// จำนวนที่เงื่อนไขของโปรกำหนด (PROCONDITIONVALUE.VALUEA): โปรครบมูลค่า (รูปแบบ 11–13) = จำนวนเงิน (บาท) · โปรหลายชิ้น (21–23) = จำนวนชิ้น
+// ผล SSMS ของร้าน (2026-12-02): ทุกโปรมีแถวเงื่อนไขเดียว (SYSCONDITIONNO = 1) และ OPERATOR เป็น '>=' · 306 = 490 · 294 = 890 · 285 = 1490 · 296 = 999 · 305 = 65
+// อ่านเฉพาะ 3 คอลัมน์นี้เท่านั้น — ตารางเดียวกันมีคอลัมน์ผลลัพธ์ (PROFIXPRICE, PROFMLDISCOUNT…, PROFIXPRICELEVEL) ที่ไม่ใช้ · ห้ามเปลี่ยนเป็น SELECT *
+// รวมเป็นแถวเดียวต่อโปร (COUNT บอกว่ามีแถวเงื่อนไขกี่แถว — โปรแบบหลายช่วงมีหลายแถว) · ห้ามมี ';' และคำเขียนแม้ในสตริง — assertReadOnlySql ปฏิเสธ
+export const PROMOTION_CONDITION_SQL = `
+SELECT CV.SYSPROMOTIONID AS sys_promotion_id,
+       COUNT(*) AS condition_rows,
+       MAX(CASE WHEN CV.SYSCONDITIONNO = 1 THEN CAST(CV.VALUEA AS varchar(40)) END) AS value_a,
+       MAX(CASE WHEN CV.SYSCONDITIONNO = 1 THEN RTRIM(CV.OPERATOR) END) AS cond_operator
+FROM PROCONDITIONVALUE CV
+JOIN PROMOTION P ON P.SYSPROMOTIONID = CV.SYSPROMOTIONID
+WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
+GROUP BY CV.SYSPROMOTIONID
+`;
+
 const LOG_FILE = new URL('./promotion-agent.log', import.meta.url);
 let envFile;
 function getEnv(name) {
@@ -193,6 +210,32 @@ export function computeLevelPrice(formula, base = null) {
 
 const SAMPLE_LIMITS = { formula: 3, number: 3, invalid: 2 };
 
+/** SQL Server ตอบ 229 "The SELECT permission was denied on the object …" — ตารางที่ยังไม่ได้ GRANT ให้ web_readonly (ข้อผิดพลาดอื่นไม่ใช่เรื่องนี้ ห้ามกลืน) */
+export function isPermissionDenied(err) {
+  return err?.number === 229 || /permission was denied/i.test(String(err?.message ?? ''));
+}
+
+/**
+ * แถวผลรวมจาก PROMOTION_CONDITION_SQL → จำนวนที่เงื่อนไขกำหนดต่อโปร (Map รหัสโปร → ตัวเลข)
+ * ใช้เฉพาะโปรที่มี "แถวเงื่อนไขเดียว" + OPERATOR '>=' + ค่า > 0 — โปรหลายช่วง/ตัวดำเนินการอื่นไม่ส่งตัวเลข (ไม่เดา ว่าช่วงไหนคือ x)
+ * คืน { amounts, reasons } — reasons: Map รหัสโปร → เหตุผลที่ใช้ไม่ได้ (ให้ --dry-run รายงาน)
+ */
+export function conditionAmountsByPromotion(conditionRows) {
+  const amounts = new Map();
+  const reasons = new Map();
+  for (const raw of conditionRows ?? []) {
+    const id = intOrNull(raw.sys_promotion_id);
+    if (id == null) continue;
+    const rows = intOrNull(raw.condition_rows);
+    const value = decimalOrNull(raw.value_a);
+    if (rows !== 1) reasons.set(id, `มี ${rows ?? '?'} แถวเงื่อนไข (ไม่ใช่แถวเดียว)`);
+    else if (text(raw.cond_operator) !== '>=') reasons.set(id, `ตัวดำเนินการ "${text(raw.cond_operator) || '-'}" (รองรับเฉพาะ >=)`);
+    else if (value === null || !(value > 0)) reasons.set(id, 'ไม่มีค่า VALUEA ที่ใช้ได้ (ว่าง/ไม่เกิน 0)');
+    else amounts.set(id, value);
+  }
+  return { amounts, reasons };
+}
+
 /**
  * แถวดิบจาก MSSQL → แถวของตาราง promotion_items
  * • โปรแถม (is_gift_promo = 1 จาก SQL) ไม่ทำป้าย → ข้ามตั้งแต่ต้นลูป (ก่อนเช็คอย่างอื่น: ไม่ปนสถิติ ไม่ทำให้ทั้งชุดล้มเพราะแถวผิดรูปของโปรที่ไม่ใช้)
@@ -205,13 +248,14 @@ const SAMPLE_LIMITS = { formula: 3, number: 3, invalid: 2 };
  *   สถิติราคา (priced/byNumber/byFormula/noLevel9/invalidPrice/branchPriced) นับจากแถวสุดท้ายที่เก็บไว้ ไม่ใช่แถวดิบที่ซ้ำ
  *   samples = ตัวอย่างไม่เกิน 8 แถว (สูตร 3 · ตัวเลข 3 · ใช้ไม่ได้ 2) ให้ --dry-run เทียบกับหน้าจอ R05.105
  */
-export function buildPromotionRows(rawRows) {
+export function buildPromotionRows(rawRows, conditionRows = []) {
   const stats = {
     total: rawRows.length, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0,
     priced: 0, byNumber: 0, byFormula: 0, noLevel9: 0, invalidPrice: 0, branchPriced: 0,
   };
   const candidates = [];
   const giftByPromotion = new Map();
+  const { amounts: conditionAmounts, reasons: conditionReasons } = conditionAmountsByPromotion(conditionRows);
   for (const raw of rawRows) {
     if (Number(raw.is_gift_promo) === 1) {
       const id = intOrNull(raw.sys_promotion_id);
@@ -245,6 +289,7 @@ export function buildPromotionRows(rawRows) {
         beg_date: begDate, end_date: endDate,
         wizard_id: intOrNull(raw.wizard_id), result_type: textOrNull(raw.result_type), priority_no: intOrNull(raw.priority_no),
         opt_condition_value: intOrNull(raw.opt_condition_value), opt_discount_item: intOrNull(raw.opt_discount_item),
+        condition_amount: conditionAmounts.get(sysPromotionId) ?? null,
         sku, item_name: text(raw.item_name).split(/[\r\n]/)[0].trim() || null, unit: textOrNull(raw.unit),
         buy_qty: numOrNull(raw.buy_qty), free_qty: numOrNull(raw.free_qty), limit_qty: numOrNull(raw.limit_qty),
         promo_price: price.price, promo_text: textOrNull(raw.promo_text),
@@ -280,7 +325,15 @@ export function buildPromotionRows(rawRows) {
   }
   const samples = [...buckets.formula, ...buckets.number, ...buckets.invalid];
   const gifts = [...giftByPromotion.values()].sort((a, b) => (a.id ?? Infinity) - (b.id ?? Infinity) || a.name.localeCompare(b.name));
-  return { rows, stats, samples, gifts };
+  // สรุปจำนวนที่เงื่อนไขกำหนดของโปรที่เหลือในตาราง (ไม่รวมโปรแถมที่ถูกตัด) — ให้ --dry-run บอกว่าโปรไหนได้ตัวเลข/ไม่ได้เพราะอะไร
+  const promotionNames = new Map();
+  for (const row of rows) if (!promotionNames.has(row.sys_promotion_id)) promotionNames.set(row.sys_promotion_id, row.promo_name ?? row.promo_code ?? String(row.sys_promotion_id));
+  const conditionInfo = { usable: [], unusable: [] };
+  for (const [id, name] of promotionNames) {
+    if (conditionAmounts.has(id)) conditionInfo.usable.push({ id, name, amount: conditionAmounts.get(id) });
+    else conditionInfo.unusable.push({ id, name, reason: conditionReasons.get(id) ?? 'ไม่พบแถวใน PROCONDITIONVALUE' });
+  }
+  return { rows, stats, samples, gifts, conditionInfo };
 }
 
 /** hash ครอบทั้งแถวและจำนวนโปรที่ข้าม — จำนวนที่ข้ามเปลี่ยนต้องไม่ถูกมองว่า "ข้อมูลเหมือนเดิม" */
@@ -417,7 +470,16 @@ export function createSource(config, sql) {
         };
         const items = await run(PROMOTION_SQL);
         const skipped = Number((await run(PROMOTION_SKIPPED_SQL))[0]?.skipped ?? 0);
-        return { items, skipped: Number.isFinite(skipped) ? skipped : 0 };
+        // จำนวนที่เงื่อนไขกำหนดเป็นข้อมูลเสริมของบรรทัดบนการ์ด — ยังไม่ได้ GRANT = ข้ามเฉพาะส่วนนี้ ไม่ล้มทั้งรอบซิงค์โปร (ข้อผิดพลาดอื่นยังล้มตามเดิม)
+        let conditions = [];
+        let conditionsDenied = false;
+        try {
+          conditions = await run(PROMOTION_CONDITION_SQL);
+        } catch (err) {
+          if (!isPermissionDenied(err)) throw err;
+          conditionsDenied = true;
+        }
+        return { items, skipped: Number.isFinite(skipped) ? skipped : 0, conditions, conditionsDenied };
       } catch (err) {
         await close();
         throw err;
@@ -455,7 +517,7 @@ export function describeOptionCombos(rows) {
  * สรุปสำหรับ --dry-run: บอกว่าร้านใช้โปรรูปแบบไหนจริง (พร้อมจำนวนที่ได้ราคาโปรต่อรูปแบบ) ตัวเลขที่ถูกตัด/รวม ความครอบคลุมของราคาระดับ 9
  * และตัวอย่างแถว (ระดับ 0 · FMLPRICE ระดับ 9 → ราคาโปร) ให้ผู้ใช้เทียบกับหน้าจอ R05.105 ก่อนเปิดใช้จริง
  */
-export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [] }, hash) {
+export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [], conditionInfo = null, conditionsDenied = false }, hash) {
   const byWizard = new Map();
   for (const row of rows) {
     const entry = byWizard.get(row.wizard_id) ?? { rows: 0, priced: 0 };
@@ -475,6 +537,15 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [] 
       + `ไม่มีระดับ ${PROMO_PRICE_LEVEL}/ว่าง ${stats.noLevel9} · ใช้ไม่ได้ ${stats.invalidPrice} (อ่านสูตรไม่ออก/สูตรไม่มีราคาระดับ ${BASE_PRICE_LEVEL}/ผลไม่เกิน 0) · `
       + `มีข้อความโปร ${rows.filter(row => row.promo_text).length}`,
   ];
+  if (conditionsDenied) {
+    lines.push('  ⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้ (ยังไม่มีสิทธิ์ SELECT) — ข้ามจำนวนที่เงื่อนไขกำหนด ("ทุกๆ x บาท" จะยังไม่ขึ้นบนการ์ด) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
+  } else if (conditionInfo) {
+    const usable = conditionInfo.usable.map(entry => `${entry.id} ${entry.name} = ${entry.amount}`).join(' · ') || '-';
+    lines.push(`  จำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA — บาท/ชิ้นตามรูปแบบโปร): ${usable}`);
+    if (conditionInfo.unusable.length) {
+      lines.push(`  ใช้ไม่ได้ ${conditionInfo.unusable.length} โปร: ${conditionInfo.unusable.map(entry => `${entry.id} ${entry.name} (${entry.reason})`).join(' · ')}`);
+    }
+  }
   if (gifts.length) {
     const giftRows = gifts.reduce((sum, gift) => sum + gift.rows, 0);
     lines.push(`  โปรแถม (มีของแถมใน PROFREEITEM) ไม่ทำป้าย: ${gifts.length} โปร (${giftRows} แถว ไม่ส่งขึ้นตาราง) — ${gifts.map(gift => gift.name).join(' · ')}`);
@@ -493,7 +564,7 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [] 
 
 /** SQL ตัวเดียวกับที่ Agent ใช้ พร้อมตัวแปร @today — ก๊อปไปวางใน SSMS ได้ทันที (หัว DECLARE เป็นข้อความพิมพ์ ไม่ได้ส่งไป MSSQL) */
 export function sqlForSsms(today = bangkokDate()) {
-  return `DECLARE @today varchar(10) = '${today}';\n${assertReadOnlySql(PROMOTION_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_SKIPPED_SQL).trim()}\n`;
+  return `DECLARE @today varchar(10) = '${today}';\n${assertReadOnlySql(PROMOTION_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_SKIPPED_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_CONDITION_SQL).trim()}\n`;
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -530,14 +601,15 @@ export async function main(argv = process.argv.slice(2)) {
     const syncOnce = async ({ requestId = '0', day = null } = {}) => {
       try {
         const started = Date.now();
-        const { items, skipped } = await source.fetch(bangkokDate());
-        const built = buildPromotionRows(items);
+        const { items, skipped, conditions, conditionsDenied } = await source.fetch(bangkokDate());
+        const built = buildPromotionRows(items, conditions);
         if (dryRun) {
-          console.log(describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped))); // built มี samples ติดมาด้วย
+          console.log(describeDryRun({ ...built, skipped, conditionsDenied }, promotionHash(built.rows, skipped))); // built มี samples ติดมาด้วย
         } else {
           const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
           log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
           if (built.gifts.length) log(`Gift promotions not shown as labels (promotions with free items):${built.gifts.map(gift => `${gift.name} (${gift.rows} rows)`).join(' · ')}`);
+          if (conditionsDenied) log('⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด ("ทุกๆ x บาท" ไม่ขึ้น) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
           if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
           if (built.stats.invalidPrice) log(`Promo price unusable for ${built.stats.invalidPrice} rows (level ${PROMO_PRICE_LEVEL} formula unreadable, no level ${BASE_PRICE_LEVEL} base price, or result <= 0) — rows kept without a price`);
         }

@@ -23,7 +23,7 @@ Test-Path .\mssql-readonly.mjs
 node price-agent.mjs --print-sql
 ```
 
-หากขึ้น `Cannot find module '...\\price-agent.mjs'` แปลว่าไฟล์ Agent ยังไม่ได้อยู่ในโฟลเดอร์ที่รัน ตรวจตำแหน่งการแตก ZIP ก่อน คำสั่ง `git pull` จะนำไฟล์นี้มาได้ต่อเมื่อโค้ดถูก push/merge เข้า branch ที่เครื่องร้านใช้อยู่แล้วเท่านั้น
+หากขึ้น `Cannot find module '...\\price-agent.mjs'` แปลว่าไฟล์ Agent ยังไม่ได้อยู่ในโฟลเดอร์ที่รัน ตรวจตำแหน่งการแตก ZIP ก่อน คำสั่ง `git pull` จะนำไฟล์นี้มาได้ต่อเมื่อโค้ดถูก push/merge เข้า branch ที่เครื่องร้านใช้อยู่แล้วเท่านั้น · **แต่เครื่อง Agent ที่ร้านใช้ `git pull` ไม่ได้ (ผู้ใช้แจ้ง 2026-12-02)** — ให้ดาวน์โหลดไฟล์ที่เปลี่ยนแล้ววางทับแทน (ผู้พัฒนาจะบอกชื่อไฟล์ + ลิงก์)
 
 นำ SELECT ไปตรวจใน SSMS ด้วยบัญชีอ่านอย่างเดียวที่ Stock/Pending ใช้อยู่ ไม่ต้องเพิ่ม trigger, Change Tracking, view, index หรือ procedure ใน MSSQL
 
