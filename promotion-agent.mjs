@@ -5,10 +5,13 @@
  *
  * ที่มาของ SQL: R17.103.REP (รายงานสินค้าที่นำมาจัดโปรโมชั่น — ทั้งหมด) เฉพาะก้อน SELECTITEMTYPE = 'I' (สินค้าเดี่ยว)
  * และ 'L' (รายการ) · ก้อน 'A' (ทั้งร้าน) / 'G' (กลุ่มสินค้า) ไม่มี SKU เจาะจง → ไม่ดึง แต่นับจำนวนโปรที่ข้าม
- * ราคาปกติไม่ดึงจาก MSSQL (ใช้ products.price ตัวเดียวกับป้าย Price ผ่าน view ฝั่ง Supabase) — จึงไม่แตะ ITEMPRICELEVEL*
+ * ราคาปกติไม่ดึงจาก MSSQL (ใช้ products.price ตัวเดียวกับป้าย Price ผ่าน view ฝั่ง Supabase — ผู้ใช้เลือกแล้ว 2026-12-01)
  *
- * ⚠️ ราคา/ข้อความโปร (promo_price / promo_text) ยังเป็น NULL: R17.101/R17.103 ไม่มีคอลัมน์ราคาโปร รอผลสำรวจตารางโปรใน
- *    SSMS (docs/promotion.md) แล้วค่อยใส่นิพจน์ลง PROMOTION_SQL — คอลัมน์ buy_qty / free_qty / limit_qty เก็บไว้ให้แล้ว
+ * 💰 ราคาโปร = ITEMPRICELEVEL ระดับ 9 (ผู้ใช้ยืนยัน 2026-12-01 พร้อม R05.105.REP) ค่าอยู่ที่ FMLPRICE ซึ่งเป็น "สูตรราคา" ไม่ใช่
+ *    ตัวเลขล้วน: ตัวเลข / +N / -N / ±N% จากราคาระดับ 0 — computeLevelPrice คำนวณเหมือนช่อง "ราคาขาย" (compute_4) ของ R05.105
+ *    🚨 อ่านเฉพาะระดับ 0 กับ 9 · ระดับ 4 = ราคาทุน ห้ามอ่านและห้ามส่งขึ้น Supabase (ตารางที่ anon อ่านได้) — มีเทสตรวจเลข LEVELNO ใน SQL
+ *    ราคาแยกสาขา (ITEMPRICELEVELONBRANCH) ยังไม่อ่านตามรายงาน R05.105 — --dry-run นับสินค้า FONEPRICEALLBRANCH = 0 ให้ตรวจ
+ *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, appendFileSync, statSync, renameSync } from 'node:fs';
@@ -16,9 +19,16 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertReadOnlySql, buildMssqlConfig, readEnvValue } from './mssql-readonly.mjs';
 
+// ระดับราคาของ ITEMPRICELEVEL ที่อ่าน: 9 = ราคาโปร (ผู้ใช้ยืนยัน 2026-12-01) · 0 = ราคาตั้งต้นของสูตร %/+/- ของระดับ 9
+// 🚨 ห้ามเพิ่มระดับอื่น — ระดับ 4 = ราคาทุน · ตัวเลขถูกเขียนลงข้อความ SQL ตรง ๆ (ไม่ใช้พารามิเตอร์) เทสจึงตรวจชุดระดับที่อ่านได้
+export const PROMO_PRICE_LEVEL = 9;
+export const BASE_PRICE_LEVEL = 0;
+
 // สองก้อนต่างกันแค่ที่มาของ (สินค้า, หน่วย): 'I' อยู่ใน PROSELECTITEM เอง · 'L' อยู่ใน PROSELECTITEMLIST
 // หน่วยต้องเป็นคู่ที่มีอยู่จริงใน ITEMUNIT (เหมือน R17 และ PRICE_SQL) · FUSED/FShowOnReport/DEPOSIT กรองใน JS (buildPromotionRows)
 // เพื่อให้ --dry-run บอกได้ว่าตัดไปกี่แถว · ห้ามมี ';' และคำเขียนอย่าง UPDATE/INTO แม้ในสตริง — assertReadOnlySql ปฏิเสธ
+// ราคาระดับ 9/0 ใช้ scalar subquery (แบบเดียวกับ free_qty, R17 และ Stock) — ไม่คูณจำนวนแถวแม้ ITEMPRICELEVEL มีแถวซ้ำ
+// FMLPRICE เป็น char(400) (มีช่องว่างท้าย) ส่งดิบให้ JS ตัดช่องว่างและคำนวณสูตร · PRICE ส่งเป็นข้อความเก็บทศนิยมเดิม
 const ITEM_COLUMNS = `P.SYSPROMOTIONID AS sys_promotion_id,
        P.PROMOTIONID AS promo_code,
        P.PROMOTIONNAME AS promo_name,
@@ -38,11 +48,15 @@ const ITEM_COLUMNS = `P.SYSPROMOTIONID AS sys_promotion_id,
        I.ITEMNAME AS item_name,
        I.FUSED AS item_used,
        I.FSHOWONREPORT AS item_on_report,
+       I.FONEPRICEALLBRANCH AS one_price_all_branch,
        IU.SYSUNITID AS sys_unit_id,
        UN.UNITNAME AS unit,
        (SELECT CAST(SUM(F.QUANTITY) AS varchar(40)) FROM PROFREEITEM F
          WHERE F.SYSPROMOTIONID = P.SYSPROMOTIONID AND F.SYSITEMID = I.SYSITEMID) AS free_qty,
-       CAST(NULL AS varchar(40)) AS promo_price,
+       (SELECT MAX(PL.FMLPRICE) FROM ITEMPRICELEVEL PL
+         WHERE PL.SYSITEMID = I.SYSITEMID AND PL.SYSUNITID = IU.SYSUNITID AND PL.LEVELNO = ${PROMO_PRICE_LEVEL}) AS price_formula,
+       (SELECT CAST(MAX(PL.PRICE) AS varchar(40)) FROM ITEMPRICELEVEL PL
+         WHERE PL.SYSITEMID = I.SYSITEMID AND PL.SYSUNITID = IU.SYSUNITID AND PL.LEVELNO = ${BASE_PRICE_LEVEL}) AS level0_price,
        CAST(NULL AS varchar(200)) AS promo_text`;
 
 export const PROMOTION_SQL = `
@@ -111,15 +125,67 @@ const flagOrNull = value => (value == null || text(value) === '' ? null : Number
 const DEPOSIT_SKUS = new Set(['DEPOSIT', 'DEPOSIT-NV']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// ตัวเลขทศนิยมแบบที่ ProMaxx กรอกได้: 495 · 432.92 · .5 · 5. (ไม่รับ 1,200 / 1e3 / ข้อความอื่น) — ตัดช่องว่างรอบข้างก่อน
+const DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const decimalOrNull = value => {
+  const t = text(value);
+  return DECIMAL_RE.test(t) ? Number(t) : null;
+};
+const displayNumber = value => {
+  const n = decimalOrNull(value);
+  return n === null ? text(value) : String(n);
+};
+// ปัด 2 ตำแหน่งแบบครึ่งขึ้น (บวก EPSILON กัน 1.005 → 1.00 จากเศษทศนิยมลอยตัว) — รายงาน R05.105 แสดง #,##0.00
+const round2 = value => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * ราคาจาก ITEMPRICELEVEL.FMLPRICE ของระดับ > 0 — ตรรกะเดียวกับช่อง "ราคาขาย" (compute_4) ใน R05.105.REP:
+ *   ตัวเลขล้วน → ค่านั้น · มี % → ฐาน × (1 + ตัวเลขหน้า % / 100) (`-10%` = ลด 10%, `10%` ไม่มีเครื่องหมายคือบวก 10%)
+ *   ขึ้นต้น + → ฐาน + ตัวเลข · ขึ้นต้น - → ฐาน − ตัวเลข   (ฐาน = ราคาระดับ 0 ของสินค้า×หน่วยเดียวกัน)
+ * คืน { price, kind } — kind: 'empty' ว่าง/ไม่มีราคาระดับนี้ · 'number' ตัวเลขล้วน · 'formula' มี % + - ·
+ *   'invalid' อ่านไม่ออก / สูตรแต่ไม่มีฐาน / ผลไม่เกิน 0
+ * สูตรต้องมีฐาน (ราคาระดับ 0 > 0) — ฐาน 0 คือยังไม่ได้ตั้งราคา คำนวณต่อได้ผลมั่ว (รายงานเองยังแสดงให้ แต่ป้ายต้องไม่พิมพ์ตัวเลขนั้น)
+ * ราคาที่คืนต้องเป็นจำนวนจำกัดและมากกว่า 0 ไม่งั้น price = null (ปุ่มพิมพ์ปิด) — ดีกว่าพิมพ์ป้ายผิด
+ */
+export function computeLevelPrice(formula, base = null) {
+  const f = text(formula); // FMLPRICE เป็น char(400) มีช่องว่างท้าย
+  if (!f) return { price: null, kind: 'empty' };
+  const baseValue = base == null ? null : decimalOrNull(base);
+  const baseUsable = baseValue !== null && baseValue > 0;
+  let value = null;
+  let kind = 'formula';
+  const percentAt = f.indexOf('%');
+  if (percentAt >= 0) {
+    const percent = decimalOrNull(f.slice(0, percentAt));
+    if (percent !== null && baseUsable) value = baseValue * (1 + percent / 100);
+  } else if (f[0] === '+' || f[0] === '-') {
+    const amount = decimalOrNull(f.slice(1));
+    if (amount !== null && baseUsable) value = f[0] === '+' ? baseValue + amount : baseValue - amount;
+  } else {
+    kind = 'number';
+    value = decimalOrNull(f);
+  }
+  const price = value !== null && Number.isFinite(value) ? round2(value) : null;
+  return price !== null && price > 0 ? { price, kind } : { price: null, kind: 'invalid' };
+}
+
+const SAMPLE_LIMITS = { formula: 3, number: 3, invalid: 2 };
+
 /**
  * แถวดิบจาก MSSQL → แถวของตาราง promotion_items
  * • ตัดสินค้าที่ไม่ใช้งาน (FUSED/FSHOWONREPORT ≠ 1) และ DEPOSIT เหมือน Stock/Price แล้วนับจำนวนที่ตัดให้ --dry-run
  * • หน่วย NULL → 0 (PK ห้าม NULL) · รายการเดียวกันซ้ำในหลายกลุ่มของโปรเดียวกันรวมเป็นแถวเดียว (เก็บ SELECTITEMNO ต่ำสุด)
  *   แล้วนับจำนวน — ไม่ throw แบบ Price เพราะถ้า throw โปรที่ซ้ำแบบนี้จะทำให้ล้มทุกรอบตลอดไป
  * • แถวผิดรูป (ไม่มีรหัสโปร/สินค้า/SKU/วันที่) → throw ไม่ส่งทั้งชุด เก็บข้อมูลเดิมไว้
+ * • promo_price = computeLevelPrice(price_formula ระดับ 9, level0_price) — ค่าดิบของสูตร/ราคาระดับ 0 ไม่ถูกส่งขึ้น Supabase
+ *   สถิติราคา (priced/byNumber/byFormula/noLevel9/invalidPrice/branchPriced) นับจากแถวสุดท้ายที่เก็บไว้ ไม่ใช่แถวดิบที่ซ้ำ
+ *   samples = ตัวอย่างไม่เกิน 8 แถว (สูตร 3 · ตัวเลข 3 · ใช้ไม่ได้ 2) ให้ --dry-run เทียบกับหน้าจอ R05.105
  */
 export function buildPromotionRows(rawRows) {
-  const stats = { total: rawRows.length, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0 };
+  const stats = {
+    total: rawRows.length, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0,
+    priced: 0, byNumber: 0, byFormula: 0, noLevel9: 0, invalidPrice: 0, branchPriced: 0,
+  };
   const candidates = [];
   for (const raw of rawRows) {
     const sku = text(raw.sku);
@@ -132,8 +198,14 @@ export function buildPromotionRows(rawRows) {
     }
     const sysUnitId = intOrNull(raw.sys_unit_id) ?? 0;
     if (sysUnitId === 0) stats.withoutUnit++;
+    const price = computeLevelPrice(raw.price_formula, raw.level0_price);
     candidates.push({
       order: intOrNull(raw.select_item_no) ?? Number.MAX_SAFE_INTEGER,
+      // meta ใช้นับสถิติ/ตัวอย่างของ --dry-run เท่านั้น ไม่ถูกส่งขึ้น Supabase (ค่าดิบของสูตรและราคาระดับ 0 อยู่ที่นี่ที่เดียว)
+      meta: {
+        kind: price.kind, formula: text(raw.price_formula), level0: displayNumber(raw.level0_price),
+        branchPriced: raw.one_price_all_branch != null && text(raw.one_price_all_branch) !== '' && Number(raw.one_price_all_branch) === 0,
+      },
       row: {
         sys_promotion_id: sysPromotionId, sys_item_id: sysItemId, sys_unit_id: sysUnitId,
         promo_code: textOrNull(raw.promo_code), promo_name: textOrNull(raw.promo_name),
@@ -141,21 +213,39 @@ export function buildPromotionRows(rawRows) {
         wizard_id: intOrNull(raw.wizard_id), result_type: textOrNull(raw.result_type), priority_no: intOrNull(raw.priority_no),
         sku, item_name: text(raw.item_name).split(/[\r\n]/)[0].trim() || null, unit: textOrNull(raw.unit),
         buy_qty: numOrNull(raw.buy_qty), free_qty: numOrNull(raw.free_qty), limit_qty: numOrNull(raw.limit_qty),
-        promo_price: numOrNull(raw.promo_price), promo_text: textOrNull(raw.promo_text),
+        promo_price: price.price, promo_text: textOrNull(raw.promo_text),
         every_day: flagOrNull(raw.every_day), all_branch: flagOrNull(raw.all_branch), all_member: flagOrNull(raw.all_member),
       },
     });
   }
   candidates.sort((a, b) => a.order - b.order);
+  const keyOf = row => `${row.sys_promotion_id}|${row.sys_item_id}|${row.sys_unit_id}`;
   const byKey = new Map();
-  for (const { row } of candidates) {
-    const key = `${row.sys_promotion_id}|${row.sys_item_id}|${row.sys_unit_id}`;
+  const metaByKey = new Map();
+  for (const { row, meta } of candidates) {
+    const key = keyOf(row);
     if (byKey.has(key)) { stats.merged++; continue; }
     byKey.set(key, row);
+    metaByKey.set(key, meta);
   }
   const rows = [...byKey.values()].sort((a, b) =>
     a.sys_promotion_id - b.sys_promotion_id || a.sys_item_id - b.sys_item_id || a.sys_unit_id - b.sys_unit_id);
-  return { rows, stats };
+  const buckets = { formula: [], number: [], invalid: [] };
+  for (const row of rows) {
+    const meta = metaByKey.get(keyOf(row));
+    if (row.promo_price != null) stats.priced++;
+    if (meta.branchPriced) stats.branchPriced++;
+    if (meta.kind === 'number') stats.byNumber++;
+    else if (meta.kind === 'formula') stats.byFormula++;
+    else if (meta.kind === 'empty') stats.noLevel9++;
+    else stats.invalidPrice++;
+    const bucket = buckets[meta.kind]; // 'empty' (ไม่มีระดับ 9) ไม่มี bucket — ไม่ต้องเป็นตัวอย่าง
+    if (bucket && bucket.length < SAMPLE_LIMITS[meta.kind]) {
+      bucket.push({ sku: row.sku, unit: row.unit, level0: meta.level0, formula: meta.formula, price: row.promo_price });
+    }
+  }
+  const samples = [...buckets.formula, ...buckets.number, ...buckets.invalid];
+  return { rows, stats, samples };
 }
 
 /** hash ครอบทั้งแถวและจำนวนโปรที่ข้าม — จำนวนที่ข้ามเปลี่ยนต้องไม่ถูกมองว่า "ข้อมูลเหมือนเดิม" */
@@ -307,19 +397,39 @@ const WIZARD_NAMES = {
   21: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม', 22: 'ซื้อสินค้า หลายชิ้น ครบจำนวนรวม ตามช่วง', 23: 'ซื้อสินค้า ครบจำนวน ตาม Item',
 };
 
-/** สรุปสำหรับ --dry-run: บอกว่าร้านใช้โปรรูปแบบไหนจริง และตัวเลขที่ถูกตัด/รวม เพื่อให้ผู้ใช้ตัดสินใจจากข้อมูลจริง */
-export function describeDryRun({ rows, stats, skipped }, hash) {
+/**
+ * สรุปสำหรับ --dry-run: บอกว่าร้านใช้โปรรูปแบบไหนจริง (พร้อมจำนวนที่ได้ราคาโปรต่อรูปแบบ) ตัวเลขที่ถูกตัด/รวม ความครอบคลุมของราคาระดับ 9
+ * และตัวอย่างแถว (ระดับ 0 · FMLPRICE ระดับ 9 → ราคาโปร) ให้ผู้ใช้เทียบกับหน้าจอ R05.105 ก่อนเปิดใช้จริง
+ */
+export function describeDryRun({ rows, stats, skipped, samples = [] }, hash) {
   const byWizard = new Map();
-  for (const row of rows) byWizard.set(row.wizard_id, (byWizard.get(row.wizard_id) ?? 0) + 1);
-  const wizards = [...byWizard].sort((a, b) => b[1] - a[1])
-    .map(([id, n]) => `${id ?? '?'} ${WIZARD_NAMES[id] ?? 'รูปแบบอื่น'} × ${n}`).join(' · ') || '-';
+  for (const row of rows) {
+    const entry = byWizard.get(row.wizard_id) ?? { rows: 0, priced: 0 };
+    entry.rows++;
+    if (row.promo_price != null) entry.priced++;
+    byWizard.set(row.wizard_id, entry);
+  }
+  const wizards = [...byWizard].sort((a, b) => b[1].rows - a[1].rows)
+    .map(([id, entry]) => `${id ?? '?'} ${WIZARD_NAMES[id] ?? 'รูปแบบอื่น'} × ${entry.rows} (มีราคา ${entry.priced})`).join(' · ') || '-';
   const promos = new Set(rows.map(row => row.sys_promotion_id)).size;
-  return [
+  const lines = [
     `Dry run: ${rows.length} rows from ${promos} promotions; ${skipped} promotions skipped (ทั้งร้าน/กลุ่มสินค้า); hash ${hash}; no Supabase writes`,
     `  รูปแบบโปร (แถว): ${wizards}`,
     `  ดึงมา ${stats.total} แถว · ตัดสินค้าที่ไม่ใช้งาน (FUSED/FShowOnReport) ${stats.inactive} · ตัด DEPOSIT ${stats.deposit} · รวมแถวซ้ำ ${stats.merged} · ไม่ระบุหน่วย ${stats.withoutUnit}`,
-    `  มีราคาโปร ${rows.filter(row => row.promo_price != null).length} · มีข้อความโปร ${rows.filter(row => row.promo_text).length} (ยังเป็น 0 จนกว่าจะใส่นิพจน์ราคาโปรตามผลสำรวจ)`,
-  ].join('\n');
+    `  ราคาโปร (ระดับ ${PROMO_PRICE_LEVEL}): คำนวณได้ ${stats.priced}/${rows.length} (ตัวเลขตรง ${stats.byNumber} · สูตร %/+/- ${stats.byFormula}) · `
+      + `ไม่มีระดับ ${PROMO_PRICE_LEVEL}/ว่าง ${stats.noLevel9} · ใช้ไม่ได้ ${stats.invalidPrice} (อ่านสูตรไม่ออก/สูตรไม่มีราคาระดับ ${BASE_PRICE_LEVEL}/ผลไม่เกิน 0) · `
+      + `มีข้อความโปร ${rows.filter(row => row.promo_text).length}`,
+  ];
+  if (stats.branchPriced) {
+    lines.push(`  ⚠️ ${stats.branchPriced} แถวเป็นสินค้าที่ราคาแยกสาขา (FONEPRICEALLBRANCH = 0) — ราคาระดับ ${PROMO_PRICE_LEVEL} ที่อ่านเป็นของตารางกลางตามรายงาน R05.105 ตรวจกับ ProMaxx ก่อนเปิดใช้`);
+  }
+  if (samples.length) {
+    lines.push(`  ตัวอย่าง (เทียบกับ R05.105 ระดับ ${PROMO_PRICE_LEVEL}): SKU · หน่วย · ราคาระดับ ${BASE_PRICE_LEVEL} · FMLPRICE ระดับ ${PROMO_PRICE_LEVEL} → ราคาโปร`);
+    for (const sample of samples) {
+      lines.push(`    ${sample.sku} · ${sample.unit ?? '-'} · ${sample.level0 || '-'} · ${sample.formula || '-'} → ${sample.price ?? 'ไม่มีราคา'}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 /** SQL ตัวเดียวกับที่ Agent ใช้ พร้อมตัวแปร @today — ก๊อปไปวางใน SSMS ได้ทันที (หัว DECLARE เป็นข้อความพิมพ์ ไม่ได้ส่งไป MSSQL) */
@@ -364,11 +474,12 @@ export async function main(argv = process.argv.slice(2)) {
         const { items, skipped } = await source.fetch(bangkokDate());
         const built = buildPromotionRows(items);
         if (dryRun) {
-          console.log(describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped)));
+          console.log(describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped))); // built มี samples ติดมาด้วย
         } else {
           const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
-          log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows, ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
+          log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
           if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
+          if (built.stats.invalidPrice) log(`Promo price unusable for ${built.stats.invalidPrice} rows (level ${PROMO_PRICE_LEVEL} formula unreadable, no level ${BASE_PRICE_LEVEL} base price, or result <= 0) — rows kept without a price`);
         }
       } catch (err) {
         log(`${err.name ?? 'Error'}${err.code ? ` ${err.code}` : ''}: ${err.message}`);

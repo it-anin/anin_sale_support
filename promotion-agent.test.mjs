@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import {
   PROMOTION_SQL, PROMOTION_SKIPPED_SQL, buildPromotionRows, promotionHash, pushPromotionSnapshot, bangkokDate,
   scheduledPromotionDate, createPromotionJobs, createPromotionFailureReporter, createSource, loadPromotionConfig,
-  sqlForSsms, describeDryRun, main,
+  sqlForSsms, describeDryRun, main, computeLevelPrice, PROMO_PRICE_LEVEL, BASE_PRICE_LEVEL,
 } from './promotion-agent.mjs';
 import { assertReadOnlySql } from './mssql-readonly.mjs';
 
@@ -12,12 +12,12 @@ const raw = (extra = {}) => ({
   sys_promotion_id: 7, promo_code: 'PR-007  ', promo_name: ' โปรปีใหม่ ', beg_date: '2026-12-01', end_date: '2026-12-31',
   wizard_id: 23, result_type: 'F   ', priority_no: 2, buy_qty: '2.0000', limit_qty: null, every_day: 1, all_branch: 1, all_member: 0,
   select_item_no: 1, sys_item_id: 501, sku: '100001 ', item_name: ' ยาทดสอบ 500 mg\r\nหมายเหตุ ', item_used: 1, item_on_report: 1,
-  sys_unit_id: 9, unit: ' แผง ', free_qty: '1.0000', promo_price: null, promo_text: null, ...extra,
+  sys_unit_id: 9, unit: ' แผง ', free_qty: '1.0000', price_formula: null, level0_price: null, one_price_all_branch: 1, promo_text: null, ...extra,
 });
 const env = values => name => values[name] ?? null;
 const credentials = { MSSQL_SERVER: 'local-test', MSSQL_DATABASE: 'test', MSSQL_USER: 'readonly', MSSQL_PASSWORD: 'test-only' };
 
-test('SQL อ่านอย่างเดียวและตรงกับ R17.103 ก้อน I + L: ไม่แตะราคา ITEMPRICELEVEL/ITEMBARCODE, @today เป็น date ทุกก้อน', () => {
+test('SQL อ่านอย่างเดียวและตรงกับ R17.103 ก้อน I + L: ราคาโปรอ่านจาก ITEMPRICELEVEL เฉพาะระดับ 9 (+ฐานระดับ 0) ไม่แตะ ITEMBARCODE/ราคาทุน, @today เป็น date ทุกก้อน', () => {
   assert.equal(assertReadOnlySql(PROMOTION_SQL), PROMOTION_SQL);
   assert.equal(assertReadOnlySql(PROMOTION_SKIPPED_SQL), PROMOTION_SKIPPED_SQL);
   assert.match(PROMOTION_SQL, /S\.SELECTITEMTYPE = 'I'/);
@@ -29,7 +29,18 @@ test('SQL อ่านอย่างเดียวและตรงกับ 
   assert.equal(PROMOTION_SQL.match(/P\.FACTIVE = 1 AND P\.ENDDATE >= CAST\(@today AS date\)/g).length, 2);
   assert.match(PROMOTION_SKIPPED_SQL, /FALLITEM = 'A'/);
   assert.match(PROMOTION_SKIPPED_SQL, /SELECTITEMTYPE = 'G'/);
-  assert.doesNotMatch(PROMOTION_SQL + PROMOTION_SKIPPED_SQL, /ITEMPRICELEVEL|ITEMBARCODE|NOLOCK|@days/i);
+  assert.doesNotMatch(PROMOTION_SQL + PROMOTION_SKIPPED_SQL, /ITEMBARCODE|NOLOCK|@days|FMLDISCOUNT|BOTTOMPRICE|TOPPRICE/i);
+  // 🚨 ITEMPRICELEVEL ระดับ 4 = ราคาทุน (ห้ามขึ้นตารางที่ anon อ่านได้) — SQL อ่านได้แค่ระดับ 9 (ราคาโปร) กับ 0 (ฐานของสูตร %/+/-)
+  assert.deepEqual([PROMO_PRICE_LEVEL, BASE_PRICE_LEVEL], [9, 0]);
+  assert.equal(PROMOTION_SQL.match(/LEVELNO/g).length, 4, 'ทุกการอ้างถึง LEVELNO ต้องเป็นรูป "= ตัวเลข" ที่ตรวจด้านล่าง (ห้าม >, IN, BETWEEN)');
+  assert.deepEqual([...PROMOTION_SQL.matchAll(/PL\.LEVELNO = (\d+)\)/g)].map(match => Number(match[1])).sort((a, b) => a - b), [0, 0, 9, 9], 'ก้อน I และ L ก้อนละ ระดับ 0 กับ 9');
+  assert.equal(PROMOTION_SQL.match(/FROM ITEMPRICELEVEL PL\b/g).length, 4);
+  // ต้องเป็น scalar subquery ที่ครอบด้วย MAX(): SQL Server ตอบ "Subquery returned more than 1 value" ถ้า ITEMPRICELEVEL มีแถวซ้ำ (SQLite ใน fixture ไม่เตือนข้อนี้ จึงตรวจจากข้อความ SQL)
+  assert.equal(PROMOTION_SQL.match(/\(SELECT MAX\(PL\.FMLPRICE\) FROM ITEMPRICELEVEL PL/g).length, 2);
+  assert.equal(PROMOTION_SQL.match(/\(SELECT CAST\(MAX\(PL\.PRICE\) AS varchar\(40\)\) FROM ITEMPRICELEVEL PL/g).length, 2);
+  assert.match(PROMOTION_SQL, /AS price_formula/);
+  assert.match(PROMOTION_SQL, /AS level0_price/);
+  assert.doesNotMatch(PROMOTION_SKIPPED_SQL, /ITEMPRICELEVEL/);
 });
 
 test('ด่าน read-only ปฏิเสธคำเขียนและ ";" แม้อยู่ในสตริง — ต้องระวังเมื่อใส่นิพจน์ราคาโปรลง SQL', () => {
@@ -38,7 +49,7 @@ test('ด่าน read-only ปฏิเสธคำเขียนและ ";
   assert.throws(() => assertReadOnlySql('WITH x AS (SELECT 1 AS a) SELECT a FROM x'), /SELECT/);
 });
 
-test('แปลงแถวดิบเป็นแถวตาราง: trim, ชื่อบรรทัดเดียว, ตัวเลข/วันที่/ธง, ค่าราคาโปรที่ยังไม่มีเป็น null', () => {
+test('แปลงแถวดิบเป็นแถวตาราง: trim, ชื่อบรรทัดเดียว, ตัวเลข/วันที่/ธง, ราคาโปรมาจากสูตรระดับ 9 (ไม่มีสูตร = null)', () => {
   const { rows, stats } = buildPromotionRows([raw()]);
   assert.deepEqual(rows, [{
     sys_promotion_id: 7, sys_item_id: 501, sys_unit_id: 9, promo_code: 'PR-007', promo_name: 'โปรปีใหม่',
@@ -46,9 +57,10 @@ test('แปลงแถวดิบเป็นแถวตาราง: trim, 
     sku: '100001', item_name: 'ยาทดสอบ 500 mg', unit: 'แผง', buy_qty: 2, free_qty: 1, limit_qty: null,
     promo_price: null, promo_text: null, every_day: true, all_branch: true, all_member: false,
   }]);
-  assert.deepEqual(stats, { total: 1, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0 });
-  const [row] = buildPromotionRows([raw({ promo_price: '49.5000', promo_text: ' ซื้อ 2 แถม 1 ', every_day: null, free_qty: null })]).rows;
-  assert.equal(row.promo_price, 49.5);
+  assert.deepEqual(stats, { total: 1, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0, priced: 0, byNumber: 0, byFormula: 0, noLevel9: 1, invalidPrice: 0, branchPriced: 0 });
+  const [row] = buildPromotionRows([raw({ price_formula: '495      ', level0_price: '578.0000', promo_text: ' ซื้อ 2 แถม 1 ', every_day: null, free_qty: null })]).rows;
+  assert.equal(row.promo_price, 495);
+  assert.deepEqual(Object.keys(row), Object.keys(rows[0]), 'สูตรและราคาระดับ 0 ไม่หลุดเป็นคอลัมน์ที่ส่งขึ้น Supabase');
   assert.equal(row.promo_text, 'ซื้อ 2 แถม 1');
   assert.equal(row.every_day, null);
   assert.equal(row.free_qty, null);
@@ -64,7 +76,7 @@ test('ตัดสินค้าที่ไม่ใช้งานและ D
     raw({ sys_item_id: 506, sku: '100006', sys_unit_id: null, unit: null }),
   ]);
   assert.deepEqual(rows.map(row => row.sku), ['100001', '100006']);
-  assert.deepEqual(stats, { total: 6, inactive: 2, deposit: 2, merged: 0, withoutUnit: 1 });
+  assert.deepEqual(stats, { total: 6, inactive: 2, deposit: 2, merged: 0, withoutUnit: 1, priced: 0, byNumber: 0, byFormula: 0, noLevel9: 2, invalidPrice: 0, branchPriced: 0 });
   assert.equal(rows[1].sys_unit_id, 0);
   assert.equal(rows[1].unit, null);
 });
@@ -91,12 +103,94 @@ test('แถวผิดรูปไม่ส่งทั้งชุด · ช�
   assert.deepEqual(buildPromotionRows([c, a, b]).rows, buildPromotionRows([a, b, c]).rows);
 });
 
+// FMLPRICE ของ ITEMPRICELEVEL คือ "สูตรราคา" ไม่ใช่ตัวเลขล้วน — ตารางนี้ล็อกพฤติกรรมให้ตรงกับช่อง "ราคาขาย" (compute_4) ของ R05.105.REP
+test('computeLevelPrice ตรงกับช่อง "ราคาขาย" ของ R05.105: ตัวเลขล้วน / ±N% / +N / -N จากราคาระดับ 0 · ว่างหรืออ่านไม่ออก = ไม่มีราคา', () => {
+  const cases = [
+    // [FMLPRICE, ราคาระดับ 0, ราคาโปร, ชนิด]
+    ['495', null, 495, 'number'],
+    ['  432.92   ', null, 432.92, 'number'], // char(400) มีช่องว่างท้ายเสมอ
+    ['.5', null, 0.5, 'number'],
+    ['5.', null, 5, 'number'],
+    ['-10%', 578, 520.2, 'formula'],
+    ['-10%', '578.0000', 520.2, 'formula'], // ฐานมาเป็นข้อความทศนิยมจาก SQL
+    ['10%', 578, 635.8, 'formula'], // ไม่มีเครื่องหมาย = บวก
+    ['+10%', 578, 635.8, 'formula'],
+    ['10 %', 578, 635.8, 'formula'],
+    ['+20', 578, 598, 'formula'],
+    ['-20', 578, 558, 'formula'],
+    ['  +20  ', 578, 598, 'formula'], // ช่องว่างนำหน้าต้องไม่ทำให้ "+" ถูกอ่านเป็นตัวเลขล้วน
+    ['  -10%  ', 578, 520.2, 'formula'],
+    ['12.345', null, 12.35, 'number'], // ปัด 2 ตำแหน่งแบบครึ่งขึ้น
+    ['1.005', null, 1.01, 'number'],
+    ['0.005', null, 0.01, 'number'],
+    ['', 578, null, 'empty'],
+    ['   ', 578, null, 'empty'],
+    [null, 578, null, 'empty'],
+    [undefined, null, null, 'empty'],
+    ['0', null, null, 'invalid'], // ราคา 0 = ยังไม่ได้ตั้ง (รายงานแสดง 0.00) ไม่ใช่ราคาโปร
+    ['0.00', null, null, 'invalid'],
+    ['abc', 578, null, 'invalid'],
+    ['1,200', null, null, 'invalid'],
+    ['1e3', null, null, 'invalid'],
+    ['+', 578, null, 'invalid'],
+    ['%', 578, null, 'invalid'],
+    ['-10%', null, null, 'invalid'], // สูตรต้องมีฐานระดับ 0 ที่มากกว่า 0
+    ['-10%', 0, null, 'invalid'],
+    ['+20', null, null, 'invalid'],
+    ['+20', 0, null, 'invalid'], // ฐาน 0 = ยังไม่ได้ตั้งราคาปกติ: รายงานให้ 20.00 แต่ป้ายต้องไม่พิมพ์ตัวเลขนั้น
+    ['-5', 0, null, 'invalid'],
+    ['-100%', 578, null, 'invalid'], // ผลต้องมากกว่า 0
+    ['-150%', 578, null, 'invalid'],
+    ['-600', 578, null, 'invalid'],
+  ];
+  for (const [formula, base, price, kind] of cases) {
+    assert.deepEqual(computeLevelPrice(formula, base), { price, kind }, `FMLPRICE ${JSON.stringify(formula)} · ฐาน ${JSON.stringify(base)}`);
+  }
+});
+
+test('ราคาโปรจากระดับ 9: ตัวเลขตรง / สูตรจากราคาระดับ 0 / ไม่มีระดับ 9 / ใช้ไม่ได้ — สถิติและตัวอย่างสำหรับ --dry-run นับจากแถวที่เก็บไว้', () => {
+  const { rows, stats, samples } = buildPromotionRows([
+    raw({ sys_item_id: 1, sku: 'A1', price_formula: '495      ', level0_price: '578.0000' }),
+    raw({ sys_item_id: 2, sku: 'A2', price_formula: '-10%', level0_price: '578.0000' }),
+    raw({ sys_item_id: 3, sku: 'A3', price_formula: '+20', level0_price: '100', one_price_all_branch: 0 }),
+    raw({ sys_item_id: 4, sku: 'A4', price_formula: null, level0_price: '100' }),
+    raw({ sys_item_id: 5, sku: 'A5', price_formula: 'abc', level0_price: '100' }),
+    raw({ sys_item_id: 6, sku: 'A6', price_formula: '-10%', level0_price: null }),
+  ]);
+  assert.deepEqual(rows.map(row => [row.sku, row.promo_price]), [['A1', 495], ['A2', 520.2], ['A3', 120], ['A4', null], ['A5', null], ['A6', null]]);
+  assert.deepEqual(stats, { total: 6, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0, priced: 3, byNumber: 1, byFormula: 2, noLevel9: 1, invalidPrice: 2, branchPriced: 1 });
+  assert.deepEqual(samples, [
+    { sku: 'A2', unit: 'แผง', level0: '578', formula: '-10%', price: 520.2 },
+    { sku: 'A3', unit: 'แผง', level0: '100', formula: '+20', price: 120 },
+    { sku: 'A1', unit: 'แผง', level0: '578', formula: '495', price: 495 },
+    { sku: 'A5', unit: 'แผง', level0: '100', formula: 'abc', price: null },
+    { sku: 'A6', unit: 'แผง', level0: '', formula: '-10%', price: null },
+  ]);
+  // ตัวอย่างจำกัดจำนวน (สูตร 3) แต่สถิตินับครบทุกแถว
+  const many = buildPromotionRows(Array.from({ length: 10 }, (_, i) => raw({ sys_item_id: 100 + i, sku: `F${i}`, price_formula: '+5', level0_price: '100' })));
+  assert.equal(many.samples.length, 3);
+  assert.equal(many.stats.byFormula, 10);
+  // สถิตินับจากแถวที่เก็บไว้ (SELECTITEMNO ต่ำสุด) ไม่ใช่แถวดิบที่ซ้ำ
+  const merged = buildPromotionRows([
+    raw({ select_item_no: 2, price_formula: '495', level0_price: null }),
+    raw({ select_item_no: 1, price_formula: null, level0_price: null }),
+  ]);
+  assert.equal(merged.stats.merged, 1);
+  assert.equal(merged.stats.priced, 0);
+  assert.equal(merged.stats.noLevel9, 1);
+});
+
 test('hash ครอบทั้งแถวและจำนวนโปรที่ข้าม — จำนวนที่ข้ามเปลี่ยนต้องไม่ถูกมองว่าข้อมูลเหมือนเดิม', () => {
   const { rows } = buildPromotionRows([raw()]);
   assert.match(promotionHash(rows, 0), /^[a-f0-9]{64}$/);
   assert.equal(promotionHash(rows, 2), promotionHash([...rows], 2));
   assert.notEqual(promotionHash(rows, 0), promotionHash(rows, 1));
   assert.notEqual(promotionHash(rows, 0), promotionHash([{ ...rows[0], promo_price: 1 }], 0));
+  // ราคาโปรเปลี่ยน = ข้อมูลเปลี่ยน (จุดแดง/การโหลดรายการต้องขึ้นใหม่) · ฐานระดับ 0 หรือช่องว่างท้ายที่ไม่ทำให้ราคาโปรเปลี่ยนต้องไม่กวน hash
+  const priced = buildPromotionRows([raw({ price_formula: '495', level0_price: '578' })]).rows;
+  assert.notEqual(promotionHash(priced, 0), promotionHash(buildPromotionRows([raw({ price_formula: '-10%', level0_price: '578' })]).rows, 0));
+  assert.notEqual(promotionHash(priced, 0), promotionHash(buildPromotionRows([raw({ price_formula: '495', level0_price: '578' }), raw({ sys_item_id: 502, sku: '100002' })]).rows, 0));
+  assert.equal(promotionHash(priced, 0), promotionHash(buildPromotionRows([raw({ price_formula: '495      ', level0_price: '999' })]).rows, 0));
 });
 
 function fakeClient(unchanged) {
@@ -236,14 +330,132 @@ test('อาร์กิวเมนต์ที่ไม่รู้จัก�
   await assert.rejects(main(['--force']), /Usage: node promotion-agent\.mjs/);
 });
 
-test('สรุป --dry-run บอกรูปแบบโปรที่ใช้จริง จำนวนที่ถูกตัด/รวม และว่ายังไม่มีราคาโปร', () => {
-  const built = buildPromotionRows([raw(), raw({ sys_item_id: 502, sku: '100002', item_used: 0 }), raw({ sys_item_id: 503, sku: '100003', wizard_id: 99 })]);
+test('สรุป --dry-run บอกรูปแบบโปรที่ใช้จริง จำนวนที่ถูกตัด/รวม ความครอบคลุมราคาระดับ 9 ตัวอย่างเทียบ R05.105 และเตือนสินค้าราคาแยกสาขา', () => {
+  const built = buildPromotionRows([
+    raw({ price_formula: '495      ', level0_price: '578.0000' }),
+    raw({ sys_item_id: 502, sku: '100002', item_used: 0 }),
+    raw({ sys_item_id: 503, sku: '100003', wizard_id: 99, price_formula: '-10%', level0_price: '578.0000', one_price_all_branch: 0 }),
+    raw({ sys_item_id: 504, sku: '100004', wizard_id: 99, price_formula: 'abc', level0_price: '100' }),
+  ]);
   const out = describeDryRun({ ...built, skipped: 2 }, promotionHash(built.rows, 2));
-  assert.match(out, /2 rows from 1 promotions; 2 promotions skipped/);
-  assert.match(out, /23 ซื้อสินค้า ครบจำนวน ตาม Item × 1/);
-  assert.match(out, /99 รูปแบบอื่น × 1/);
+  assert.match(out, /3 rows from 1 promotions; 2 promotions skipped/);
+  assert.match(out, /23 ซื้อสินค้า ครบจำนวน ตาม Item × 1 \(มีราคา 1\)/);
+  assert.match(out, /99 รูปแบบอื่น × 2 \(มีราคา 1\)/);
   assert.match(out, /ตัดสินค้าที่ไม่ใช้งาน \(FUSED\/FShowOnReport\) 1/);
-  assert.match(out, /มีราคาโปร 0 · มีข้อความโปร 0/);
+  assert.match(out, /ราคาโปร \(ระดับ 9\): คำนวณได้ 2\/3 \(ตัวเลขตรง 1 · สูตร %\/\+\/- 1\) · ไม่มีระดับ 9\/ว่าง 0 · ใช้ไม่ได้ 1/);
+  assert.match(out, /1 แถวเป็นสินค้าที่ราคาแยกสาขา \(FONEPRICEALLBRANCH = 0\)/);
+  assert.match(out, /100001 · แผง · 578 · 495 → 495/);
+  assert.match(out, /100003 · แผง · 578 · -10% → 520\.2/);
+  assert.match(out, /100004 · แผง · 100 · abc → ไม่มีราคา/);
+  // ไม่มีสูตร/ไม่มีสินค้าราคาแยกสาขา → ไม่มีบรรทัดตัวอย่างและคำเตือน
+  const plain = describeDryRun({ ...buildPromotionRows([raw()]), skipped: 0 }, 'h');
+  assert.doesNotMatch(plain, /ตัวอย่าง|แยกสาขา/);
+  assert.match(plain, /คำนวณได้ 0\/1 .* ไม่มีระดับ 9\/ว่าง 1/);
+});
+
+// รัน SQL ของ Agent จริงกับตารางจำลองบน SQLite (Node 22.13+) — เครื่องทดสอบไม่มี MSSQL จึงเป็นด่านเดียวที่จับ SQL ผิดรูป ราคาผูกผิดหน่วย หรือราคาทุนหลุด
+// shim แค่ 2 อย่างของ T-SQL: CONVERT(char(10), x, 23) และ CAST(@today AS date) (SQLite แปลงเป็น NUMERIC เหลือแค่ปี → เทียบวันที่ผิดเงียบ ๆ)
+const { DatabaseSync } = await import('node:sqlite').catch(() => ({}));
+test('รัน SQL จริงบน SQLite: ราคาโปรผูกถูกสินค้า×หน่วย (ระดับ 9 + ฐานระดับ 0) · โปรหมดอายุ/ปิดใช้งานไม่มา · ราคาทุนระดับ 4 ไม่หลุดขึ้น Supabase', { skip: !DatabaseSync }, () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.function('CONVERT', { varargs: true }, (_type, value) => (value == null ? null : String(value).slice(0, 10)));
+    db.exec(`
+      CREATE TABLE PROMOTION (SYSPROMOTIONID INTEGER, PROMOTIONID TEXT, PROMOTIONNAME TEXT, BEGDATE TEXT, ENDDATE TEXT,
+        PROWIZARDID INTEGER, PRORESULTTYPE TEXT, PRIORITYNO INTEGER, COUNTINGQUANTITY REAL, LIMITSAMEITEM REAL,
+        FEVERYDAY INTEGER, FALLBRANCH INTEGER, FALLMEMBERTYPE INTEGER, FACTIVE INTEGER, FALLITEM TEXT);
+      CREATE TABLE PROSELECTITEM (SYSPROMOTIONID INTEGER, SELECTITEMTYPE TEXT, SELECTITEMNO INTEGER, SYSITEMID INTEGER, SYSUNITID INTEGER);
+      CREATE TABLE PROSELECTITEMLIST (SYSPROMOTIONID INTEGER, SELECTITEMNO INTEGER, SYSITEMID INTEGER, SYSUNITID INTEGER);
+      CREATE TABLE PROFREEITEM (SYSPROMOTIONID INTEGER, SYSITEMID INTEGER, QUANTITY REAL);
+      CREATE TABLE ITEMS (SYSITEMID INTEGER, ITEMID TEXT, ITEMNAME TEXT, FUSED INTEGER, FSHOWONREPORT INTEGER, FONEPRICEALLBRANCH INTEGER);
+      CREATE TABLE ITEMUNIT (SYSITEMID INTEGER, SYSUNITID INTEGER);
+      CREATE TABLE UNITNAME (SYSUNITID INTEGER, UNITNAME TEXT);
+      CREATE TABLE ITEMPRICELEVEL (SYSITEMID INTEGER, SYSUNITID INTEGER, LEVELNO INTEGER, PRICE REAL, FMLPRICE TEXT);
+
+      INSERT INTO UNITNAME VALUES (10, 'ขวด'), (11, 'ลัง');
+      INSERT INTO ITEMS VALUES
+        (1, '600309', 'น้ำยา A', 1, 1, 1), (2, '600310', 'สินค้า B', 1, 1, 0), (3, '600311', 'สินค้า C', 1, 1, 1),
+        (4, '600312', 'สินค้า D', 1, 1, 1), (5, '600313', 'สินค้า E', 1, 1, 1), (6, 'DEPOSIT', 'มัดจำ', 1, 1, 1), (7, '600320', 'เลิกขาย', 0, 1, 1);
+      INSERT INTO ITEMUNIT VALUES (1, 10), (1, 11), (2, 10), (3, 10), (4, 10), (6, 10), (7, 10);
+      -- ระดับ 0 = ราคาตั้งต้น · ระดับ 9 = ราคาโปร (FMLPRICE เป็น char(400) มีช่องว่างท้าย) · ระดับ 4 = ราคาทุน · ระดับ 1 = ราคาอื่น (ห้ามอ่านทั้งคู่)
+      -- สินค้า 1 หน่วยขวดมีแถวซ้ำระดับ 0 และ 9 เพื่อพิสูจน์ว่า scalar subquery ไม่คูณจำนวนแถว
+      INSERT INTO ITEMPRICELEVEL VALUES
+        (1, 10, 0, 578, ''), (1, 10, 0, 578, ''), (1, 11, 0, 6000, ''),
+        (1, 10, 9, 0, '495      '), (1, 10, 9, 0, '495      '), (1, 11, 9, 0, '-10%     '),
+        (1, 10, 4, 432.92, ''), (1, 11, 4, 4321.09, ''), (1, 10, 1, 0, '777.77'),
+        (2, 10, 0, 100, ''), (2, 10, 9, 0, '+20'),
+        (3, 10, 0, 100, ''),
+        (4, 10, 0, 100, ''), (4, 10, 9, 0, 'abc'),
+        (6, 10, 9, 0, '50'), (7, 10, 9, 0, '60');
+      -- วันนี้ = 2026-12-10: 102 หมดอายุเมื่อวาน · 103 ปิดใช้งาน · 104 ทั้งร้าน (A) · 105 กลุ่มสินค้า (G) · 106 สิ้นสุดวันนี้ (ยังอยู่) · 107 ยังไม่เริ่ม (SQL ไม่ตัด เว็บตัดตามวันที่ไทย)
+      INSERT INTO PROMOTION VALUES
+        (100, 'P100', 'โปรปกติ', '2026-12-01', '2026-12-31', 23, 'F', 1, 2, 0, 1, 1, 1, 1, 'S'),
+        (101, 'P101', 'โปรรายการ', '2026-12-05', '2026-12-20', 23, 'F', 1, 1, 0, 1, 1, 1, 1, 'S'),
+        (102, 'P102', 'หมดแล้ว', '2026-11-01', '2026-12-09', 23, 'F', 1, 1, 0, 1, 1, 1, 1, 'S'),
+        (103, 'P103', 'ปิดใช้งาน', '2026-12-01', '2026-12-31', 23, 'F', 1, 1, 0, 1, 1, 1, 0, 'S'),
+        (104, 'P104', 'ทั้งร้าน', '2026-12-01', '2026-12-31', 23, 'F', 1, 1, 0, 1, 1, 1, 1, 'A'),
+        (105, 'P105', 'กลุ่มสินค้า', '2026-12-01', '2026-12-31', 23, 'F', 1, 1, 0, 1, 1, 1, 1, 'S'),
+        (106, 'P106', 'สิ้นสุดวันนี้', '2026-12-01', '2026-12-10', 23, 'F', 1, 1, 0, 1, 1, 1, 1, 'S'),
+        (107, 'P107', 'ยังไม่เริ่ม', '2026-12-20', '2027-01-10', 23, 'F', 1, 1, 0, 1, 1, 1, 1, 'S');
+      INSERT INTO PROSELECTITEM VALUES
+        (100, 'I', 1, 1, 10), (100, 'I', 2, 1, 11), (100, 'I', 3, 2, 10), (100, 'I', 4, 3, 10), (100, 'I', 5, 6, 10), (100, 'I', 6, 7, 10),
+        (101, 'L', 1, 0, 0), (102, 'I', 1, 1, 10), (103, 'I', 1, 1, 10), (105, 'G', 1, 0, 0), (106, 'I', 1, 1, 10), (107, 'I', 1, 2, 10);
+      INSERT INTO PROSELECTITEMLIST VALUES (101, 1, 4, 10), (101, 1, 5, 99);
+      INSERT INTO PROFREEITEM VALUES (100, 1, 2), (100, 1, 1);
+    `);
+    const forSqlite = sql => {
+      const converted = sql.replaceAll('CAST(@today AS date)', '@today');
+      assert.notEqual(converted, sql, 'ไม่พบ CAST(@today AS date) ให้แทน — SQL เปลี่ยนรูป ต้องปรับ shim นี้ตาม');
+      return converted;
+    };
+    const params = { today: '2026-12-10' };
+    const rawRows = db.prepare(forSqlite(PROMOTION_SQL)).all(params).map(row => ({ ...row }));
+    const skipped = Number(db.prepare(forSqlite(PROMOTION_SKIPPED_SQL)).get(params).skipped);
+
+    assert.equal(skipped, 2, 'ทั้งร้าน (A) + กลุ่มสินค้า (G) — โปรหมดอายุ/ปิดใช้งานไม่นับ');
+    assert.equal(rawRows.length, 10);
+    assert.deepEqual([...new Set(rawRows.map(row => row.sys_promotion_id))].sort((a, b) => a - b), [100, 101, 106, 107]);
+    const find = (promo, sku, unit) => rawRows.filter(row => row.sys_promotion_id === promo && row.sku === sku && (row.unit ?? null) === unit);
+    assert.equal(find(100, '600309', 'ขวด').length, 1, 'แถวซ้ำใน ITEMPRICELEVEL ต้องไม่คูณแถวผลลัพธ์');
+    assert.equal(find(100, '600309', 'ขวด')[0].price_formula.trim(), '495');
+    assert.equal(Number(find(100, '600309', 'ขวด')[0].level0_price), 578);
+    assert.equal(find(100, '600309', 'ลัง')[0].price_formula.trim(), '-10%');
+    assert.equal(Number(find(100, '600309', 'ลัง')[0].level0_price), 6000, 'ฐานของหน่วยลังต้องเป็นราคาระดับ 0 ของหน่วยลัง ไม่ใช่ของหน่วยขวด');
+    assert.equal(find(100, '600311', 'ขวด')[0].price_formula, null, 'ไม่มีระดับ 9 → ไม่มีสูตร');
+    const noUnit = find(101, '600313', null)[0];
+    assert.equal(noUnit.sys_unit_id, null);
+    assert.equal(noUnit.price_formula, null, 'หน่วยไม่อยู่ใน ITEMUNIT → ไม่มีราคา');
+    assert.equal(find(106, '600309', 'ขวด')[0].end_date, '2026-12-10', 'โปรที่สิ้นสุดวันนี้ยังอยู่');
+    assert.equal(Number(find(100, '600309', 'ขวด')[0].free_qty), 3, 'PROFREEITEM ของโปรเดียวกันรวมกัน');
+
+    const built = buildPromotionRows(rawRows);
+    assert.deepEqual(built.stats, { total: 10, inactive: 1, deposit: 1, merged: 0, withoutUnit: 1, priced: 5, byNumber: 2, byFormula: 3, noLevel9: 2, invalidPrice: 1, branchPriced: 2 });
+    assert.deepEqual(built.rows.map(row => [row.sys_promotion_id, row.sku, row.unit, row.promo_price]), [
+      [100, '600309', 'ขวด', 495], [100, '600309', 'ลัง', 5400], [100, '600310', 'ขวด', 120], [100, '600311', 'ขวด', null],
+      [101, '600312', 'ขวด', null], [101, '600313', null, null], [106, '600309', 'ขวด', 495], [107, '600310', 'ขวด', 120],
+    ]);
+    assert.deepEqual(built.samples, [
+      { sku: '600309', unit: 'ลัง', level0: '6000', formula: '-10%', price: 5400 },
+      { sku: '600310', unit: 'ขวด', level0: '100', formula: '+20', price: 120 },
+      { sku: '600310', unit: 'ขวด', level0: '100', formula: '+20', price: 120 },
+      { sku: '600309', unit: 'ขวด', level0: '578', formula: '495', price: 495 },
+      { sku: '600309', unit: 'ขวด', level0: '578', formula: '495', price: 495 },
+      { sku: '600312', unit: 'ขวด', level0: '100', formula: 'abc', price: null },
+    ]);
+    assert.ok(built.rows.every(row => !('price_formula' in row) && !('level0_price' in row) && !('one_price_all_branch' in row)));
+    assert.equal(promotionHash(built.rows, skipped), promotionHash(buildPromotionRows([...rawRows].reverse()).rows, skipped), 'ลำดับแถวจาก SQL สลับได้ hash ต้องเท่าเดิม');
+
+    // 🚨 ราคาทุนระดับ 4 (432.92 / 4321.09) และระดับ 1 (777.77) ต้องไม่โผล่ทั้งในแถวที่อ่านจาก MSSQL และแถวที่ส่งขึ้น Supabase (ตารางที่ anon อ่านได้)
+    const everything = JSON.stringify([rawRows, built.rows, built.samples]);
+    for (const secret of ['432.92', '4321.09', '777.77']) {
+      assert.ok(!everything.includes(secret), `${secret} (ราคาทุนระดับ 4 / ราคาระดับ 1) ต้องไม่หลุดออกมา`);
+    }
+    const out = describeDryRun({ ...built, skipped }, promotionHash(built.rows, skipped));
+    assert.match(out, /8 rows from 4 promotions; 2 promotions skipped/);
+    assert.match(out, /คำนวณได้ 5\/8 \(ตัวเลขตรง 2 · สูตร %\/\+\/- 3\)/);
+  } finally {
+    db.close();
+  }
 });
 
 test('ตารางที่ SQL ของ Agent อ่าน ต้องอยู่ครบใน docs/mssql-readonly-grants.md (ตารางสิทธิ์ + query ตรวจ + GRANT) — กันซ้ำรอยเหตุ 2026-11-18', async () => {
@@ -253,7 +465,9 @@ test('ตารางที่ SQL ของ Agent อ่าน ต้องอ�
   for (const statement of [PROMOTION_SQL, PROMOTION_SKIPPED_SQL]) {
     for (const match of statement.matchAll(/\b(?:FROM|JOIN)\s+([A-Z_]+)\b/g)) tables.add(match[1]);
   }
-  assert.deepEqual([...tables].sort(), ['ITEMS', 'ITEMUNIT', 'PROFREEITEM', 'PROMOTION', 'PROSELECTITEM', 'PROSELECTITEMLIST', 'UNITNAME']);
+  assert.deepEqual([...tables].sort(), ['ITEMPRICELEVEL', 'ITEMS', 'ITEMUNIT', 'PROFREEITEM', 'PROMOTION', 'PROSELECTITEM', 'PROSELECTITEMLIST', 'UNITNAME']);
+  const levelRow = doc.split('\n').find(line => line.startsWith('| `ITEMPRICELEVEL` |'));
+  assert.match(levelRow, /Promotion อ่านเฉพาะระดับ 0 และ 9/, 'ต้องบันทึกในเอกสารว่า Promotion อ่านระดับไหน (ระดับ 4 = ทุน)');
   for (const table of tables) {
     const matrixRow = doc.split('\n').find(line => line.startsWith(`| \`${table}\` |`));
     assert.ok(matrixRow, `${table}: ไม่มีแถวในตารางสิทธิ์`);

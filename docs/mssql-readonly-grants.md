@@ -4,7 +4,7 @@
 
 ## สรุปสั้น
 
-- Agent ทั้ง 4 ตัวบนเครื่องร้าน (**Pending, Stock, Price, Promotion**) ใช้ login เดียวกันจากไฟล์ `.env` (`MSSQL_USER` — ตามคู่มือคือ `web_readonly`) และรวมกันต้องอ่าน **18 ตาราง** (Promotion เพิ่ม 4 ตารางเมื่อ 2026-12-01 — ตารางราคา/ส่วนลดของโปรที่ผลสำรวจใน [คู่มือ Promotion](../วิธีติดตั้ง-agent-โปรโมชั่น.md) ขั้นที่ 0 อาจพบเพิ่ม ต้องเติมในเอกสารนี้ก่อนเปิดใช้)
+- Agent ทั้ง 4 ตัวบนเครื่องร้าน (**Pending, Stock, Price, Promotion**) ใช้ login เดียวกันจากไฟล์ `.env` (`MSSQL_USER` — ตามคู่มือคือ `web_readonly`) และรวมกันต้องอ่าน **18 ตาราง** (Promotion อ่าน 8 ตาราง: 4 ตารางโปรที่เพิ่มเมื่อ 2026-12-01 + `ITEMS`/`ITEMUNIT`/`UNITNAME` + `ITEMPRICELEVEL` ที่ใช้ร่วมกับ Stock อยู่แล้วจึงไม่เพิ่มจำนวนรวม — ราคาโปรอ่านจาก `ITEMPRICELEVEL` ระดับ 9 ตามรายงาน R05.105 ดู [คู่มือ Promotion](../วิธีติดตั้ง-agent-โปรโมชั่น.md))
 - ใครแก้ `GRANT` / `REVOKE` / สร้าง user ใหม่ของ login นี้ (เช่น เอาไปใช้กับโปรเจ็คอื่น) จะกระทบ Agent ทั้ง 4 ตัวโดยไม่มีสัญญาณ: Pending/Stock ถาม ProMaxx เฉพาะตอนมีคนเปิดหน้า ส่วน Price ถามวันละครั้ง 08:00 น. และ Promotion วันละครั้ง 08:05 น. (สองตัวหลังไม่ลองซ้ำเมื่อล้ม)
 - **หลังแก้สิทธิ์ของ login นี้ทุกครั้ง ให้รัน [query ตรวจสิทธิ์](#ตรวจสิทธิ์-อ่านอย่างเดียว) ก่อนปิดงาน**
 
@@ -23,7 +23,7 @@
 | `BRANCH` | ✓ |  |  |  |  |
 | `ITEMUNIT` |  | ✓ | ✓ | ✓ |  |
 | `UNITNAME` |  | ✓ | ✓ | ✓ |  |
-| `ITEMPRICELEVEL` |  | ✓ |  |  | Agent อ่านเฉพาะระดับ 0 แต่ `GRANT` ได้ทั้งตารางเท่านั้น (จำกัดแถวต้องสร้าง view ซึ่งห้ามทำใน ProMaxx) ตามหน้า Edit Price ระดับ 4 คือทุน ตารางนี้จึงน่าจะมีราคาทุนด้วย (ยังไม่ได้ตรวจเนื้อหาตาราง) |
+| `ITEMPRICELEVEL` |  | ✓ |  | ✓ | Stock อ่านเฉพาะระดับ 0 · **Promotion อ่านเฉพาะระดับ 0 และ 9** (ระดับ 9 = ราคาโปร ค่าอยู่ที่ `FMLPRICE` ซึ่งเป็นสูตรราคา ส่วนระดับ 0 เป็นฐานของสูตร `%`/`+`/`-`) แต่ `GRANT` ได้ทั้งตารางเท่านั้น (จำกัดแถวต้องสร้าง view ซึ่งห้ามทำใน ProMaxx) ตามหน้า Edit Price และรายงาน R05.105 ระดับ 4 คือทุน ตารางนี้จึงมีราคาทุนด้วย — Agent ต้องไม่อ่านระดับอื่น (มีเทสตรวจเลข `LEVELNO` ใน SQL) |
 | `ITEMPRICELEVELONBRANCH` |  | ✓ |  |  | เช่นเดียวกับ `ITEMPRICELEVEL` |
 | `COMPANY` |  | ✓ |  |  | Stock อ่านคอลัมน์เดียวคือ `WORKSYSBRANCHID` (`stock-agent.mjs:82`) จึงให้สิทธิ์ระดับคอลัมน์ได้ |
 | `ITEMBARCODE` |  |  | ✓ |  |  |
@@ -33,7 +33,7 @@
 | `PROSELECTITEMLIST` |  |  |  | ✓ | รายการสินค้าของโปรแบบ list (`L`) |
 | `PROFREEITEM` |  |  |  | ✓ | จำนวนแถม (`SUM(QUANTITY)`) |
 
-รวม: Pending 7 · Stock 10 · Price 5 · Promotion 7 · ไม่ซ้ำกัน **18 ตาราง**
+รวม: Pending 7 · Stock 10 · Price 5 · Promotion 8 · ไม่ซ้ำกัน **18 ตาราง**
 
 ## ตรวจสิทธิ์ (อ่านอย่างเดียว)
 
@@ -47,7 +47,7 @@ FROM (VALUES
   ('TRANDETAILITEM','Pending, Stock'), ('WAREHOUSE','Pending, Stock'),
   ('ITEMS','Pending, Stock, Price, Promotion'), ('TRANEXTRAINFO','Pending'),
   ('BRANCH','Pending'),                ('ITEMUNIT','Stock, Price, Promotion'),
-  ('UNITNAME','Stock, Price, Promotion'), ('ITEMPRICELEVEL','Stock'),
+  ('UNITNAME','Stock, Price, Promotion'), ('ITEMPRICELEVEL','Stock, Promotion'),
   ('ITEMPRICELEVELONBRANCH','Stock'),  ('COMPANY','Stock'),
   ('ITEMBARCODE','Price'),             ('ITEMGROUPL1','Price'),
   ('PROMOTION','Promotion'),           ('PROSELECTITEM','Promotion'),
@@ -90,7 +90,7 @@ GRANT SELECT ON dbo.PROFREEITEM               TO web_readonly;
 
 - `SET LOCK_TIMEOUT 3000` — `GRANT` ต้องขอล็อกตารางแป๊บเดียว ถ้าตารางกำลังถูกรายงานหนักอ่านอยู่ คำสั่งจะยกเลิกตัวเองหลัง 3 วินาที แทนที่จะรอจนคำสั่งของ POS ต้องต่อคิว · ขึ้น `Lock request time out period exceeded` → รอจังหวะแล้วรันเฉพาะบรรทัดที่ยังไม่ผ่านซ้ำ
 - เป็นการให้สิทธิ์ "ผู้ใช้" อ่านอย่างเดียว ไม่ได้สร้างหรือแก้ตาราง ข้อมูล หรือ view ใน ProMaxx
-- 4 บรรทัดท้าย (`PROMOTION`…`PROFREEITEM`) เป็นของ Agent Promotion · ถ้าผลสำรวจในคู่มือ Promotion ขั้นที่ 0 พบตารางราคา/ส่วนลดของโปรเพิ่ม ให้เติมในตารางสิทธิ์ query ตรวจ และสคริปต์นี้พร้อมกัน
+- 4 บรรทัดท้าย (`PROMOTION`…`PROFREEITEM`) เป็นของ Agent Promotion · `ITEMPRICELEVEL` ใช้ร่วมกับ Stock อยู่แล้ว (Promotion เพิ่มแค่ผู้ใช้ ไม่ต้อง `GRANT` เพิ่ม) · ถ้าวันหนึ่งพบว่าต้องอ่านตารางโปรอื่นเพิ่ม ให้เติมในตารางสิทธิ์ query ตรวจ และสคริปต์นี้พร้อมกัน
 - ถ้าถูก `DENY` ไว้ด้วย `GRANT` จะไม่ช่วย (`DENY` ชนะ) ให้ตรวจ `sys.database_permissions` ของตารางนั้น
 
 ## ทดสอบแต่ละ Agent
