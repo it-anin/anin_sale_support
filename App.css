@@ -249,6 +249,29 @@ body {
   50% { transform: scale(1.18); }
 }
 
+/* ป้ายข้อความที่มุมบนซ้ายของปุ่มนำทาง (ตั้งค่าที่ PAGE_NAV: badge: 'DEMO' ใน pageAccess.tsx)
+   ⚠️ top ห้ามติดลบมากกว่า -2px: แถวนำทางบนมือถือ (≤700px) เป็น overflow-x: auto ซึ่งตัดทุกอย่างที่ล้นออกนอกกรอบ
+      และตอนชี้เมาส์/แตะ การ์ดจะยกขึ้น 3px (translateY) ป้ายจึงต้องเหลือที่ว่างพอ
+   ⚠️ ห้ามย้ายไปมุมขวาบน — จุดแดงแจ้งเตือนอยู่ตรงนั้น (top 7px / right 8px)
+   ⚠️ ห้ามให้ป้ายสูงเกิน ~10px — ไอคอนเริ่มที่ราว 13px จากขอบบนของการ์ด */
+.page-nav-badge {
+  position: absolute;
+  top: -2px;
+  left: 4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #c2410c;
+  color: #fff;
+  font-family: 'outfit', sans-serif;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px #fff, 0 2px 4px rgba(120, 40, 0, 0.3);
+  pointer-events: none;
+}
+
 .page-nav-card:hover:not(:disabled) {
   background: #fff;
   color: #2d6cad;
