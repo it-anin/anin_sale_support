@@ -202,6 +202,7 @@ export const PromotionTile = memo(function PromotionTile({ row, selected, qty, i
           onClick={() => onToggle(key)} onKeyDown={event => activateOnKey(event, () => onToggle(key))}
         >
           <LabelThumb html={html} />
+          <span className="promo-tile-sheen" aria-hidden="true" />
           <span className="promo-tile-check" aria-hidden="true"><CheckIcon /></span>
         </div>
       ) : (
@@ -209,35 +210,37 @@ export const PromotionTile = memo(function PromotionTile({ row, selected, qty, i
           ยังไม่มีราคาโปร<br />พิมพ์ป้ายไม่ได้
         </div>
       )}
-      <div className="promo-tile-name" title={row.item_name ?? undefined}>{row.item_name}</div>
-      <div className="promo-tile-sub">
-        <span className="promo-tile-sku">{row.sku}</span>
-        {row.unit && <span className="promo-unit">{row.unit}</span>}
-        {isNew && <span className="promo-badge-new">NEW</span>}
-        {warnings.length > 0 && (
-          <span className={`promo-warn${warn.length === 0 ? ' promo-warn--info' : ''}`} title={warnings.map(w => w.text).join('\n')}>
-            {warn.length > 0 ? '⚠️' : 'ℹ️'} {warnings.length}
-          </span>
+      <div className="promo-tile-meta">
+        <div className="promo-tile-name" title={row.item_name ?? undefined}>{row.item_name}</div>
+        <div className="promo-tile-sub">
+          <span className="promo-tile-sku">{row.sku}</span>
+          {row.unit && <span className="promo-unit">{row.unit}</span>}
+          {isNew && <span className="promo-badge-new">NEW</span>}
+          {warnings.length > 0 && (
+            <span className={`promo-warn${warn.length === 0 ? ' promo-warn--info' : ''}`} title={warnings.map(w => w.text).join('\n')}>
+              {warn.length > 0 ? '⚠️' : 'ℹ️'} {warnings.length}
+            </span>
+          )}
+        </div>
+        {printable && (
+          <div className="promo-tile-act">
+            <span className="promo-qty">
+              <button type="button" aria-label="ลดจำนวนป้าย" onClick={() => onQty(key, qty - 1)} disabled={qty <= 1}>−</button>
+              <input
+                type="number" min={1} max={MAX_LABELS_PER_ROW} value={qty}
+                onChange={event => onQty(key, event.target.value)}
+                aria-label={`จำนวนป้ายของ ${row.sku}`}
+              />
+              <button type="button" aria-label="เพิ่มจำนวนป้าย" onClick={() => onQty(key, qty + 1)} disabled={qty >= MAX_LABELS_PER_ROW}>+</button>
+            </span>
+            <button type="button" className="promo-icon-btn" title="ดูตัวอย่างป้ายขยาย" aria-label={`ดูตัวอย่างป้าย ${row.sku}`} onClick={() => onPreview(row)}>🔍</button>
+            <button
+              type="button" className="promo-icon-btn promo-icon-btn--print" title={`พิมพ์ป้าย ${qty} ใบ`}
+              aria-label={`พิมพ์ป้าย ${row.sku}`} onClick={() => onPrint(row)}
+            >🖨️</button>
+          </div>
         )}
       </div>
-      {printable && (
-        <div className="promo-tile-act">
-          <span className="promo-qty">
-            <button type="button" aria-label="ลดจำนวนป้าย" onClick={() => onQty(key, qty - 1)} disabled={qty <= 1}>−</button>
-            <input
-              type="number" min={1} max={MAX_LABELS_PER_ROW} value={qty}
-              onChange={event => onQty(key, event.target.value)}
-              aria-label={`จำนวนป้ายของ ${row.sku}`}
-            />
-            <button type="button" aria-label="เพิ่มจำนวนป้าย" onClick={() => onQty(key, qty + 1)} disabled={qty >= MAX_LABELS_PER_ROW}>+</button>
-          </span>
-          <button type="button" className="promo-icon-btn" title="ดูตัวอย่างป้ายขยาย" aria-label={`ดูตัวอย่างป้าย ${row.sku}`} onClick={() => onPreview(row)}>🔍</button>
-          <button
-            type="button" className="promo-icon-btn promo-icon-btn--print" title={`พิมพ์ป้าย ${qty} ใบ`}
-            aria-label={`พิมพ์ป้าย ${row.sku}`} onClick={() => onPrint(row)}
-          >🖨️</button>
-        </div>
-      )}
     </div>
   );
 });

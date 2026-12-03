@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { transformWithEsbuild } from 'vite';
 
 // เทสสัญญาของไฟล์หน้า Promotion (CSS/TSX) — กันพลาดสามเรื่องที่เคยเป็นความเสี่ยงของหน้านี้:
 //   1) CSS ของหน้าหลุดไปกระทบหน้าอื่น (App.css ใช้ร่วมทุกหน้า)  2) @page ในเอกสารหลักไปทับการพิมพ์ของหน้า Price
@@ -10,6 +11,11 @@ const read = name => readFileSync(fileURLToPath(new URL(`./${name}`, import.meta
 const css = read('PromotionPage.css');
 const pageSource = read('PromotionPage.tsx');
 const cardsSource = read('PromotionCards.tsx');
+const animSource = read('promotionCardAnim.ts');
+const animPath = fileURLToPath(new URL('./promotionCardAnim.ts', import.meta.url));
+const animModule = await import(
+  `data:text/javascript;base64,${Buffer.from((await transformWithEsbuild(animSource, animPath, { loader: 'ts' })).code).toString('base64')}`,
+);
 
 /** ตัวเลือก (selector) ของทุกกฎ รวมกฎที่อยู่ใน @media — ตัดคอมเมนต์ก่อน */
 function selectorsOf(source) {
@@ -122,4 +128,46 @@ test('CSS การ์ดข้อมูล: ไม่เป็นปุ่ม (
   assert.match(rule('.promo-page .promo-card.promo-card--info:hover'), /transform:\s*none/);
   assert.match(rule('.promo-page .promo-card.promo-card--info:only-child'), /flex-direction:\s*column/);
   assert.match(rule('.promo-page .promo-card-fan--info'), /display:\s*flex/);
+});
+
+// ── อนิเมชั่นกดเข้าการ์ดที่พิมพ์ป้ายได้ (แบบที่ 13 — ลอยขึ้นเหนือการ์ด → ซ้อนรวม 1 ป้าย ค้าง 0.1 วิ → พลิก 3 มิติกระจายทีละใบ) ──
+test('promotionCardAnim.ts: ไม่มี setInterval/setTimeout และไม่แตะ Supabase/เครือข่าย', () => {
+  const code = stripComments(animSource);
+  assert.ok(!/setInterval|setTimeout/.test(code), 'อนิเมชั่นใช้ Web Animations API เท่านั้น ห้ามตั้ง timer');
+  assert.ok(!/supabase|fetch\(/.test(code), 'โมดูลอนิเมชั่นต้องไม่ยิงคำขอเครือข่าย');
+});
+
+test('อนิเมชั่นกดการ์ด (แบบที่ 13): จังหวะค้าง 0.1 วิ · staggerDelay คุมเวลารวม · ซ้อน 3 สล็อตแนวตั้งตรงกัน', () => {
+  const { CARD_OPEN_TIMING, staggerDelay, stackPoseForSlot, capturePromotionCardOrigin } = animModule;
+  assert.equal(CARD_OPEN_TIMING.holdMs, 100, 'เวลาค้างหลังซ้อนรวมเป็น 1 ป้ายต้องเท่ากับ 0.1 วิ (100ms)');
+  assert.equal(CARD_OPEN_TIMING.launchMs, CARD_OPEN_TIMING.stackMs + CARD_OPEN_TIMING.holdMs);
+  assert.ok(CARD_OPEN_TIMING.liftMs < CARD_OPEN_TIMING.stackMs && CARD_OPEN_TIMING.stackMs < CARD_OPEN_TIMING.launchMs);
+
+  // staggerDelay: ใบแรก 0ms · กลุ่มเล็กใช้ baseStep ตรง ๆ · กลุ่มใหญ่คุมไม่เกิน maxStaggerMs
+  assert.equal(staggerDelay(0, 6), 0);
+  assert.equal(staggerDelay(1, 6), CARD_OPEN_TIMING.tileStaggerMs);
+  assert.equal(staggerDelay(11, 12), CARD_OPEN_TIMING.maxStaggerMs);
+  assert.equal(staggerDelay(19, 20), CARD_OPEN_TIMING.maxStaggerMs);
+  assert.ok(staggerDelay(5, 38) < staggerDelay(6, 38));
+
+  // stackPoseForSlot: ป้ายซ้าย/ขวา (CSS top 34px) ต้องยกขึ้นสูงกว่ากลาง (CSS top 24px) เพื่อให้ซ้อนรวมเป็น 1 ป้ายเดียว
+  const left = stackPoseForSlot('left');
+  const mid = stackPoseForSlot('mid');
+  const right = stackPoseForSlot('right');
+  assert.ok(left.yStack < mid.yStack && right.yStack < mid.yStack);
+  assert.equal(mid.xLift, 0);
+
+  // สภาพแวดล้อม Node (ไม่มี window/WAAPI): คืน null อย่างปลอดภัยไม่โยน error
+  assert.equal(capturePromotionCardOrigin({}, 1), null);
+});
+
+test('PromotionPage.tsx + PromotionCards.tsx: เชื่อมอนิเมชั่นเฉพาะการ์ดพิมพ์ป้ายได้ และข้ามการ์ดข้อมูล (.promo-card--info)', () => {
+  const pageCode = stripComments(pageSource);
+  assert.match(pageCode, /capturePromotionCardOrigin\(containerRef\.current, id\)/);
+  assert.match(pageCode, /playPromotionCardOpen\(containerRef\.current, fxLayerRef\.current, detailRef\.current, origin\)/);
+  assert.match(pageCode, /className="promo-fx-layer"/);
+  assert.match(stripComments(animSource), /promo-card--info/);
+  assert.match(stripComments(animSource), /prefers-reduced-motion:\s*reduce/);
+  assert.match(stripComments(cardsSource), /className="promo-tile-sheen"/);
+  assert.match(stripComments(cardsSource), /className="promo-tile-meta"/);
 });
