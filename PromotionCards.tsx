@@ -202,7 +202,7 @@ export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
             <div className="promo-info-toprow">
               <InfoProductsArt />
               <div className="promo-info-copy">
-                <div className="promo-info-sub">เงื่อนไขรับสิทธิ์</div>
+                <div className="promo-info-sub">เงื่อนไขโปรโมชั่น</div>
                 <div className="promo-info-cond">{renderInfoCondition(group.condition)}</div>
               </div>
             </div>
