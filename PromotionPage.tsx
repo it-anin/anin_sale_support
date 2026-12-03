@@ -16,12 +16,12 @@ import { PROMOTION_LABEL_CSS } from './promotionLabel';
 import { labelHtmlFor, printPromotionLabels, type PromotionPrintEntry } from './promotionPrint';
 import {
   EMPTY_CART, canPrint, countUnpriced, daysLeft, describeDaysLeft, describePromotionProblem, formatPromoRange, groupItems,
-  groupSelection, isInRange, isNewItem, itemWarnings, matchesQuery, normalizeQty, parseCart, promotionKey, pruneCart,
+  groupSelection, isInRange, isInfoOnly, isNewItem, itemWarnings, matchesQuery, normalizeQty, parseCart, promotionKey, pruneCart,
   summarize, summarizeCart, wizardName,
   type PromotionCart, type PromotionItem,
 } from './promotionRows';
 import {
-  BackIcon, CalendarIcon, PromotionCard, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
+  BackIcon, CalendarIcon, PromotionCard, PromotionInfoCard, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
 } from './PromotionCards';
 import './PromotionPage.css';
 
@@ -115,7 +115,8 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, [showUnpriced]);
   useEffect(() => {
     if (!items || loadState !== 'ready') return;
-    const valid = new Set(items.filter(item => isInRange(item, today)).map(promotionKey));
+    // การ์ดข้อมูลไม่มีป้ายให้เลือก — ตัดคีย์ของโปรชุดนี้ที่ค้างในตะกร้าเก่า (เช่นเลือกไว้ตอนที่โปร "ทุกๆ x บาท" ยังพิมพ์ได้)
+    const valid = new Set(items.filter(item => isInRange(item, today) && !isInfoOnly(item)).map(promotionKey));
     setCart(previous => pruneCart(previous, valid));
   }, [items, loadState, today]);
 
@@ -149,7 +150,8 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   const hasUnread = promotion.unread > 0 || summary.fresh > 0;
 
   // ชั้น 2: โปรที่เปิดอยู่ (ถ้าโปรหายไป เช่น ข้ามเที่ยงคืน/ซ่อนแถวไร้ราคาจนไม่เหลือแถว → กลับหน้าการ์ดเอง)
-  const openGroup = useMemo(() => (openId != null ? baseGroups.find(group => group.id === openId) ?? null : null), [baseGroups, openId]);
+  // การ์ดข้อมูล (infoOnly) เปิดเข้าไปไม่ได้ — ถ้าโปรที่เปิดอยู่กลายเป็นชุดนี้ตอนข้อมูลโหลดใหม่ ก็กลับหน้าการ์ดเอง
+  const openGroup = useMemo(() => (openId != null ? baseGroups.find(group => group.id === openId && !group.infoOnly) ?? null : null), [baseGroups, openId]);
   const detailRows = useMemo(
     () => (openGroup ? openGroup.rows.filter(row => matchesQuery(row, itemQuery)) : []),
     [openGroup, itemQuery],
@@ -355,7 +357,11 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
         </div>
       ) : (
         <div className="promo-cards">
-          {cards.map(group => (
+          {cards.map(group => group.infoOnly ? (
+            <PromotionInfoCard
+              key={group.id} group={group} today={today} matchCount={matchedRows ? matchedRows.get(group.id) ?? 0 : null}
+            />
+          ) : (
             <PromotionCard
               key={group.id} group={group} today={today} matchCount={matchedRows ? matchedRows.get(group.id) ?? 0 : null}
               selection={groupSelection(group.rows, selectedSet, cart.qty)} generateBarcode={generateBarcode} onOpen={openPromotion}

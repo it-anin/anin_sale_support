@@ -121,6 +121,24 @@
   font: 700 13px 'Noto Sans Thai', sans-serif; color: var(--promo-or-d);
 }
 
+/* การ์ดข้อมูลอย่างเดียว (โปร "ทุกๆ x บาท" — PromotionInfoCard): ไม่ใช่ปุ่ม กดเข้าไปไม่ได้ จึงไม่มีเมาส์ชี้/ยกตัว/เงาเมื่อชี้ และไม่มีพัดป้าย
+   ใช้ .promo-card.promo-card--info (ความจำเพาะสูงกว่า .promo-card) ให้ชนะกฎ :hover / :only-child / media ด้านล่างโดยไม่ต้องสนใจลำดับ */
+.promo-page .promo-card.promo-card--info { cursor: default; border-style: dashed; background: #fbfdff; box-shadow: none; }
+.promo-page .promo-card.promo-card--info:hover { transform: none; border-color: #cfe0f2; box-shadow: none; }
+.promo-page .promo-card-fan--info {
+  flex: 1 1 120px; height: auto; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: radial-gradient(circle, #dbe7f3 1.3px, transparent 1.7px) 0 0 / 16px 16px, #f3f7fb; color: #5a7fa6; text-align: center;
+}
+.promo-page .promo-card-fan--info .promo-ic { width: 42px; height: 42px; color: #8fb2d6; }
+.promo-page .promo-card-fan--info b { font: 700 14px 'Noto Sans Thai', sans-serif; color: #2d6cad; }
+.promo-page .promo-card-fan--info span { font: 400 12.5px 'Noto Sans Thai', sans-serif; }
+.promo-page .promo-pill--info { margin-left: auto; background: #f1f5f9; border: 1px solid #cfe0f2; color: #5a7fa6; font-weight: 600; cursor: help; }
+/* โปรเดียวที่เหลือบนหน้า (เช่นค้นหาแล้วเจอแต่ใบนี้) ไม่ต้องกางเต็มแถวแบบการ์ดที่เปิดได้ — คงแนวตั้งเหมือนเดิม */
+.promo-page .promo-card.promo-card--info:only-child { grid-column: auto; flex-direction: column; }
+.promo-page .promo-card.promo-card--info:only-child .promo-card-fan { flex: 1 1 120px; height: auto; min-height: 120px; }
+.promo-page .promo-card.promo-card--info:only-child .promo-card-body { flex: none; justify-content: flex-start; padding: 16px 20px 18px; }
+.promo-page .promo-card.promo-card--info:only-child .promo-card-name { font-size: 22px; }
+
 /* มีโปรเดียว (กรณีส่วนใหญ่ตอนนี้) → การ์ดกว้างเต็มแถว: พัดป้ายซ้าย ข้อมูลขวา */
 .promo-page .promo-card:only-child { grid-column: 1 / -1; flex-direction: row; }
 .promo-page .promo-card:only-child .promo-card-fan { flex: 0 0 min(48%, 520px); height: auto; min-height: 230px; }
