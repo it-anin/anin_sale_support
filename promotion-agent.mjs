@@ -14,17 +14,18 @@
  *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
  *    opt_condition_value / opt_discount_item (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ส่งขึ้นเป็นเลขดิบให้เว็บแปลงเป็นบรรทัด "เงื่อนไข"
  *    บนการ์ดโปร (เช่น "ได้ส่วนลดทุกชิ้น") — เป็นข้อมูลแสดงผลอย่างเดียว ไม่ใช้ตัดสินว่าโปรไหนเข้า/ออก
- *    ⚠️ ข้อยกเว้นข้อเดียว (ผู้ใช้สั่ง 2026-12-02 เย็น): ชุด 11/2/1 ที่ผู้ใช้ยืนยันความหมายแล้ว ใช้ตัดสินว่า "ไม่ตัด" โปรแถมนั้น — ดู isShownGiftPromotion
+ *    ⚠️ ข้อยกเว้นข้อเดียว (ผู้ใช้สั่ง 2026-12-02): ชุด 11/2/1 และ 11/1/1 ที่ผู้ใช้ยืนยันข้อความแล้ว ใช้ตัดสินว่า "ไม่ตัด" โปรแถมนั้น — ดู isShownGiftPromotion / SHOWN_GIFT_COMBOS
  *    (เป็นฝ่ายเพิ่มโปรเข้า ไม่ใช่ตัดโปรออก · ทำใน JS หลังดึงข้อมูล ไม่ใช่ใน SQL — SQL ห้ามมีเงื่อนไขจาก OPT* เทส NEVER_A_FILTER กันไว้)
- *    condition_amount (PROCONDITIONVALUE.VALUEA — x ของ "ทุกๆ x บาท" · ผู้ใช้หาตารางเจอ 2026-12-02: โปร 306 = 490, 294 = 890, 285 = 1490)
+ *    condition_amount (PROCONDITIONVALUE.VALUEA — x ของ "ทุกๆ x บาท" / "ลดเฉพาะ X บาทแรก" = ช่อง "มูลค่า" ในหน้าจอ ProMaxx · ผู้ใช้หาตารางเจอ 2026-12-02: โปร 306 = 490, 305 = 65, 294 = 890, 285 = 1490)
  *    อ่านด้วยคำสั่งแยก PROMOTION_CONDITION_SQL และ **ทนต่อ "ยังไม่มีสิทธิ์ SELECT"** (ข้ามจำนวนเงิน ไม่ล้มทั้งรอบซิงค์) — ตารางนี้ต้อง GRANT ให้ web_readonly
  *
  * 🎁 โปรแถม = โปรที่มีของแถม (มีแถวใน PROFREEITEM) ไม่ว่ารูปแบบโปรใด → ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: "ซื้อครบมูลค่า แถมสินค้า" และ "ซื้อ 1 แถม 1")
  *    ผล SSMS ของร้านยืนยันว่า PRORESULTTYPE เป็น 'P' ทุกโปร และ COUNTINGQUANTITY เป็น 1 ทุกโปร (แยกอะไรไม่ได้) — ดู GIFT_PROMOTION_PREDICATE
  *    Agent ตัดโปรเหล่านี้ก่อนส่งขึ้น Supabase และนับรวมใน "โปรที่ข้าม" (skipped_promotions)
- *    🏷️ ข้อยกเว้น (ผู้ใช้สั่ง 2026-12-02 เย็น): โปรครบมูลค่า "ทุกๆ x บาท" (รูปแบบ 11 · OPTCONDITIONVALUE 2 · OPTPRODISCITEM 1 เช่น `BMSs 490 free S00159`)
- *    ที่อ่านจำนวนเงิน x ได้ ขึ้นหน้า Promotion พร้อมบรรทัด "ซื้อครบ x บาท" — ไม่ตัดทั้งโปรอีก และไม่นับเป็นโปรที่ข้าม · แถวที่ไม่มีราคาระดับ 9 ยังพิมพ์ไม่ได้/ซ่อนตั้งต้นที่เว็บ
- *    โปรแถมชุดค่าอื่น (11/1/1 `200776 MYBACIN`, 21/2/1 `BMS 1free1`) ยังตัดเหมือนเดิม จนกว่าผู้ใช้จะสั่งเพิ่ม
+ *    🏷️ ข้อยกเว้น (ผู้ใช้สั่ง 2026-12-02): โปรครบมูลค่า (รูปแบบ 11) ที่ชุดค่ามีข้อความยืนยันแล้ว และอ่านจำนวนเงิน x ได้ ขึ้นหน้า Promotion — ไม่ตัดทั้งโปรอีก
+ *    และไม่นับเป็นโปรที่ข้าม · แถวที่ไม่มีราคาระดับ 9 ยังพิมพ์ไม่ได้/ซ่อนตั้งต้นที่เว็บ · ตอนนี้มี 2 ชุด (ดู SHOWN_GIFT_COMBOS):
+ *      11/2/1 = "ทุกๆ X บาท" เช่น `BMSs 490 free S00159` (เว็บแสดง "ซื้อครบ 490 บาท" ตามที่ผู้ใช้สั่ง) · 11/1/1 = "ลดเฉพาะ X บาทแรก" เช่น `200776 MYBACIN`
+ *    โปรแถมชุดค่าอื่น (เช่น 21/2/1 `BMS 1free1`) ยังตัดเหมือนเดิม จนกว่าผู้ใช้จะสั่งเพิ่มและยืนยันข้อความ
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, appendFileSync, statSync, renameSync } from 'node:fs';
@@ -245,24 +246,30 @@ export function conditionAmountsByPromotion(conditionRows) {
 }
 
 /**
- * 🏷️ ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — ผู้ใช้สั่ง 2026-12-02 (เย็น) ให้โปร "ทุกๆ x บาท" เช่น `BMSs 490 free S00159` ขึ้นหน้า Promotion พร้อมมูลค่า "ซื้อครบ 490 บาท"
- * ชุดค่า 11/2/1 = รูปแบบโปร 11 (ซื้อสินค้า ครบมูลค่า) + OPTCONDITIONVALUE 2 + OPTPRODISCITEM 1 — ชุดที่ผู้ใช้ยืนยันความหมายจากหน้าจอ ProMaxx แล้ว (promotionRows.ts CONDITION_RULES)
- * 🚫 ห้ามเพิ่มชุดอื่นเองเพราะเดา — โปรแถมชุดอื่น (11/1/1 `200776 MYBACIN`, 21/2/1 `BMS 1free1`) ยังตัดทั้งโปร จนกว่าผู้ใช้จะสั่งเพิ่มและยืนยันข้อความ
+ * 🏷️ ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — ชุดค่า (รูปแบบโปร / OPTCONDITIONVALUE / OPTPRODISCITEM) ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว และสั่งให้โปรแถมชุดนี้ขึ้นหน้า Promotion
+ *   11/2/1 = "ทุกๆ X บาท" — โปร `BMSs 490 free S00159` (ผู้ใช้สั่ง 2026-12-02 เย็น · เว็บแสดงเป็น "ซื้อครบ 490 บาท" ตามที่ผู้ใช้ขอ)
+ *   11/1/1 = "ลดเฉพาะ X บาทแรก" — โปร `200776 MYBACIN` (ผู้ใช้ส่งภาพหน้าจอ ProMaxx 2026-12-02 ค่ำ: ช่อง "เงื่อนไข" = ลดเฉพาะ X บาทแรก · ช่อง "มูลค่า" = 65.00 บาท = VALUEA)
+ * X = ช่อง "มูลค่า" ของโปร = PROCONDITIONVALUE.VALUEA (ที่อ่านเป็น condition_amount) · ข้อความที่แสดงอยู่ที่เว็บ (promotionRows.ts CONDITION_RULES) — เพิ่มชุดที่นี่ต้องเพิ่มข้อความที่นั่นด้วย (มีเทสเทียบสองฝั่ง)
+ * 🚫 ห้ามเพิ่มชุดอื่นเองเพราะเดา — เคยเดาว่า 11/1/1 = "ครบ x บาท" แต่ของจริงคือ "ลดเฉพาะ X บาทแรก" (เดาผิด) · โปรแถมชุดอื่น (เช่น 21/2/1 `BMS 1free1`) ยังตัดทั้งโปร จนกว่าผู้ใช้จะสั่งเพิ่มและยืนยันข้อความ
  */
-export const SHOWN_GIFT_COMBO = Object.freeze({ wizard: 11, condition: 2, discount: 1 });
+export const SHOWN_GIFT_COMBOS = Object.freeze([
+  Object.freeze({ wizard: 11, condition: 2, discount: 1 }),
+  Object.freeze({ wizard: 11, condition: 1, discount: 1 }),
+]);
+
+/** ชุดค่าของแถวดิบเป็นข้อความ "รูปแบบ/ตัวเลือก 1/ตัวเลือก 2" (เช่น 11/2/1 · ค่าที่อ่านไม่ได้ขึ้น ?) — ใช้รายงานใน --dry-run/log */
+const comboLabel = raw => [raw.wizard_id, raw.opt_condition_value, raw.opt_discount_item].map(value => intOrNull(value) ?? '?').join('/');
 
 /**
- * โปรแถมแถวนี้ "ไม่ถูกตัด" หรือไม่: ชุดค่าเป็น 11/2/1 เป๊ะ และอ่านจำนวนเงิน x ของโปรนั้นได้ (conditionAmounts มีรหัสโปร)
+ * โปรแถมแถวนี้ "ไม่ถูกตัด" หรือไม่: ชุดค่าอยู่ใน SHOWN_GIFT_COMBOS เป๊ะ และอ่านจำนวนเงิน x ของโปรนั้นได้ (conditionAmounts มีรหัสโปร)
  * ไม่มีจำนวนเงิน (ยังไม่ได้ GRANT PROCONDITIONVALUE / โปรหลายช่วง / ตัวดำเนินการอื่น) = ตัดเหมือนเดิม — ไม่ปล่อยการ์ดที่บอกมูลค่าไม่ได้
  * ทำที่นี่ (JS หลังดึงข้อมูล) ไม่ใช่ใน SQL: SQL ห้ามมีเงื่อนไขจาก OPT* และธง is_gift_promo / ตัวนับโปรที่ข้ามต้องยังเป็นเงื่อนไขเดียวกัน
  */
 export function isShownGiftPromotion(raw, conditionAmounts) {
   const id = intOrNull(raw.sys_promotion_id);
-  return id != null
-    && conditionAmounts.has(id)
-    && intOrNull(raw.wizard_id) === SHOWN_GIFT_COMBO.wizard
-    && intOrNull(raw.opt_condition_value) === SHOWN_GIFT_COMBO.condition
-    && intOrNull(raw.opt_discount_item) === SHOWN_GIFT_COMBO.discount;
+  if (id == null || !conditionAmounts.has(id)) return false;
+  const wizard = intOrNull(raw.wizard_id), condition = intOrNull(raw.opt_condition_value), discount = intOrNull(raw.opt_discount_item);
+  return SHOWN_GIFT_COMBOS.some(combo => combo.wizard === wizard && combo.condition === condition && combo.discount === discount);
 }
 
 /**
@@ -279,7 +286,7 @@ export function skippedAfterShownGifts(skipped, shownGifts = []) {
  * • โปรแถม (is_gift_promo = 1 จาก SQL) ไม่ทำป้าย → ข้ามตั้งแต่ต้นลูป (ก่อนเช็คอย่างอื่น: ไม่ปนสถิติ ไม่ทำให้ทั้งชุดล้มเพราะแถวผิดรูปของโปรที่ไม่ใช้)
  *   แล้วคืนเป็น gifts [{ id, name, rows }] ให้ --dry-run/log รายงานชื่อโปรที่ตัด
  *   ยกเว้นโปรครบมูลค่า "ทุกๆ x บาท" (isShownGiftPromotion) — ไม่ตัด ไหลต่อเป็นโปรปกติทุกด่านด้านล่าง แล้วคืนเป็น shownGifts
- *   [{ id, name, amount, rows, priced }] (เฉพาะโปรที่เหลือแถวจริงหลังกรอง/รวมซ้ำ) ให้ --dry-run บอกว่าขึ้นหน้าเว็บกี่แถว มีราคาโปรกี่แถว
+ *   [{ id, name, combo, amount, rows, priced }] (เฉพาะโปรที่เหลือแถวจริงหลังกรอง/รวมซ้ำ) ให้ --dry-run บอกว่าขึ้นหน้าเว็บกี่แถว มีราคาโปรกี่แถว
  * • ตัดสินค้าที่ไม่ใช้งาน (FUSED/FSHOWONREPORT ≠ 1) และ DEPOSIT เหมือน Stock/Price แล้วนับจำนวนที่ตัดให้ --dry-run
  * • หน่วย NULL → 0 (PK ห้าม NULL) · รายการเดียวกันซ้ำในหลายกลุ่มของโปรเดียวกันรวมเป็นแถวเดียว (เก็บ SELECTITEMNO ต่ำสุด)
  *   แล้วนับจำนวน — ไม่ throw แบบ Price เพราะถ้า throw โปรที่ซ้ำแบบนี้จะทำให้ล้มทุกรอบตลอดไป
@@ -295,12 +302,12 @@ export function buildPromotionRows(rawRows, conditionRows = []) {
   };
   const candidates = [];
   const giftByPromotion = new Map();
-  const shownGiftIds = new Set();
+  const shownGiftCombos = new Map(); // รหัสโปรแถมที่ไม่ถูกตัด → ชุดค่า "w/c/d" (ไว้รายงาน)
   const { amounts: conditionAmounts, reasons: conditionReasons } = conditionAmountsByPromotion(conditionRows);
   for (const raw of rawRows) {
     if (Number(raw.is_gift_promo) === 1) {
       if (isShownGiftPromotion(raw, conditionAmounts)) {
-        shownGiftIds.add(intOrNull(raw.sys_promotion_id)); // ข้อยกเว้น: ไม่ตัด — ไหลต่อเป็นโปรปกติ (ต้องผ่านด่านเช็คแถวผิดรูป/DEPOSIT/สินค้าไม่ใช้งานด้านล่างเหมือนโปรอื่น)
+        shownGiftCombos.set(intOrNull(raw.sys_promotion_id), comboLabel(raw)); // ข้อยกเว้น: ไม่ตัด — ไหลต่อเป็นโปรปกติ (ต้องผ่านด่านเช็คแถวผิดรูป/DEPOSIT/สินค้าไม่ใช้งานด้านล่างเหมือนโปรอื่น)
       } else {
         const id = intOrNull(raw.sys_promotion_id);
         const key = id ?? text(raw.promo_code);
@@ -379,10 +386,10 @@ export function buildPromotionRows(rawRows, conditionRows = []) {
     else conditionInfo.unusable.push({ id, name, reason: conditionReasons.get(id) ?? 'ไม่พบแถวใน PROCONDITIONVALUE' });
   }
   // โปรแถมที่ขึ้นหน้าเว็บ (ข้อยกเว้น) — นับจากแถวที่เหลือจริง: โปรที่แถวถูกกรองหมด (สินค้าไม่ใช้งาน/DEPOSIT) ไม่ได้ขึ้น จึงไม่นับ
-  const shownGifts = [...shownGiftIds].sort((a, b) => a - b).flatMap(id => {
+  const shownGifts = [...shownGiftCombos].sort(([a], [b]) => a - b).flatMap(([id, combo]) => {
     const mine = rows.filter(row => row.sys_promotion_id === id);
     return mine.length === 0 ? [] : [{
-      id, name: promotionNames.get(id), amount: conditionAmounts.get(id), rows: mine.length, priced: mine.filter(row => row.promo_price != null).length,
+      id, name: promotionNames.get(id), combo, amount: conditionAmounts.get(id), rows: mine.length, priced: mine.filter(row => row.promo_price != null).length,
     }];
   });
   return { rows, stats, samples, gifts, shownGifts, conditionInfo };
@@ -590,7 +597,7 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [],
       + `มีข้อความโปร ${rows.filter(row => row.promo_text).length}`,
   ];
   if (conditionsDenied) {
-    lines.push('  ⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้ (ยังไม่มีสิทธิ์ SELECT) — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัด "ซื้อครบ x บาท" ไม่ขึ้นบนการ์ด และโปรแถมแบบครบมูลค่ายังถูกตัดเหมือนเดิม) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
+    lines.push('  ⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้ (ยังไม่มีสิทธิ์ SELECT) — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินไม่ขึ้นบนการ์ด และโปรแถมแบบครบมูลค่ายังถูกตัดเหมือนเดิม) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
   } else if (conditionInfo) {
     const usable = conditionInfo.usable.map(entry => `${entry.id} ${entry.name} = ${entry.amount}`).join(' · ') || '-';
     lines.push(`  จำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA — บาท/ชิ้นตามรูปแบบโปร): ${usable}`);
@@ -599,9 +606,9 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [],
     }
   }
   if (shownGifts.length) {
-    const combo = `${SHOWN_GIFT_COMBO.wizard}/${SHOWN_GIFT_COMBO.condition}/${SHOWN_GIFT_COMBO.discount}`;
-    const shown = shownGifts.map(gift => `${gift.id} ${gift.name} = ซื้อครบ ${gift.amount} บาท · ${gift.rows} แถว (มีราคาโปร ${gift.priced})`).join(' · ');
-    lines.push(`  โปรแถมแบบ "ซื้อครบ x บาท" ที่ขึ้นหน้าเว็บ (ชุดค่า ${combo} — ผู้ใช้สั่ง 2026-12-02): ${shown} — แถวที่ไม่มีราคาโปรซ่อนตั้งต้นที่เว็บ พิมพ์ป้ายไม่ได้`);
+    const allowed = SHOWN_GIFT_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ');
+    const shown = shownGifts.map(gift => `${gift.id} ${gift.name} [${gift.combo}] x = ${gift.amount} บาท · ${gift.rows} แถว (มีราคาโปร ${gift.priced})`).join(' · ');
+    lines.push(`  โปรแถมที่ขึ้นหน้าเว็บ (ข้อยกเว้นของโปรแถมไม่ทำป้าย — ชุดค่าที่ผู้ใช้ยืนยันข้อความแล้ว: ${allowed}): ${shown} — แถวที่ไม่มีราคาโปรซ่อนตั้งต้นที่เว็บ พิมพ์ป้ายไม่ได้`);
   }
   if (gifts.length) {
     const giftRows = gifts.reduce((sum, gift) => sum + gift.rows, 0);
@@ -666,9 +673,9 @@ export async function main(argv = process.argv.slice(2)) {
         } else {
           const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
           log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
-          if (built.shownGifts.length) log(`Gift promotions shown with "ซื้อครบ x บาท" (value-based, user-approved exception): ${built.shownGifts.map(gift => `${gift.name} = ${gift.amount} (${gift.rows} rows, ${gift.priced} with promo price)`).join(' · ')}`);
+          if (built.shownGifts.length) log(`Gift promotions shown (value-based, user-approved exception): ${built.shownGifts.map(gift => `${gift.name} [${gift.combo}] x = ${gift.amount} (${gift.rows} rows, ${gift.priced} with promo price)`).join(' · ')}`);
           if (built.gifts.length) log(`Gift promotions not shown as labels (promotions with free items):${built.gifts.map(gift => `${gift.name} (${gift.rows} rows)`).join(' · ')}`);
-          if (conditionsDenied) log('⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัด "ซื้อครบ x บาท" ไม่ขึ้น และโปรแถมแบบครบมูลค่ายังถูกตัด) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
+          if (conditionsDenied) log('⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินไม่ขึ้น และโปรแถมแบบครบมูลค่ายังถูกตัด) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
           if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
           if (built.stats.invalidPrice) log(`Promo price unusable for ${built.stats.invalidPrice} rows (level ${PROMO_PRICE_LEVEL} formula unreadable, no level ${BASE_PRICE_LEVEL} base price, or result <= 0) — rows kept without a price`);
         }

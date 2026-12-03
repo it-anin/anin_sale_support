@@ -147,6 +147,10 @@ const CONDITION_RULES: readonly ConditionRule[] = [
   // x = PROCONDITIONVALUE.VALUEA ของโปรนั้น: 306 = 490 · 294 = 890 · 285 = 1490 · 296 = 999 (ตรงกับตัวเลขในชื่อโปรทุกตัว — ผล SSMS 6.6)
   // โปรแถมชุดนี้ Agent ไม่ตัดแล้ว (ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — promotion-agent.mjs isShownGiftPromotion) จึงมีการ์ดขึ้นหน้านี้ด้วย
   { wizard: 11, condition: 2, discount: 1, text: `ซื้อครบ ${CONDITION_AMOUNT_SLOT} บาท` },
+  // โปรรูปแบบ 11 "ซื้อสินค้า ครบมูลค่า" ตัวเลือก 1/1 — ข้อความจริงใน ProMaxx = "ลดเฉพาะ X บาทแรก" (ผู้ใช้ส่งภาพหน้าจอโปร `200776 MYBACIN` 2026-12-02 ค่ำ:
+  // ช่อง "เงื่อนไข" = ลดเฉพาะ X บาทแรก · ช่อง "มูลค่า" = 65.00 บาท = PROCONDITIONVALUE.VALUEA) — ใช้คำของ ProMaxx ตรง ๆ
+  // (เคยเดาว่าชุดนี้ = "ครบ x บาท" แต่เดาผิด — ห้ามเดาข้อความของชุดที่ผู้ใช้ยังไม่ยืนยัน) · โปรแถมชุดนี้ Agent ไม่ตัดแล้วเช่นกัน (SHOWN_GIFT_COMBOS)
+  { wizard: 11, condition: 1, discount: 1, text: `ลดเฉพาะ ${CONDITION_AMOUNT_SLOT} บาทแรก` },
 ];
 
 export function describeCondition(
