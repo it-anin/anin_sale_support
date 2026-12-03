@@ -12,6 +12,7 @@
 .promo-page .promo-container { position: relative; z-index: 2; width: 100%; min-width: 0; max-width: 1180px; padding: 1.5rem 1rem 3rem; }
 .promo-page .promo-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: visible; }
 .promo-page .promo-detail-view { position: relative; z-index: 20; }
+.promo-page .promo-overview-view { position: relative; }
 
 /* สถานะ/ข้อความ */
 .promo-page .promo-state {
@@ -46,6 +47,10 @@
 }
 .promo-page .promo-btn:hover:not(:disabled) { background: #eaf3fc; }
 .promo-page .promo-btn:disabled { opacity: .45; cursor: default; }
+/* ปุ่ม "← กลับ" หน้าโปร (แบบที่ 1 · Slide Right & Reveal): ชี้เมาส์แล้วลูกศรขยับซ้ายเบา ๆ + ขอบฟ้า */
+.promo-page .promo-btn--back .promo-ic { transition: transform .18s cubic-bezier(.22, .9, .36, 1); }
+.promo-page .promo-btn--back:hover:not(:disabled) { border-color: #4891db; }
+.promo-page .promo-btn--back:hover:not(:disabled) .promo-ic { transform: translateX(-2px); }
 .promo-page .promo-btn--print {
   background: linear-gradient(135deg, var(--promo-or-d), var(--promo-or)); border-color: #ffb066; color: #fff;
 }
