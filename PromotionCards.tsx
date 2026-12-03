@@ -333,12 +333,12 @@ export function PromotionPrintBar({ summary, message, onClear, onPrint }: PrintB
           {has ? (
             <>
               <b>เลือกแล้ว {summary.items.toLocaleString()} รายการ · {summary.labels.toLocaleString()} ป้าย</b>
-              <span>จาก {summary.promotions.toLocaleString()} โปรโมชั่น · ≈ {summary.sheets.toLocaleString()} แผ่น A4 ({LABELS_PER_SHEET} ป้าย/แผ่น)</span>
+              <span>จาก {summary.promotions.toLocaleString()} โปรโมชั่น · ≈ {summary.sheets.toLocaleString()} แผ่น A4 (ปริ้นได้ {LABELS_PER_SHEET} ป้าย/แผ่น)</span>
             </>
           ) : (
             <>
               <b>ยังไม่ได้เลือกรายการ</b>
-              <span>แตะที่ภาพป้ายเพื่อเลือก — ตะกร้าจำไว้ข้ามโปรโมชั่น</span>
+              <span>เลือกป้ายราคา — </span>
             </>
           )}
         </div>
