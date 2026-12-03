@@ -320,6 +320,36 @@ body {
   overflow: visible;
 }
 
+/* ไอคอนจากฟอนต์ Material Symbols Outlined (ตอนนี้ใช้ที่ปุ่ม Promotion จุดเดียว — add_shopping_cart)
+   Google ส่งมาเฉพาะ @font-face (index.html) ส่วน class นี้ต้องเขียนเอง: `font-feature-settings: 'liga'`
+   คือตัวที่ทำให้ข้อความ "add_shopping_cart" กลายเป็นรูป (ligature) — ห้ามเอาออก */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ขนาดเท่า SVG ปุ่มอื่น (21px) · สีตาม currentColor เหมือนกัน (ขาวบนพื้นฟ้า → #2d6cad ตอน hover/active)
+   ⚠️ กรอบ 21×21 + overflow: hidden กันเลย์เอาต์พังตอนฟอนต์ยังไม่โหลด/โหลดไม่ได้ (จะเห็นข้อความดิบยาว ~17 ตัวอักษร) */
+.page-nav-icon .material-symbols-outlined {
+  width: 21px;
+  height: 21px;
+  font-size: 21px;
+  overflow: hidden;
+  user-select: none;
+}
+
 .page-nav-label {
   font-size: 12px;
   font-weight: 500;
