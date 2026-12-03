@@ -27,6 +27,7 @@ const Svg = ({ children }: { children: ReactNode }) => (
 export const CalendarIcon = () => <Svg><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></Svg>;
 export const ArrowIcon = () => <Svg><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const BackIcon = () => <Svg><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
+export const PrintIcon = () => <Svg><path d="M7 9V4h10v5" /><rect x="4" y="9" width="16" height="8" rx="2" /><path d="M7 14h10v6H7z" /></Svg>;
 const CheckIcon = () => <Svg><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>;
 
 /** ป้ายจริง 1 ใบ — วาดที่ขนาดจริง (4.5×4 ซม.) แล้วย่อ/ขยายด้วย --k จาก CSS ของบริบทนั้น (พัด/ไทล์) · ทุกค่าใน html ผ่าน escapeHtml แล้ว */

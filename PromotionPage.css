@@ -304,6 +304,28 @@
 .promo-page .promo-preview-notes { list-style: none; margin: 0; padding: 0; width: 100%; font: 400 13px/1.7 'Noto Sans Thai', sans-serif; color: #5a7fa6; }
 .promo-page .promo-preview-notes .is-warn { color: #a35f00; font-weight: 600; }
 
+/* ปุ่ม ปิด / พิมพ์ ท้ายหน้าต่างตัวอย่างป้าย — แบบที่ 1 "Primary + Ghost" (public/promotion-preview-btn-designs.html)
+   ⚠️ ไม่ใช้ .btn-premium/.btn-outline ของ App.css: ใช้ร่วมกับโมดัลอื่น และไม่มีสไตล์ :disabled (ปุ่มพิมพ์ตอนไม่มีราคาโปรเลยดูเหมือนกดได้) */
+.promo-page .promo-pv-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; height: 48px; padding: 0 26px;
+  border-radius: 999px; font: 600 16px 'Noto Sans Thai', sans-serif; white-space: nowrap; cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease, filter .2s ease;
+}
+.promo-page .promo-pv-btn .promo-ic { width: 20px; height: 20px; vertical-align: baseline; flex: none; }
+.promo-page .promo-pv-btn:focus-visible { outline: 3px solid rgba(72, 145, 219, .55); outline-offset: 3px; }
+.promo-page .promo-pv-btn--close { border: 1.5px solid #b8d3ee; background: #fff; color: #2d6cad; }
+.promo-page .promo-pv-btn--close:hover { border-color: #4891db; background: #eaf3fc; }
+.promo-page .promo-pv-btn--print {
+  border: 1.5px solid transparent; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; box-shadow: 0 4px 12px rgba(45, 108, 173, .28);
+}
+.promo-page .promo-pv-btn--print:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 16px rgba(45, 108, 173, .38); }
+.promo-page .promo-pv-btn--print:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 2px 6px rgba(45, 108, 173, .3); }
+.promo-page .promo-pv-btn--print:disabled { background: #e3ecf5; color: #9aabbd; box-shadow: none; cursor: not-allowed; }
+/* จอแคบ (กล่องกว้างราว 326px ที่ 390px): ปุ่มคู่ต้องพอดีพื้นที่ 262px ของท้ายกล่อง */
+@media (max-width: 480px) {
+  .promo-page .promo-pv-btn { padding: 0 16px; }
+}
+
 /* ปุ่มสีน้ำเงินหลัก (ใช้ในท้าย Popup) */
 .promo-page .promo-btn--primary { background: linear-gradient(135deg, #2d6cad, #4891db); border-color: #7ab3ea; color: #fff; }
 .promo-page .promo-btn--primary:hover:not(:disabled) { background: linear-gradient(135deg, #215790, #2d6cad); }
