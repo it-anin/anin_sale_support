@@ -78,7 +78,7 @@ export function buildPromotionLabelHtml(d: PromotionLabelData): string {
   const bars = d.barcodeSrc && isImageDataUrl(d.barcodeSrc) ? `<img class="bars" src="${escapeHtml(d.barcodeSrc)}" alt="">` : '';
   const caption = [d.sku, d.barcode].filter(Boolean).map(escapeHtml).join(' · ');
   return `<div class="pl"><div class="pl-deco">${PROMOTION_LABEL_DECO}</div>`
-    + `<div class="pl-head"><span class="pl-new"><span>NEW</span></span><span class="pl-period">${escapeHtml(d.period)}</span></div>`
+    + `<div class="pl-head"><span class="pl-new"><span>SALE</span></span><span class="pl-period">${escapeHtml(d.period)}</span></div>`
     + `<div class="pl-body"><div class="pl-nameRow"><div class="pl-name">${escapeHtml(d.name)}</div></div>`
     + `<div class="pl-prices"><span class="pl-left">${old}${unit}</span>${promo}</div></div>`
     + `<div class="pl-foot"><div class="pl-bar">${bars}<span class="num">${caption}</span></div></div></div>`;
