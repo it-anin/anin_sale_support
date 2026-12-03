@@ -231,7 +231,7 @@ export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
           <span className="promo-card-count">
             <b>{(matchCount ?? group.rows.length).toLocaleString()}</b>{matchCount !== null ? 'สินค้าที่ตรงคำค้น' : 'สินค้าร่วมรายการ'}
           </span>
-          <span className="promo-pill promo-pill--info" title={INFO_ONLY_EXPLAIN}>ข้อมูลเท่านั้น · ไม่พิมพ์ป้าย</span>
+          <span className="promo-pill promo-pill--info" title={INFO_ONLY_EXPLAIN}>ตรวจสอบโปรโมชั่นจากไฟล์ประกาศอีกครั้ง</span>
         </div>
       </div>
     </article>
