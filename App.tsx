@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import * as XLSX from 'xlsx';
 import JsBarcode from 'jsbarcode';
@@ -19,6 +19,15 @@ import { LoginPage } from './LoginPage';
 import { parseR05106 } from './r05106';
 import { usePriceSync } from './usePriceSync';
 import { loadCurrentPriceRows, currentPriceProduct, refreshPriceMap } from './priceCache';
+import {
+  CART_STORAGE_KEY,
+  SCANNED_HISTORY_STORAGE_KEY,
+  deleteMapKey,
+  loadStoredProductMap,
+  readCrossTabProductMap,
+  serializeStoredProductMap,
+  writeStoredProductMap,
+} from './priceCartStorage';
 import { describePriceSyncProblem } from './priceSyncHealth';
 import { loadPriceChangePrintProducts } from './priceChangePrint';
 import { loadAuthProfile, saveAuthProfile, clearAuthProfile, BRANCH_PROFILE_CODES, STORE_BRANCH_CODES, type Profile } from './auth';
@@ -309,21 +318,11 @@ function loadQrSettings(): QrSettings {
 
 
 function loadCartFromStorage(): Map<string, SelectedProduct> {
-  try {
-    const s = localStorage.getItem('cartItems');
-    if (!s) return new Map();
-    const entries: [string, SelectedProduct][] = JSON.parse(s);
-    return new Map(entries);
-  } catch { return new Map(); }
+  return loadStoredProductMap<SelectedProduct>(localStorage, CART_STORAGE_KEY);
 }
 
 function loadHistoryFromStorage(): Map<string, Product> {
-  try {
-    const s = localStorage.getItem('scannedHistory');
-    if (!s) return new Map();
-    const entries: [string, Product][] = JSON.parse(s);
-    return new Map(entries);
-  } catch { return new Map(); }
+  return loadStoredProductMap<Product>(localStorage, SCANNED_HISTORY_STORAGE_KEY);
 }
 
 const App: React.FC = () => {
@@ -940,14 +939,50 @@ const App: React.FC = () => {
     localStorage.setItem('thermalSettings', JSON.stringify({ version: THERMAL_SETTINGS_VERSION, qrSize: enforced.qrSize, fontSize: enforced.fontSize, skuSize: enforced.skuSize }));
   };
 
-  // บันทึก cart และ scannedHistory ลง localStorage ทุกครั้งที่เปลี่ยน
-  useEffect(() => {
-    localStorage.setItem('cartItems', JSON.stringify(Array.from(selectedProducts.entries())));
+  // บันทึก cart และ scannedHistory ลง localStorage ทันทีตอน commit (ก่อนวาดภาพ)
+  // เทียบค่าล่าสุดเพื่อกันเขียนซ้ำตอน mount หรือตอนซิงค์จากแท็บอื่น
+  const lastSavedCartRef = useRef<string | null | undefined>(undefined);
+  if (lastSavedCartRef.current === undefined) {
+    lastSavedCartRef.current = serializeStoredProductMap(selectedProducts);
+  }
+  const lastSavedHistoryRef = useRef<string | null | undefined>(undefined);
+  if (lastSavedHistoryRef.current === undefined) {
+    lastSavedHistoryRef.current = serializeStoredProductMap(scannedHistory);
+  }
+
+  useLayoutEffect(() => {
+    const serialized = serializeStoredProductMap(selectedProducts);
+    if (serialized === lastSavedCartRef.current) return;
+    if (writeStoredProductMap(localStorage, CART_STORAGE_KEY, serialized)) {
+      lastSavedCartRef.current = serialized;
+    }
   }, [selectedProducts]);
 
-  useEffect(() => {
-    localStorage.setItem('scannedHistory', JSON.stringify(Array.from(scannedHistory.entries())));
+  useLayoutEffect(() => {
+    const serialized = serializeStoredProductMap(scannedHistory);
+    if (serialized === lastSavedHistoryRef.current) return;
+    if (writeStoredProductMap(localStorage, SCANNED_HISTORY_STORAGE_KEY, serialized)) {
+      lastSavedHistoryRef.current = serialized;
+    }
   }, [scannedHistory]);
+
+  // ซิงค์ cart และ scannedHistory ข้ามแท็บ — กันกรณีเปิดหลายแท็บแล้วแท็บเก่าเขียนทับรายการที่ลบไปแล้ว
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      const nextCart = readCrossTabProductMap<SelectedProduct>(event, CART_STORAGE_KEY, localStorage);
+      if (nextCart) {
+        lastSavedCartRef.current = nextCart.serialized;
+        setSelectedProducts(nextCart.map);
+      }
+      const nextHistory = readCrossTabProductMap<Product>(event, SCANNED_HISTORY_STORAGE_KEY, localStorage);
+      if (nextHistory) {
+        lastSavedHistoryRef.current = nextHistory.serialized;
+        setScannedHistory(nextHistory.map);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   // อัปโหลดไฟล์ Location (.xlsx) → ตาราง product_category
   // "แทนที่ทั้งสาขา": upsert ทุกแถวด้วย uploaded_at ชุดเดียว แล้วลบแถวของสาขานี้ที่ timestamp เก่ากว่า
@@ -1411,21 +1446,20 @@ const App: React.FC = () => {
     });
   };
 
-  // Remove product
+  // Remove product — ลบทั้งตะกร้าและประวัติสแกน เพื่อไม่ให้รายการที่ลบแล้วกลับมาหลัง F5
   const removeProduct = (key: string) => {
-    setSelectedProducts(prev => {
-      const next = new Map(prev);
-      next.delete(key);
-      return next;
-    });
-    setHiddenKeys(prev => new Set(prev).add(key));
+    setSelectedProducts(prev => deleteMapKey(prev, key));
+    setScannedHistory(prev => deleteMapKey(prev, key));
+    setHiddenKeys(prev => (prev.has(key) ? prev : new Set(prev).add(key)));
   };
 
   // Clear all
   // ล้างเฉพาะตะกร้า ไม่กระทบ search
   const clearCart = () => {
     setSelectedProducts(new Map());
-    localStorage.removeItem('cartItems');
+    if (writeStoredProductMap(localStorage, CART_STORAGE_KEY, null)) {
+      lastSavedCartRef.current = null;
+    }
   };
 
   //  clearAll: cart + search + hidden + category
@@ -1442,8 +1476,12 @@ const App: React.FC = () => {
     setCategoryLoading(false);
     setShowCategoryMenu(false);
     setShowLocationMenu(false);
-    localStorage.removeItem('cartItems');
-    localStorage.removeItem('scannedHistory');
+    if (writeStoredProductMap(localStorage, CART_STORAGE_KEY, null)) {
+      lastSavedCartRef.current = null;
+    }
+    if (writeStoredProductMap(localStorage, SCANNED_HISTORY_STORAGE_KEY, null)) {
+      lastSavedHistoryRef.current = null;
+    }
   };
 
 

@@ -441,10 +441,10 @@ Cart and scan history survive browser close / power loss — no need to re-scan 
 
 > ⚠️ **`outboundItems` เลิกใช้แล้ว** (2569-08-18) — หน้าเบิกด่วนย้ายไปเก็บ Supabase ตาราง `outbound_requests` แทน (ดูหัวข้อ "Quick Outbound" ด้านล่าง) เพราะ localStorage ผูกกับเบราว์เซอร์เดียว ทำให้คลังสินค้า/จัดซื้อไม่เห็นข้อมูลที่สาขาลง
 
-**Load:** `loadCartFromStorage()` / `loadHistoryFromStorage()` — called as `useState` initializer (runs once on mount).  
-**Save:** `useEffect` on each state change → `localStorage.setItem(...)`.  
-**Clear:** `clearCart` removes `cartItems`; `clearAll` removes both `cartItems` + `scannedHistory`.  
-**Serialize:** Map ↔ `Array.from(map.entries())` / `new Map(entries)` — JSON cannot stringify Map directly.
+- **Load:** `loadCartFromStorage()` / `loadHistoryFromStorage()` (ผ่าน `priceCartStorage.ts`) — called as `useState` initializer (runs once on mount) และ normalize คีย์เป็น `${sku}-${unit}` เสมอ
+- **Save:** `useLayoutEffect` on each state change → `writeStoredProductMap(...)` (ลบคีย์ออกเมื่อว่าง ไม่ทิ้ง `'[]'` และครอบ `try/catch`) + ซิงค์ข้ามแท็บด้วย `window.addEventListener('storage', ...)`
+- **Clear:** `removeProduct` ลบทั้ง `cartItems` และ `scannedHistory`; `clearCart` removes `cartItems`; `clearAll` removes both `cartItems` + `scannedHistory`.
+- **Serialize:** Map ↔ `Array.from(map.entries())` / `new Map(entries)` — JSON cannot stringify Map directly.
 
 > `cartItems` อาจโตถึง ~1,300 entries (~160 KB) หลังใช้ "เลือกตามหมวด" + "เลือกทั้งหมด" — ยังต่ำกว่า quota แต่ `JSON.stringify` รันทุกครั้งที่ตะกร้าเปลี่ยน (~5-15 ms)
 
@@ -453,7 +453,7 @@ Cart and scan history survive browser close / power loss — no need to re-scan 
 - `scannedHistory: Map<string, Product>` — accumulates barcode-scanned products across searches, **persisted to localStorage**
 - `lastAutoAddedBarcode: useRef<string>` — prevents double auto-add
 - `visibleProducts` = merge of scannedHistory + filteredProducts (deduplicated by sku-unit key)
-- `clearAll` also resets scannedHistory and removes its localStorage entry
+- `removeProduct` removes the item from both `selectedProducts` and `scannedHistory` (preventing deleted items from reappearing after F5 refresh); `clearAll` resets both and removes their localStorage entries
 
 ## Quick Outbound (หน้าเบิกด่วน)
 
