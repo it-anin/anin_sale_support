@@ -88,14 +88,12 @@ const IconDocClock = (
   </Svg>
 );
 
-// โปรโมชั่น: เหรียญตรา + เครื่องหมาย % (ไม่ใช้รูปแท็กเพราะปุ่ม Price ใช้อยู่แล้ว กันสับสน)
-const IconPercent = (
-  <Svg>
-    <circle cx="12" cy="12" r="9.5" />
-    <path d="M15.6 8.4 8.4 15.6" />
-    <circle cx="9" cy="9" r="1.35" />
-    <circle cx="15" cy="15" r="1.35" />
-  </Svg>
+// โปรโมชั่น: ตะกร้า + เครื่องหมายบวก — ไอคอนจากฟอนต์ Material Symbols Outlined (`add_shopping_cart`)
+// ผู้ใช้เลือกเอง 2026-12-03 แทนรูปเหรียญตรา % เดิม · เป็น "ข้อยกเว้นเดียว" ที่ไม่ใช่ <Svg>
+// ⚠️ ต้องมี <link> ฟอนต์ใน index.html (icon_names ต้องมี add_shopping_cart) + class ใน App.css
+//    ฟอนต์โหลดไม่ได้ = เห็นข้อความดิบ (CSS ตัดไว้ในกรอบ 21px ไม่ให้เลย์เอาต์พัง)
+const IconPromotion = (
+  <span className="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
 );
 
 // ขอคืนเงิน: ลูกศรย้อนกลับรอบเหรียญ · ขนส่ง: จุดเริ่ม → ปักหมุดปลายทาง
@@ -132,7 +130,7 @@ export const PAGE_NAV: PageNavDef[] = [
   { id: 'outbound',        icon: IconTruck, label: 'Outbound', title: 'เบิกสินค้าด่วน' },
   { id: 'salesupport',     icon: IconBell,  label: 'Support',  title: 'SaleSupport' },
   { id: 'pendingdocs',     icon: IconDocClock, label: 'Pending', title: 'เอกสารที่ยังไม่กดส่ง' },
-  { id: 'promotion',       icon: IconPercent, label: 'Promotion', title: 'โปรโมชั่น', badge: 'DEMO' },
+  { id: 'promotion',       icon: IconPromotion, label: 'Promotion', title: 'โปรโมชั่น', badge: 'DEMO' },
 ];
 
 const EDIT_PRICE_NAV: PageNavDef = {
