@@ -167,14 +167,17 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     if (openId != null && items && loadState === 'ready' && !openGroup) { setOpenId(null); setItemQuery(''); }
   }, [openId, items, loadState, openGroup]);
 
-  // เข้า/ออกจากโปร: เลื่อนขึ้นมาที่เนื้อหา (ไม่ต้องไล่หาตอนเลื่อนลงมาไกล) · ออกแล้วกลับตำแหน่งเดิมและโฟกัสการ์ดใบเดิม
+  // เข้า/ออกจากโปร: คงแถบ .hero-header ไว้บนจอเสมอ (ไม่เลื่อนตัดหัวหน้าออกจนภาพกระตุกตอนอนิเมชั่นเริ่ม)
+  // เฉพาะกรณีเลื่อนลงมาไกลเกินหัวเนื้อหาจึงเลื่อนกลับ top: 0 · ออกแล้วกลับตำแหน่งเดิมและโฟกัสการ์ดใบเดิม
   // ตอนกดเข้าการ์ดที่พิมพ์ป้ายได้ เล่นอนิเมชั่นป้ายลอยขึ้นซ้อนรวม 1 ป้าย (ค้าง 0.1 วิ) แล้วพลิก 3 มิติกระจายลงแต่ละช่องทีละใบ
   useLayoutEffect(() => {
     cancelAnimRef.current?.();
     cancelAnimRef.current = null;
     if (isDetail) {
-      const top = containerRef.current ? containerRef.current.getBoundingClientRect().top + window.scrollY : 0;
-      window.scrollTo({ top: Math.max(0, top - 8) });
+      const containerTop = containerRef.current ? containerRef.current.getBoundingClientRect().top + window.scrollY : 0;
+      if (window.scrollY > containerTop) {
+        window.scrollTo({ top: 0 });
+      }
       backRef.current?.focus({ preventScroll: true });
       const origin = pendingAnimRef.current;
       pendingAnimRef.current = null;
