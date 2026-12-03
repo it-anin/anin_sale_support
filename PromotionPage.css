@@ -129,16 +129,52 @@
 .promo-page .promo-card.promo-card--info { cursor: default; border-style: dashed; background: #fbfdff; box-shadow: none; }
 .promo-page .promo-card.promo-card--info:hover { transform: none; border-color: #cfe0f2; box-shadow: none; }
 .promo-page .promo-card-fan--info {
-  flex: 1 1 120px; height: auto; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  background: radial-gradient(circle, #dbe7f3 1.3px, transparent 1.7px) 0 0 / 16px 16px, #f3f7fb; color: #5a7fa6; text-align: center;
+  flex: none; min-height: 200px; height: auto; display: flex; align-items: center; justify-content: center; padding: 16px 14px;
+  background: radial-gradient(circle, #c8ddf2 1.3px, transparent 1.7px) 0 0 / 16px 16px, #eaf3fc;
+  user-select: none;
 }
-.promo-page .promo-card-fan--info .promo-ic { width: 42px; height: 42px; color: #8fb2d6; }
-.promo-page .promo-card-fan--info b { font: 700 14px 'Noto Sans Thai', sans-serif; color: #2d6cad; }
-.promo-page .promo-card-fan--info span { font: 400 12.5px 'Noto Sans Thai', sans-serif; }
+/* ภาพหัวการ์ดแบบที่ 5 · Ticket Stub & Gift Coupon (ผู้ใช้เลือก 2026-12-03): คูปองฉีกครึ่ง สินค้า+เงื่อนไขจริง | ของแถม + FREE */
+.promo-page .promo-info-ticket {
+  position: relative; width: 100%; min-height: 156px;
+  background: #fff; border: 1.5px solid #b8d3ee; border-radius: 16px;
+  display: grid; grid-template-columns: 1fr 112px;
+  box-shadow: 0 8px 20px rgba(30, 58, 110, .12);
+}
+.promo-page .promo-info-notch {
+  position: absolute; right: 104px; width: 16px; height: 16px; border-radius: 50%;
+  background: #eaf3fc; border: 1.5px solid #b8d3ee; z-index: 3; pointer-events: none;
+}
+.promo-page .promo-info-notch--t { top: -9px; clip-path: inset(7.5px -1px -1px -1px); }
+.promo-page .promo-info-notch--b { bottom: -9px; clip-path: inset(-1px -1px 7.5px -1px); }
+.promo-page .promo-info-left {
+  padding: 12px 12px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  border-right: 2px dashed #c8ddf2; min-width: 0; text-align: left;
+}
+.promo-page .promo-info-toprow { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.promo-page .promo-info-art-prod { width: 72px; height: 58px; flex: none; display: block; }
+.promo-page .promo-info-copy { min-width: 0; flex: 1; }
+.promo-page .promo-info-cond {
+  font: 800 13.5px/1.3 'Noto Sans Thai', sans-serif; color: var(--promo-nv);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.promo-page .promo-info-num { font: 800 15.5px/1.2 'Outfit', 'Noto Sans Thai', sans-serif; color: #2d6cad; }
+.promo-page .promo-info-sub { font: 600 10.5px/1.35 'Noto Sans Thai', sans-serif; color: #6b85a0; }
+.promo-page .promo-info-right {
+  background: linear-gradient(160deg, #fff6ec 0%, #ffe6cb 100%); border-radius: 0 14px 14px 0;
+  padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  text-align: center;
+}
+.promo-page .promo-info-art-gift { width: 50px; height: 50px; flex: none; display: block; }
+.promo-page .promo-info-stamp {
+  padding: 3px 9px; border: 2px solid var(--promo-or-d); border-radius: 8px;
+  background: #fff; color: #d94f00; font: 800 14.5px/1.15 'Outfit', sans-serif; letter-spacing: .6px;
+  transform: rotate(-3deg); box-shadow: 0 2px 6px rgba(232, 93, 0, .16); white-space: nowrap;
+}
+.promo-page .promo-info-giftcap { font: 700 11px/1.2 'Noto Sans Thai', sans-serif; color: #a64b00; white-space: nowrap; }
 .promo-page .promo-pill--info { margin-left: auto; background: #f1f5f9; border: 1px solid #cfe0f2; color: #5a7fa6; font-weight: 600; cursor: help; }
 /* โปรเดียวที่เหลือบนหน้า (เช่นค้นหาแล้วเจอแต่ใบนี้) ไม่ต้องกางเต็มแถวแบบการ์ดที่เปิดได้ — คงแนวตั้งเหมือนเดิม */
 .promo-page .promo-card.promo-card--info:only-child { grid-column: auto; flex-direction: column; }
-.promo-page .promo-card.promo-card--info:only-child .promo-card-fan { flex: 1 1 120px; height: auto; min-height: 120px; }
+.promo-page .promo-card.promo-card--info:only-child .promo-card-fan { flex: none; height: auto; min-height: 200px; }
 .promo-page .promo-card.promo-card--info:only-child .promo-card-body { flex: none; justify-content: flex-start; padding: 16px 20px 18px; }
 .promo-page .promo-card.promo-card--info:only-child .promo-card-name { font-size: 22px; }
 
@@ -270,6 +306,15 @@
   .promo-page .promo-container { padding: 1rem .5rem 2rem; }
   .promo-page .promo-preview-stage { transform-origin: top center; }
   .promo-page .promo-printbar { padding: 10px 12px; }
+}
+@media (max-width: 400px) {
+  .promo-page .promo-card-fan--info { padding: 12px 10px; }
+  .promo-page .promo-info-ticket { grid-template-columns: 1fr 96px; }
+  .promo-page .promo-info-notch { right: 88px; }
+  .promo-page .promo-info-left { padding: 10px 9px; }
+  .promo-page .promo-info-art-prod { width: 60px; height: 48px; }
+  .promo-page .promo-info-art-gift { width: 44px; height: 44px; }
+  .promo-page .promo-info-stamp { padding: 2px 7px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .promo-page * { transition: none !important; }
