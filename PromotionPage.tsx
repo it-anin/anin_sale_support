@@ -286,7 +286,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     return (
       <>
         <nav className="promo-crumb" aria-label="เส้นทาง">
-          <button type="button" className="promo-btn" ref={backRef} onClick={closePromotion}><BackIcon /> โปรโมชั่นทั้งหมด</button>
+          <button type="button" className="promo-btn" ref={backRef} onClick={closePromotion}><BackIcon /> กลับ</button>
           <span aria-hidden="true">/</span>
           <b>{groupTitle(group)}</b>
         </nav>
@@ -322,7 +322,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
           </div>
           {(showUnpriced || group.hiddenCount > 0) && toggleUnpricedButton(group.hiddenCount)}
           <button type="button" className="promo-btn" onClick={selectAllInOpen} disabled={printableVisible === 0}>เลือกทั้งหมด</button>
-          <button type="button" className="promo-btn" onClick={clearOpenSelection} disabled={inGroup.items === 0}>ล้างที่เลือก (โปรนี้)</button>
+          <button type="button" className="promo-btn" onClick={clearOpenSelection} disabled={inGroup.items === 0}>ล้างที่เลือก</button>
         </div>
 
         {detailRows.length === 0 ? (
@@ -367,14 +367,14 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
           {(showUnpriced || unpriced.rows > 0) && toggleUnpricedButton(unpriced.rows)}
           {hasUnread && (
             <button type="button" className="promo-btn promo-btn--ack" onClick={() => { void acknowledge(); }} disabled={acknowledging}
-              title="รับทราบโปรโมชั่นใหม่ทั้งหมด — เปิดดูเฉย ๆ ไม่ทำให้จุดแดงหาย">
+              title="รับทราบโปรโมชั่นใหม่">
               ✓ รับทราบ{promotion.unread > 0 ? ` (${promotion.unread.toLocaleString()} ใหม่)` : ''}
             </button>
           )}
           <span className="promo-osum">
             {summary.promotions.toLocaleString()} โปรโมชั่น · {summary.printable.toLocaleString()} รายการที่พิมพ์ได้
-            {!showUnpriced && unpriced.rows > 0 && <em title={UNPRICED_EXPLAIN}> · ซ่อน {unpriced.rows.toLocaleString()} รายการที่ไม่มีราคาโปร</em>}
-            {showUnpriced && summary.printable < summary.rows && <em> · ไม่มีราคาโปร {(summary.rows - summary.printable).toLocaleString()}</em>}
+            {!showUnpriced && unpriced.rows > 0 && <em title={UNPRICED_EXPLAIN}> · ซ่อน {unpriced.rows.toLocaleString()} รายการที่ไม่มีราคาโปรโมชั่น</em>}
+            {showUnpriced && summary.printable < summary.rows && <em> · ไม่มีราคาโปรโมชั่น {(summary.rows - summary.printable).toLocaleString()}</em>}
             {loadState === 'loading' && <em> · กำลังอัปเดตรายการ…</em>}
           </span>
         </div>
