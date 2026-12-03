@@ -124,10 +124,10 @@
   font: 700 13px 'Noto Sans Thai', sans-serif; color: var(--promo-or-d);
 }
 
-/* การ์ดข้อมูลอย่างเดียว (PromotionInfoCard — ชุด 11/1/1 · 11/2/1): ไม่ใช่ปุ่ม กดเข้าไปไม่ได้ จึงไม่มีเมาส์ชี้/ยกตัว/เงาเมื่อชี้ และไม่มีพัดป้าย
-   ใช้ .promo-card.promo-card--info (ความจำเพาะสูงกว่า .promo-card) ให้ชนะกฎ :hover / :only-child / media ด้านล่างโดยไม่ต้องสนใจลำดับ */
-.promo-page .promo-card.promo-card--info { cursor: default; border-style: dashed; background: #fbfdff; box-shadow: none; }
-.promo-page .promo-card.promo-card--info:hover { transform: none; border-color: #cfe0f2; box-shadow: none; }
+/* การ์ดข้อมูลอย่างเดียว (PromotionInfoCard — ชุด 11/1/1 · 11/2/1): ไม่เข้าหน้าพิมพ์ป้าย แต่กดฉีกคูปอง (แบบที่ 32) เพื่อเปิด Popup ดูรายการสินค้าได้
+   ใช้ .promo-card.promo-card--info (ความจำเพาะสูงกว่า .promo-card) ให้ชนะกฎ :only-child ของการ์ดปกติ */
+.promo-page .promo-card.promo-card--info { cursor: pointer; border-style: dashed; background: #fbfdff; box-shadow: 0 3px 12px rgba(45, 108, 173, .06); }
+.promo-page .promo-card.promo-card--info:hover { transform: translateY(-4px); border-style: solid; border-color: #4891db; background: #fff; box-shadow: 0 14px 30px rgba(72, 145, 219, .24); }
 .promo-page .promo-card-fan--info {
   flex: none; min-height: 200px; height: auto; display: flex; align-items: center; justify-content: center; padding: 16px 14px;
   background: radial-gradient(circle, #c8ddf2 1.3px, transparent 1.7px) 0 0 / 16px 16px, #eaf3fc;
@@ -139,7 +139,10 @@
   background: #fff; border: 1.5px solid #b8d3ee; border-radius: 16px;
   display: grid; grid-template-columns: 1fr 112px;
   box-shadow: 0 8px 20px rgba(30, 58, 110, .12);
+  transition: transform .24s cubic-bezier(.22, .9, .36, 1), box-shadow .24s ease, opacity .15s ease;
 }
+.promo-page .promo-card.promo-card--info:hover .promo-info-ticket { transform: translateY(-3px) scale(1.015); box-shadow: 0 12px 26px rgba(30, 58, 110, .18); }
+.promo-page .promo-info-ticket.is-lifted { opacity: 0; }
 .promo-page .promo-info-notch {
   position: absolute; right: 104px; width: 16px; height: 16px; border-radius: 50%;
   background: #eaf3fc; border: 1.5px solid #b8d3ee; z-index: 3; pointer-events: none;
@@ -171,7 +174,12 @@
   transform: rotate(-3deg); box-shadow: 0 2px 6px rgba(232, 93, 0, .16); white-space: nowrap;
 }
 .promo-page .promo-info-giftcap { font: 700 11px/1.2 'Noto Sans Thai', sans-serif; color: #a64b00; white-space: nowrap; }
-.promo-page .promo-pill--info { margin-left: auto; background: #f1f5f9; border: 1px solid #cfe0f2; color: #5a7fa6; font-weight: 600; cursor: help; }
+.promo-page .promo-card-view {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  font: 700 12.5px 'Noto Sans Thai', sans-serif; color: #2d6cad; transition: color .18s ease, transform .18s ease;
+}
+.promo-page .promo-card.promo-card--info:hover .promo-card-view { color: var(--promo-or-d); transform: translateX(3px); }
+.promo-page .promo-pill--info { background: #f1f5f9; border: 1px solid #cfe0f2; color: #5a7fa6; font-weight: 600; cursor: help; }
 /* โปรเดียวที่เหลือบนหน้า (เช่นค้นหาแล้วเจอแต่ใบนี้) ไม่ต้องกางเต็มแถวแบบการ์ดที่เปิดได้ — คงแนวตั้งเหมือนเดิม */
 .promo-page .promo-card.promo-card--info:only-child { grid-column: auto; flex-direction: column; }
 .promo-page .promo-card.promo-card--info:only-child .promo-card-fan { flex: none; height: auto; min-height: 200px; }
@@ -296,6 +304,126 @@
 .promo-page .promo-preview-notes { list-style: none; margin: 0; padding: 0; width: 100%; font: 400 13px/1.7 'Noto Sans Thai', sans-serif; color: #5a7fa6; }
 .promo-page .promo-preview-notes .is-warn { color: #a35f00; font-weight: 600; }
 
+/* ปุ่มสีน้ำเงินหลัก (ใช้ในท้าย Popup) */
+.promo-page .promo-btn--primary { background: linear-gradient(135deg, #2d6cad, #4891db); border-color: #7ab3ea; color: #fff; }
+.promo-page .promo-btn--primary:hover:not(:disabled) { background: linear-gradient(135deg, #215790, #2d6cad); }
+
+/* ───────── ชั้นอนิเมชั่นฉีกคูปอง (แบบที่ 32 · Right-Stub Peel Down) ───────── */
+.promo-page .promo-tear-stage { position: fixed; inset: 0; z-index: 1050; pointer-events: none; overflow: hidden; }
+.promo-page .promo-tear-backdrop { position: fixed; inset: 0; background: rgba(15, 37, 71, .46); backdrop-filter: blur(4px); }
+.promo-page .promo-tear-rig { position: fixed; display: flex; will-change: transform, opacity; }
+.promo-page .promo-tear-half-l {
+  flex: 1; min-width: 0; background: #fff; border: 1.5px solid #b8d3ee; border-right: 2px dashed #b8d3ee;
+  border-radius: 16px 0 0 16px; box-shadow: 0 18px 40px rgba(15, 37, 71, .28); will-change: transform, opacity;
+}
+.promo-page .promo-tear-half-r {
+  flex: none; border: 1.5px solid #b8d3ee; border-left: 2px dashed #e2b890;
+  border-radius: 0 16px 16px 0; box-shadow: 0 18px 40px rgba(15, 37, 71, .26); will-change: transform, opacity;
+}
+
+/* ───────── Popup รายการสินค้าร่วมรายการ (แบบที่ 32 — ไม่แสดงราคา · ไม่มี Badge + FREE) ───────── */
+.promo-page .promo-info-pop-ov {
+  position: fixed; inset: 0; z-index: 1000; padding: 16px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(15, 37, 71, .46); backdrop-filter: blur(4px);
+}
+.promo-page .promo-info-pop {
+  width: 100%; max-width: 680px; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; border: 1.5px solid #b8d3ee; border-radius: 22px; box-shadow: 0 24px 60px rgba(15, 37, 71, .3);
+}
+.promo-page .promo-info-pop-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px;
+  background: radial-gradient(circle, #c8ddf2 1.3px, transparent 1.7px) 0 0 / 16px 16px, #eaf3fc;
+  border-bottom: 1.5px solid #cfe0f2; flex: none;
+}
+.promo-page .promo-info-pop-head-l { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.promo-page .promo-info-pop-head-l .promo-info-art-prod { width: 58px; height: 46px; flex: none; }
+.promo-page .promo-info-pop-head-text { min-width: 0; flex: 1; }
+.promo-page .promo-info-pop-title {
+  margin: 0; font: 800 21px/1.2 'Outfit', 'Noto Sans Thai', sans-serif; color: var(--promo-nv); overflow-wrap: anywhere;
+}
+.promo-page .promo-info-pop-subtitle {
+  margin-top: 3px; font: 700 14px/1.35 'Noto Sans Thai', sans-serif; color: #2d6cad;
+}
+.promo-page .promo-info-pop-meta {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px;
+  font: 400 12.5px/1.4 'Noto Sans Thai', sans-serif; color: #4a6178;
+}
+.promo-page .promo-info-pop-cond {
+  padding: 2px 9px; border-radius: 999px; background: #fff; border: 1px solid #b8d3ee;
+  color: #2d6cad; font-weight: 700; font-size: 12px;
+}
+.promo-page .promo-info-pop-range { display: inline-flex; align-items: center; gap: 5px; }
+.promo-page .promo-info-pop-close {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid #b8d3ee; background: #fff; color: var(--promo-nv);
+  font: 700 16px/1 sans-serif; cursor: pointer; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  transition: background .15s ease, border-color .15s ease;
+}
+.promo-page .promo-info-pop-close:hover { background: #eaf3fc; border-color: #4891db; }
+.promo-page .promo-info-pop-close:focus-visible { outline: 3px solid rgba(72, 145, 219, .55); outline-offset: 2px; }
+
+.promo-page .promo-info-pop-bar {
+  display: flex; align-items: center; gap: 12px; padding: 10px 20px;
+  background: #f3f7fb; border-bottom: 1px solid #cfe0f2; flex: none;
+}
+.promo-page .promo-info-pop-search { position: relative; flex: 1; min-width: 0; }
+.promo-page .promo-info-pop-search-ic {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #5a7fa6; pointer-events: none;
+  display: inline-flex; align-items: center;
+}
+.promo-page .promo-info-pop-search-ic svg { width: 16px; height: 16px; }
+.promo-page .promo-info-pop-input {
+  width: 100%; padding: 7px 14px 7px 36px; border-radius: 999px; border: 1px solid #b8d3ee; background: #fff;
+  font: 400 13.5px/1.4 'Noto Sans Thai', sans-serif; color: var(--promo-nv);
+}
+.promo-page .promo-info-pop-input:focus { outline: none; border-color: #4891db; box-shadow: 0 0 0 3px rgba(72, 145, 219, .18); }
+.promo-page .promo-info-pop-count {
+  font: 700 12.5px 'Outfit', 'Noto Sans Thai', sans-serif; color: #2d6cad; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+
+.promo-page .promo-info-pop-list {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px; background: #fff;
+}
+.promo-page .promo-info-pop-empty {
+  padding: 2.4rem 1rem; text-align: center; font: 400 13.5px/1.6 'Noto Sans Thai', sans-serif; color: #7a8da3;
+}
+.promo-page .promo-info-pop-row {
+  width: 100%; border: 0; background: #fff; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px;
+  border-bottom: 1px solid #eef4fb; transition: background .15s ease;
+}
+.promo-page .promo-info-pop-row:nth-child(even) { background: #f8fbff; }
+.promo-page .promo-info-pop-row:hover { background: #eaf3fc; }
+.promo-page .promo-info-pop-row.is-copied { background: #eef8f0; }
+.promo-page .promo-info-pop-row:focus-visible { outline: 2px solid #4891db; outline-offset: -2px; }
+.promo-page .promo-info-pop-idx {
+  width: 24px; text-align: right; flex: none; font: 700 11.5px 'Outfit', sans-serif; color: #7a8da3; font-variant-numeric: tabular-nums;
+}
+.promo-page .promo-info-pop-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.promo-page .promo-info-pop-name {
+  font: 600 13.5px/1.4 'Noto Sans Thai', sans-serif; color: var(--promo-nv); overflow-wrap: anywhere;
+}
+.promo-page .promo-info-pop-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.promo-page .promo-info-pop-sku {
+  padding: 1px 7px; border-radius: 6px; background: #eaf3fc; color: #2d6cad;
+  font: 700 11.5px/1.5 'Outfit', sans-serif; font-variant-numeric: tabular-nums;
+}
+.promo-page .promo-info-pop-unit {
+  padding: 1px 8px; border-radius: 999px; background: #f1f5f9; border: 1px solid #dce8f5;
+  color: #4a6178; font: 500 11px/1.5 'Noto Sans Thai', sans-serif;
+}
+.promo-page .promo-info-pop-bc { font: 400 11.5px 'Outfit', sans-serif; color: #7a8da3; font-variant-numeric: tabular-nums; }
+.promo-page .promo-info-pop-copied {
+  flex: none; padding: 3px 9px; border-radius: 999px; background: #2b6a3d; color: #fff;
+  font: 700 11px/1.4 'Noto Sans Thai', sans-serif; white-space: nowrap;
+}
+
+.promo-page .promo-info-pop-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 20px; background: #faf8f5; border-top: 1px solid #cfe0f2;
+  font: 400 12px/1.5 'Noto Sans Thai', sans-serif; color: #5a7fa6; flex: none;
+}
+
 @media (max-width: 760px) {
   .promo-page .promo-card:only-child { flex-direction: column; }
   .promo-page .promo-card:only-child .promo-card-fan { flex: none; height: 200px; min-height: 0; }
@@ -306,6 +434,16 @@
   .promo-page .promo-container { padding: 1rem .5rem 2rem; }
   .promo-page .promo-preview-stage { transform-origin: top center; }
   .promo-page .promo-printbar { padding: 10px 12px; }
+}
+@media (max-width: 600px) {
+  .promo-page .promo-info-pop-ov { padding: 10px; }
+  .promo-page .promo-info-pop-head { padding: 14px 14px; }
+  .promo-page .promo-info-pop-head-l .promo-info-art-prod { width: 46px; height: 37px; }
+  .promo-page .promo-info-pop-title { font-size: 18px; }
+  .promo-page .promo-info-pop-bar { padding: 9px 14px; }
+  .promo-page .promo-info-pop-list { padding: 6px 8px; }
+  .promo-page .promo-info-pop-foot { padding: 10px 14px; }
+  .promo-page .promo-info-pop-bc { display: none; }
 }
 @media (max-width: 400px) {
   .promo-page .promo-card-fan--info { padding: 12px 10px; }

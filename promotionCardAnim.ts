@@ -410,3 +410,269 @@ export function playPromotionCardOpen(
 
   return cleanup;
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// อนิเมชั่นการ์ดข้อมูลโปรโมชั่น (แบบที่ 32 · Right-Stub Peel Down — ผู้ใช้เลือก 2026-12-03):
+//   1) คูปองใบจริง (.promo-info-ticket) ลอยขึ้นจากตำแหน่งการ์ดที่กดไปกลางจอ (0 → 250ms)
+//   2) ซีกขวา (+ FREE) ฉีกโค้งร่วงลงล่างเหมือนฉีกหางตั๋ว (left top origin · rotate 12°→32° · y +130px)
+//      ขณะที่ซีกซ้ายยกขึ้นเบา ๆ แล้วจางออก (250 → 630ms)
+//   3) Popup แสดงรายการสินค้าที่ร่วมรายการคลี่ลงมาทับพอดีช่วงปลายการฉีก (ที่ 460ms)
+// ใช้ Web Animations API ล้วน (ไม่มี setTimeout/setInterval) และเคารพ prefers-reduced-motion
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const INFO_TEAR_TIMING = {
+  liftMs: 250,
+  peelMs: 380,
+  revealOffsetMs: 210,
+  popupEnterMs: 340,
+  popupExitMs: 210,
+  rowStaggerMs: 22,
+  maxRowStagger: 13,
+  backdropMs: 220,
+} as const;
+
+export interface InfoTicketOrigin {
+  rect: { left: number; top: number; width: number; height: number };
+  rightWidth: number;
+  leftClone: HTMLElement;
+  rightClone: HTMLElement;
+  sourceTicket: HTMLElement;
+}
+
+function canUseWaapi(): boolean {
+  return typeof window !== 'undefined' && typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+}
+
+/** จับพิกัดและโคลนสองซีกของคูปองบนการ์ดข้อมูลก่อนเล่นอนิเมชั่นฉีก (คืน null เมื่อลดการเคลื่อนไหวหรือไม่มี WAAPI) */
+export function captureInfoTicketOrigin(container: HTMLElement, promoId: number): InfoTicketOrigin | null {
+  if (!canUseWaapi() || prefersReducedMotion()) return null;
+  if (!container || typeof container.querySelector !== 'function') return null;
+
+  const card = container.querySelector<HTMLElement>(`[data-promo-card="${promoId}"]`);
+  if (!card || !card.classList.contains('promo-card--info')) return null;
+
+  const ticket = card.querySelector<HTMLElement>('.promo-info-ticket');
+  const leftSrc = ticket?.querySelector<HTMLElement>('.promo-info-left');
+  const rightSrc = ticket?.querySelector<HTMLElement>('.promo-info-right');
+  if (!ticket || !leftSrc || !rightSrc) return null;
+
+  const r = ticket.getBoundingClientRect();
+  const rr = rightSrc.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return null;
+
+  const leftClone = leftSrc.cloneNode(true) as HTMLElement;
+  const rightClone = rightSrc.cloneNode(true) as HTMLElement;
+  leftClone.classList.add('promo-tear-half-l');
+  rightClone.classList.add('promo-tear-half-r');
+  rightClone.style.width = `${Math.round(rr.width || 112)}px`;
+
+  return {
+    rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+    rightWidth: Math.round(rr.width || 112),
+    leftClone,
+    rightClone,
+    sourceTicket: ticket,
+  };
+}
+
+/** เล่นอนิเมชั่นลอยคูปอง + ฉีกหางขวาโค้งร่วงลงล่าง (แบบที่ 32) แล้วเรียก onReveal เพื่อเปิด Popup */
+export function playInfoTicketTear(
+  stage: HTMLElement,
+  origin: InfoTicketOrigin,
+  onReveal: () => void,
+): () => void {
+  const animations: Animation[] = [];
+  let cancelled = false;
+  let revealed = false;
+
+  const track = (anim: Animation | undefined | null): Animation | null => {
+    if (anim) animations.push(anim);
+    return anim ?? null;
+  };
+
+  const revealOnce = () => {
+    if (cancelled || revealed) return;
+    revealed = true;
+    onReveal();
+  };
+
+  const cleanup = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const anim of animations) {
+      try { anim.cancel(); } catch { /* ignore */ }
+    }
+    stage.replaceChildren();
+    if (!revealed) {
+      origin.sourceTicket.classList.remove('is-lifted');
+    }
+  };
+
+  stage.replaceChildren();
+  origin.sourceTicket.classList.add('is-lifted');
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'promo-tear-backdrop';
+
+  const rig = document.createElement('div');
+  rig.className = 'promo-tear-rig';
+  rig.style.left = `${origin.rect.left}px`;
+  rig.style.top = `${origin.rect.top}px`;
+  rig.style.width = `${origin.rect.width}px`;
+  rig.style.height = `${origin.rect.height}px`;
+  rig.appendChild(origin.leftClone);
+  rig.appendChild(origin.rightClone);
+
+  stage.appendChild(backdrop);
+  stage.appendChild(rig);
+
+  const curCx = origin.rect.left + origin.rect.width / 2;
+  const curCy = origin.rect.top + origin.rect.height / 2;
+  const liftDx = Math.round(window.innerWidth / 2 - curCx);
+  const liftDy = Math.round(window.innerHeight / 2 - curCy);
+  const liftScale = window.innerWidth > 640 ? 1.08 : 1.02;
+
+  track(backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: INFO_TEAR_TIMING.backdropMs,
+    easing: 'ease-out',
+    fill: 'forwards',
+  }));
+
+  const liftAnim = track(rig.animate([
+    { transform: 'translate(0px, 0px) scale(1)' },
+    { transform: `translate(${liftDx}px, ${liftDy}px) scale(${liftScale})` },
+  ], {
+    duration: INFO_TEAR_TIMING.liftMs,
+    easing: 'cubic-bezier(0.2, 1.08, 0.32, 1)',
+    fill: 'forwards',
+  }));
+
+  if (!liftAnim) {
+    cleanup();
+    onReveal();
+    return () => {};
+  }
+
+  void liftAnim.finished.then(() => {
+    if (cancelled) return;
+    origin.rightClone.style.transformOrigin = 'left top';
+
+    const leftPeel = track(origin.leftClone.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: 'translate(0px, -14px) scale(1.03)', opacity: 1, offset: 0.5 },
+      { transform: 'translate(0px, -30px) scale(0.96)', opacity: 0 },
+    ], {
+      duration: INFO_TEAR_TIMING.peelMs,
+      easing: 'ease-out',
+      fill: 'forwards',
+    }));
+
+    const rightPeel = track(origin.rightClone.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg)', opacity: 1 },
+      { transform: 'translate(18px, 26px) rotate(12deg)', opacity: 1, offset: 0.42 },
+      { transform: 'translate(48px, 130px) rotate(32deg)', opacity: 0 },
+    ], {
+      duration: INFO_TEAR_TIMING.peelMs,
+      easing: 'cubic-bezier(0.32, 0.08, 0.6, 1)',
+      fill: 'forwards',
+    }));
+
+    // เปิด Popup ช่วงปลายการฉีกโดยใช้ WAAPI ล้วน (ไม่ใช้ setTimeout)
+    const triggerAnim = track(stage.animate([{ opacity: 1 }, { opacity: 1 }], {
+      duration: INFO_TEAR_TIMING.revealOffsetMs,
+    }));
+    if (triggerAnim) {
+      void triggerAnim.finished.then(() => revealOnce()).catch(() => {});
+    } else {
+      revealOnce();
+    }
+
+    const doneList = [leftPeel?.finished, rightPeel?.finished].filter(Boolean) as Promise<unknown>[];
+    void Promise.allSettled(doneList).then(() => {
+      if (cancelled) return;
+      revealOnce();
+      stage.replaceChildren();
+    });
+  }).catch(() => {});
+
+  return cleanup;
+}
+
+/** อนิเมชั่นเปิด Popup รายการสินค้าร่วมรายการ (แบบที่ 32: คลี่ลงจากด้านบน + ทยอยลอยแถวแรก ๆ) */
+export function playInfoPopupEnter(overlay: HTMLElement, box: HTMLElement, fromTear: boolean): () => void {
+  if (!canUseWaapi() || prefersReducedMotion()) return () => {};
+  const animations: Animation[] = [];
+  const track = (anim: Animation | undefined | null) => { if (anim) animations.push(anim); };
+
+  if (!fromTear) {
+    track(overlay.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: INFO_TEAR_TIMING.backdropMs,
+      easing: 'ease-out',
+    }));
+  }
+
+  box.style.transformOrigin = 'top center';
+  track(box.animate([
+    { opacity: 0, transform: 'translateY(-20px) scaleY(0.84)' },
+    { opacity: 1, transform: 'translateY(0px) scaleY(1)' },
+  ], {
+    duration: INFO_TEAR_TIMING.popupEnterMs,
+    easing: 'cubic-bezier(0.22, 0.95, 0.36, 1)',
+  }));
+
+  const rows = box.querySelectorAll<HTMLElement>('.promo-info-pop-row');
+  const limit = Math.min(rows.length, INFO_TEAR_TIMING.maxRowStagger);
+  for (let i = 0; i < limit; i++) {
+    track(rows[i].animate([
+      { opacity: 0, transform: 'translateY(9px)' },
+      { opacity: 1, transform: 'translateY(0px)' },
+    ], {
+      duration: 280,
+      delay: 60 + i * INFO_TEAR_TIMING.rowStaggerMs,
+      easing: 'cubic-bezier(0.22, 0.9, 0.36, 1)',
+      fill: 'backwards',
+    }));
+  }
+
+  return () => {
+    for (const anim of animations) {
+      try { anim.cancel(); } catch { /* ignore */ }
+    }
+  };
+}
+
+/** อนิเมชั่นปิด Popup รายการสินค้าร่วมรายการ แล้วเรียก onDone เมื่อจบ */
+export function playInfoPopupExit(overlay: HTMLElement, box: HTMLElement, onDone: () => void): () => void {
+  if (!canUseWaapi() || prefersReducedMotion()) {
+    onDone();
+    return () => {};
+  }
+
+  let finished = false;
+  const finishOnce = () => {
+    if (finished) return;
+    finished = true;
+    onDone();
+  };
+
+  const ovAnim = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: INFO_TEAR_TIMING.popupExitMs,
+    easing: 'ease-in',
+    fill: 'forwards',
+  });
+  const boxAnim = box.animate([
+    { opacity: 1, transform: 'scale(1) translateY(0px)' },
+    { opacity: 0, transform: 'scale(0.94) translateY(10px)' },
+  ], {
+    duration: INFO_TEAR_TIMING.popupExitMs,
+    easing: 'ease-in',
+    fill: 'forwards',
+  });
+
+  void Promise.allSettled([ovAnim.finished, boxAnim.finished]).then(() => finishOnce());
+
+  return () => {
+    try { ovAnim.cancel(); } catch { /* ignore */ }
+    try { boxAnim.cancel(); } catch { /* ignore */ }
+  };
+}

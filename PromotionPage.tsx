@@ -21,9 +21,11 @@ import {
   type PromotionCart, type PromotionItem,
 } from './promotionRows';
 import {
-  BackIcon, CalendarIcon, PromotionCard, PromotionInfoCard, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
+  BackIcon, CalendarIcon, PromotionCard, PromotionInfoCard, PromotionInfoPopup, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
 } from './PromotionCards';
-import { capturePromotionCardOrigin, playPromotionCardOpen, type CardOpenOrigin } from './promotionCardAnim';
+import {
+  captureInfoTicketOrigin, capturePromotionCardOrigin, playInfoTicketTear, playPromotionCardOpen, type CardOpenOrigin,
+} from './promotionCardAnim';
 import './PromotionPage.css';
 
 const CART_STORAGE_KEY = 'promotionCartItems';
@@ -68,15 +70,21 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   // ชั้น 2: โปรที่กดเข้าไปอยู่ (null = หน้าการ์ด) + คำค้นภายในโปรนั้น (แยกจากช่องค้นหาหน้าการ์ด)
   const [openId, setOpenId] = useState<number | null>(null);
   const [itemQuery, setItemQuery] = useState('');
+  // Popup ดูรายการสินค้าร่วมรายการของการ์ดข้อมูล (กดการ์ดข้อมูล → ลอยฉีกคูปองแบบที่ 32 → เปิด Popup — ไม่เข้าหน้าพิมพ์ป้าย)
+  const [infoPopup, setInfoPopup] = useState<{ id: number; fromTear: boolean } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const fxLayerRef = useRef<HTMLDivElement>(null);
+  const infoFxRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const savedScroll = useRef(0);
   const lastOpened = useRef<number | null>(null);
+  const lastInfoCardRef = useRef<number | null>(null);
   const pendingAnimRef = useRef<CardOpenOrigin | null>(null);
   const cancelAnimRef = useRef<(() => void) | null>(null);
+  const cancelInfoAnimRef = useRef<(() => void) | null>(null);
+  const liftedTicketRef = useRef<HTMLElement | null>(null);
   // handler ของไทล์ต้องคงที่ (ไทล์เป็น memo) — พิมพ์ทีละใบอ่านจำนวนป้ายล่าสุดจาก ref ไม่ผูกกับ state โดยตรง
   const cartRef = useRef(cart);
 
@@ -155,8 +163,9 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   const hasUnread = promotion.unread > 0 || summary.fresh > 0;
 
   // ชั้น 2: โปรที่เปิดอยู่ (ถ้าโปรหายไป เช่น ข้ามเที่ยงคืน/ซ่อนแถวไร้ราคาจนไม่เหลือแถว → กลับหน้าการ์ดเอง)
-  // การ์ดข้อมูล (infoOnly) เปิดเข้าไปไม่ได้ — ถ้าโปรที่เปิดอยู่กลายเป็นชุดนี้ตอนข้อมูลโหลดใหม่ ก็กลับหน้าการ์ดเอง
+  // การ์ดข้อมูล (infoOnly) เปิดเข้าไปหน้าพิมพ์ป้ายไม่ได้ — ถ้าโปรที่เปิดอยู่กลายเป็นชุดนี้ตอนข้อมูลโหลดใหม่ ก็กลับหน้าการ์ดเอง
   const openGroup = useMemo(() => (openId != null ? baseGroups.find(group => group.id === openId && !group.infoOnly) ?? null : null), [baseGroups, openId]);
+  const infoGroup = useMemo(() => (infoPopup != null ? baseGroups.find(group => group.id === infoPopup.id && group.infoOnly) ?? null : null), [baseGroups, infoPopup]);
   const detailRows = useMemo(
     () => (openGroup ? openGroup.rows.filter(row => matchesQuery(row, itemQuery)) : []),
     [openGroup, itemQuery],
@@ -166,6 +175,21 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   useEffect(() => {
     if (openId != null && items && loadState === 'ready' && !openGroup) { setOpenId(null); setItemQuery(''); }
   }, [openId, items, loadState, openGroup]);
+
+  useEffect(() => {
+    if (infoPopup != null && items && loadState === 'ready' && !infoGroup) {
+      liftedTicketRef.current?.classList.remove('is-lifted');
+      liftedTicketRef.current = null;
+      setInfoPopup(null);
+    }
+  }, [infoPopup, items, loadState, infoGroup]);
+
+  useEffect(() => () => {
+    cancelInfoAnimRef.current?.();
+    cancelInfoAnimRef.current = null;
+    liftedTicketRef.current?.classList.remove('is-lifted');
+    liftedTicketRef.current = null;
+  }, []);
 
   // เข้า/ออกจากโปร: คงแถบ .hero-header ไว้บนจอเสมอ (ไม่เลื่อนตัดหัวหน้าออกจนภาพกระตุกตอนอนิเมชั่นเริ่ม)
   // เฉพาะกรณีเลื่อนลงมาไกลเกินหัวเนื้อหาจึงเลื่อนกลับ top: 0 · ออกแล้วกลับตำแหน่งเดิมและโฟกัสการ์ดใบเดิม
@@ -203,6 +227,11 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, [itemQuery, showUnpriced]);
 
   const openPromotion = useCallback((id: number) => {
+    cancelInfoAnimRef.current?.();
+    cancelInfoAnimRef.current = null;
+    liftedTicketRef.current?.classList.remove('is-lifted');
+    liftedTicketRef.current = null;
+    setInfoPopup(null);
     savedScroll.current = window.scrollY;
     lastOpened.current = id;
     pendingAnimRef.current = containerRef.current ? capturePromotionCardOrigin(containerRef.current, id) : null;
@@ -216,6 +245,36 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     pendingAnimRef.current = null;
     setItemQuery('');
     setOpenId(null);
+  }, []);
+
+  const openInfoPopup = useCallback((id: number) => {
+    cancelInfoAnimRef.current?.();
+    cancelInfoAnimRef.current = null;
+    liftedTicketRef.current?.classList.remove('is-lifted');
+    liftedTicketRef.current = null;
+    lastInfoCardRef.current = id;
+
+    const origin = containerRef.current ? captureInfoTicketOrigin(containerRef.current, id) : null;
+    if (origin && infoFxRef.current) {
+      liftedTicketRef.current = origin.sourceTicket;
+      cancelInfoAnimRef.current = playInfoTicketTear(infoFxRef.current, origin, () => {
+        setInfoPopup({ id, fromTear: true });
+      });
+    } else {
+      setInfoPopup({ id, fromTear: false });
+    }
+  }, []);
+
+  const closeInfoPopup = useCallback(() => {
+    cancelInfoAnimRef.current?.();
+    cancelInfoAnimRef.current = null;
+    liftedTicketRef.current?.classList.remove('is-lifted');
+    liftedTicketRef.current = null;
+    setInfoPopup(null);
+    if (lastInfoCardRef.current !== null) {
+      document.querySelector<HTMLElement>(`[data-promo-card="${lastInfoCardRef.current}"]`)?.focus({ preventScroll: true });
+      lastInfoCardRef.current = null;
+    }
   }, []);
 
   const toggleSelected = useCallback((key: string) => {
@@ -394,6 +453,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
           {cards.map(group => group.infoOnly ? (
             <PromotionInfoCard
               key={group.id} group={group} today={today} matchCount={matchedRows ? matchedRows.get(group.id) ?? 0 : null}
+              onViewItems={openInfoPopup}
             />
           ) : (
             <PromotionCard
@@ -474,6 +534,14 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
           </>
         )}
       </div>
+
+      <div className="promo-tear-stage" ref={infoFxRef} aria-hidden="true" />
+
+      {infoGroup && (
+        <PromotionInfoPopup
+          group={infoGroup} today={today} fromTear={infoPopup?.fromTear ?? false} onClose={closeInfoPopup}
+        />
+      )}
 
       {preview && (
         <div className="modal-overlay promo-modal" role="dialog" aria-modal="true" aria-label="ตัวอย่างป้ายโปรโมชั่น">

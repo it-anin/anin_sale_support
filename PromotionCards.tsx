@@ -5,11 +5,13 @@
  * ไฟล์นี้เป็นเพียงส่วนแสดงผล (ไม่มี state ของหน้า ไม่แตะ Supabase) — state/โหลดข้อมูล/พิมพ์อยู่ที่ PromotionPage.tsx
  * ตัวป้ายที่เห็นคือ markup เดียวกับที่พิมพ์ (labelHtmlFor → promotionLabel.ts) จึงไม่มีทางเห็นไม่ตรงกับที่พิมพ์
  */
-import { memo, useMemo, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { SearchIcon } from './SearchIcon';
+import { playInfoPopupEnter, playInfoPopupExit } from './promotionCardAnim';
 import { labelHtmlFor } from './promotionPrint';
 import {
   LABELS_PER_SHEET, MAX_LABELS_PER_ROW, canPrint, daysLeft, describeDaysLeft, describeFacts, fanSlots, formatPromoRange,
-  itemWarnings, promotionKey, wizardName,
+  itemWarnings, matchesQuery, promotionKey, wizardName,
   type CartSummary, type PromotionGroup, type PromotionItem,
 } from './promotionRows';
 
@@ -124,6 +126,8 @@ interface InfoCardProps {
   today: string;
   /** จำนวนแถวที่ตรงคำค้นของโปรนี้ (null = ไม่ได้ค้นอยู่) */
   matchCount: number | null;
+  /** กดที่การ์ดเพื่อฉีกคูปอง (แบบที่ 32) แล้วเปิด Popup ดูรายการสินค้าที่ร่วมรายการ (ไม่เข้าหน้าพิมพ์ป้าย) */
+  onViewItems: (id: number) => void;
 }
 
 /** ภาพสินค้าทั่วไปในร้านยา (กล่องอาหารเสริม + ขวดวิตามิน) สำหรับการ์ดข้อมูลโปรโมชั่นแบบที่ 5 */
@@ -179,21 +183,23 @@ function renderInfoCondition(condition: string): ReactNode {
 }
 
 /**
- * การ์ดของโปรที่เป็น "ข้อมูลอย่างเดียว" (isInfoOnly — ตอนนี้ = ชุด 11/1/1 "ลดเฉพาะ x บาทแรก" และ 11/2/1 "ทุกๆ x บาท") — ผู้ใช้สั่ง 2026-12-03:
- * ให้การ์ดยังโชว์เป็นข้อมูล แต่กดเข้าไปพิมพ์ป้ายไม่ได้ · ภาพหัวการ์ดใช้ดีไซน์ "แบบที่ 5 · Ticket Stub & Gift Coupon" (ผู้ใช้เลือก 2026-12-03):
- * คูปองฉีกครึ่งแสดงภาพสินค้าทั่วไป + เงื่อนไขจริงจาก group.condition | ของแถม + ตรา "+ FREE"
- * ⚠️ ห้ามมี role="button" / tabIndex / onClick / onKeyDown / onOpen และห้ามวาดพัดป้าย (labelHtmlFor) ในการ์ดนี้ —
- *    การ์ดต้องกดไม่ได้จริง (ไม่ใช่แค่ดูจาง) และการวาดป้ายจริงจะชวนให้เข้าใจว่าพิมพ์ได้ · มีเทสสัญญาไฟล์ใน promotionPage.test.mjs กันไว้
+ * การ์ดของโปรที่เป็น "ข้อมูลอย่างเดียว" (isInfoOnly — ตอนนี้ = ชุด 11/1/1 "ลดเฉพาะ x บาทแรก" และ 11/2/1 "ทุกๆ x บาท"):
+ * ไม่พิมพ์ป้ายและไม่เข้าหน้าเลือกป้าย (ไม่มี onOpen / labelHtmlFor / LabelThumb) แต่ผู้ใช้สั่ง (2026-12-03) ให้กดเพื่อฉีกคูปอง (แบบที่ 32)
+ * แล้วเปิด Popup ดูรายการสินค้าร่วมรายการได้ · ภาพหัวการ์ดใช้ "แบบที่ 5 · Ticket Stub & Gift Coupon"
  */
-export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
+export function PromotionInfoCard({ group, today, matchCount, onViewItems }: InfoCardProps) {
   const title = groupTitle(group);
   const kind = group.wizardId != null ? wizardName(group.wizardId) : '';
   const remaining = daysLeft(group.endDate, today);
   const left = describeDaysLeft(remaining);
   const soon = remaining !== null && remaining <= 2;
+  const view = () => onViewItems(group.id);
 
   return (
-    <article className="promo-card promo-card--info" data-promo-card={group.id}>
+    <article
+      className="promo-card promo-card--info" role="button" tabIndex={0} data-promo-card={group.id}
+      aria-label={`ดูรายการสินค้าที่ร่วมรายการ ${title}`} onClick={view} onKeyDown={event => activateOnKey(event, view)}
+    >
       <div className="promo-card-fan promo-card-fan--info" aria-hidden="true">
         <div className="promo-info-ticket">
           <span className="promo-info-notch promo-info-notch--t" />
@@ -231,10 +237,188 @@ export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
           <span className="promo-card-count">
             <b>{(matchCount ?? group.rows.length).toLocaleString()}</b>{matchCount !== null ? 'สินค้าที่ตรงคำค้น' : 'สินค้าร่วมรายการ'}
           </span>
+          <span className="promo-card-view">ดูรายการสินค้า <ArrowIcon /></span>
           <span className="promo-pill promo-pill--info" title={INFO_ONLY_EXPLAIN}>ตรวจสอบโปรโมชั่นจากไฟล์ประกาศอีกครั้ง</span>
         </div>
       </div>
     </article>
+  );
+}
+
+// ───────────────────────── Popup รายการสินค้าร่วมรายการ (แบบที่ 32) ─────────────────────────
+
+interface InfoPopupProps {
+  group: PromotionGroup;
+  today: string;
+  /** เปิดต่อจากอนิเมชั่นฉีกคูปองหรือไม่ (true = พื้นหลังมืดรออยู่แล้ว ไม่ต้องเฟดซ้ำ) */
+  fromTear: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Popup แสดงรายการสินค้าที่ร่วมรายการของการ์ดข้อมูล (ผู้ใช้เลือกแบบที่ 32 · 2026-12-03):
+ *   • หัวลายจุดสีฟ้าพร้อมภาพสินค้า · ชื่อโปร · บรรทัดใหม่ "สินค้าที่ร่วมรายการ" · เงื่อนไขและช่วงวัน
+ *   • ไม่แสดง Badge "+ FREE" ด้านบนเพื่อกันสับสน · ไม่แสดงราคาสินค้า (ทั้งตัวเลขและข้อความ) · ไม่มีปุ่มพิมพ์ป้าย
+ *   • ค้นหาในรายการได้ด้วย matchesQuery และคลิกแถวเพื่อคัดลอก SKU ได้ทันที
+ */
+export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopupProps) {
+  const [popQuery, setPopQuery] = useState('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const closingRef = useRef(false);
+  const backdropDownRef = useRef(false);
+  const exitCancelRef = useRef<(() => void) | null>(null);
+
+  const title = groupTitle(group);
+  const remaining = daysLeft(group.endDate, today);
+  const left = describeDaysLeft(remaining);
+  const soon = remaining !== null && remaining <= 2;
+
+  const filtered = useMemo(
+    () => (popQuery.trim() ? group.rows.filter(row => matchesQuery(row, popQuery)) : group.rows),
+    [group.rows, popQuery],
+  );
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    if (overlayRef.current && boxRef.current) {
+      exitCancelRef.current = playInfoPopupExit(overlayRef.current, boxRef.current, onClose);
+    } else {
+      onClose();
+    }
+  }, [onClose]);
+
+  useLayoutEffect(() => {
+    closeBtnRef.current?.focus({ preventScroll: true });
+    if (!overlayRef.current || !boxRef.current) return;
+    const cancelEnter = playInfoPopupEnter(overlayRef.current, boxRef.current, fromTear);
+    return () => {
+      cancelEnter();
+      exitCancelRef.current?.();
+    };
+  }, [fromTear]);
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        requestClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [requestClose]);
+
+  const copyRowSku = (row: PromotionItem) => {
+    const key = promotionKey(row);
+    setCopiedKey(key);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(row.sku).catch(() => {});
+    }
+  };
+
+  return (
+    <div
+      ref={overlayRef}
+      className="promo-info-pop-ov"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`สินค้าที่ร่วมรายการ ${title}`}
+      onMouseDown={event => { backdropDownRef.current = event.target === event.currentTarget; }}
+      onClick={event => {
+        if (backdropDownRef.current && event.target === event.currentTarget) requestClose();
+        backdropDownRef.current = false;
+      }}
+    >
+      <div ref={boxRef} className="promo-info-pop">
+        <div className="promo-info-pop-head">
+          <div className="promo-info-pop-head-l">
+            <InfoProductsArt />
+            <div className="promo-info-pop-head-text">
+              <h2 className="promo-info-pop-title">{title}</h2>
+              <div className="promo-info-pop-subtitle">สินค้าที่ร่วมรายการ</div>
+              <div className="promo-info-pop-meta">
+                {group.condition && <span className="promo-info-pop-cond">{group.condition}</span>}
+                <span className="promo-info-pop-range"><CalendarIcon /> {formatPromoRange(group.begDate, group.endDate)}</span>
+                {left && <span className={`promo-pill${soon ? ' promo-pill--soon' : ''}`}>{left}</span>}
+              </div>
+            </div>
+          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="promo-info-pop-close"
+            onClick={requestClose}
+            aria-label="ปิด"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="promo-info-pop-bar">
+          <div className="promo-info-pop-search">
+            <span className="promo-info-pop-search-ic" aria-hidden="true"><SearchIcon /></span>
+            <input
+              type="search"
+              className="promo-info-pop-input"
+              placeholder="ค้นหาชื่อสินค้า, SKU หรือบาร์โค้ด..."
+              value={popQuery}
+              onChange={event => setPopQuery(event.target.value)}
+              aria-label="ค้นหาสินค้าที่ร่วมรายการ"
+            />
+          </div>
+          <span className="promo-info-pop-count">
+            {filtered.length === group.rows.length
+              ? `${filtered.length.toLocaleString()} รายการ`
+              : `${filtered.length.toLocaleString()} / ${group.rows.length.toLocaleString()} รายการ`}
+          </span>
+        </div>
+
+        <div className="promo-info-pop-list">
+          {filtered.length === 0 ? (
+            <div className="promo-info-pop-empty">ไม่พบสินค้าที่ตรงกับคำค้น</div>
+          ) : (
+            filtered.map((row, index) => {
+              const key = promotionKey(row);
+              const copied = copiedKey === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`promo-info-pop-row${copied ? ' is-copied' : ''}`}
+                  onClick={() => copyRowSku(row)}
+                  title="คลิกเพื่อคัดลอก SKU"
+                >
+                  <span className="promo-info-pop-idx">{index + 1}</span>
+                  <span className="promo-info-pop-main">
+                    <span className="promo-info-pop-name">{row.item_name ?? row.sku}</span>
+                    <span className="promo-info-pop-sub">
+                      <span className="promo-info-pop-sku">{row.sku}</span>
+                      {row.unit && <span className="promo-info-pop-unit">{row.unit}</span>}
+                      {row.barcode && <span className="promo-info-pop-bc">{row.barcode}</span>}
+                    </span>
+                  </span>
+                  {copied && <span className="promo-info-pop-copied">คัดลอก SKU แล้ว ✓</span>}
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div className="promo-info-pop-foot">
+          <span>ตรวจสอบโปรโมชั่นจากไฟล์ประกาศอีกครั้ง · คลิกที่แถวเพื่อคัดลอก SKU</span>
+          <button type="button" className="promo-btn promo-btn--primary" onClick={requestClose}>ปิด</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
