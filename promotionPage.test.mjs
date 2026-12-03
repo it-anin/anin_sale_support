@@ -87,17 +87,20 @@ test('การ์ดโปร: บรรทัดเงื่อนไข (grou
   assert.match(css, /\.promo-page \.promo-card-cond\s*\{/);
 });
 
-// ── การ์ดข้อมูลอย่างเดียว (ชุด 11/1/1 · 11/2/1 — ผู้ใช้สั่ง 2026-12-03: โชว์เป็นข้อมูล กดเข้าไปพิมพ์ป้ายไม่ได้) ──
+// ── การ์ดข้อมูลอย่างเดียว + Popup รายการสินค้าร่วมรายการ (แบบที่ 32 — ผู้ใช้สั่ง 2026-12-03) ──
 const stripComments = source => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
-test('การ์ดข้อมูล (PromotionInfoCard): กดไม่ได้จริง — ไม่มี role/tabIndex/onClick/onKeyDown/onOpen/ปุ่ม และไม่วาดป้ายจริง (labelHtmlFor/LabelThumb)', () => {
+test('การ์ดข้อมูล (PromotionInfoCard): กดเปิด Popup ดูรายการสินค้าได้ (onViewItems) แต่ไม่เข้าหน้าพิมพ์ป้ายและไม่วาดป้ายจริง (labelHtmlFor/LabelThumb)', () => {
   const match = cardsSource.match(/export function PromotionInfoCard[\s\S]*?\n}\n/);
   assert.ok(match, 'ต้องมี PromotionInfoCard');
   const code = stripComments(match[0]);
-  assert.doesNotMatch(code, /role=|tabIndex|onClick|onKeyDown|onOpen|activateOnKey|labelHtmlFor|LabelThumb|<button|<a /);
+  assert.match(code, /onViewItems\(group\.id\)/, 'ต้องเรียก onViewItems เพื่อเปิด Popup รายการสินค้า');
+  assert.match(code, /role="button"\s+tabIndex=\{0\}/, 'ต้องเปิดด้วยคีย์บอร์ดได้');
+  assert.match(code, /activateOnKey/);
+  assert.doesNotMatch(code, /onOpen|openPromotion|labelHtmlFor|LabelThumb|<button|<a /);
   assert.match(code, /className="promo-card promo-card--info"/);
   assert.match(code, /data-promo-card=\{group\.id\}/);
-  assert.match(code, /ไม่พิมพ์ป้าย/, 'ต้องบอกผู้ใช้ว่าไม่มีป้ายให้พิมพ์');
+  assert.match(code, /ไม่ต้องพิมพ์ป้าย|ไม่พิมพ์ป้าย/, 'ต้องบอกผู้ใช้ว่าไม่มีป้ายให้พิมพ์');
   // tooltip ใช้ร่วมกันทั้งชุด 11/1/1 ("ลดเฉพาะ x บาทแรก") และ 11/2/1 ("ทุกๆ x บาท") — ห้ามเจาะจงแค่ชื่อชุดเดียว
   const explain = cardsSource.match(/export const INFO_ONLY_EXPLAIN = '([^']+)'/);
   assert.ok(explain, 'ต้องมี INFO_ONLY_EXPLAIN');
@@ -106,17 +109,20 @@ test('การ์ดข้อมูล (PromotionInfoCard): กดไม่ไ�
   assert.match(cardsSource, /className="promo-card" role="button" tabIndex=\{0\}/);
 });
 
-test('หน้า Promotion: โปรชุดการ์ดข้อมูลใช้ PromotionInfoCard (ไม่ส่ง onOpen) · เปิดเข้าไปไม่ได้ (openGroup ตัด infoOnly) · ตัดแถวชุดนี้ออกจากตะกร้าเก่า', () => {
+test('หน้า Promotion: โปรชุดการ์ดข้อมูลใช้ PromotionInfoCard (ส่ง onViewItems ไม่ส่ง onOpen) · ไม่เข้าหน้าพิมพ์ป้าย (openGroup ตัด infoOnly) · ตัดแถวชุดนี้ออกจากตะกร้าเก่า', () => {
   const code = stripComments(pageSource);
   assert.match(code, /group\.infoOnly \? \(\s*<PromotionInfoCard/);
   const use = code.match(/<PromotionInfoCard[\s\S]*?\/>/);
   assert.ok(use, 'ต้องใช้ PromotionInfoCard');
+  assert.match(use[0], /onViewItems=\{openInfoPopup\}/);
   assert.doesNotMatch(use[0], /onOpen|openPromotion|selection|generateBarcode/);
   assert.match(code, /group\.id === openId && !group\.infoOnly/);
+  assert.match(code, /group\.id === infoPopup\.id && group\.infoOnly/);
   assert.match(code, /isInRange\(item, today\) && !isInfoOnly\(item\)/);
+  assert.match(code, /<PromotionInfoPopup/);
 });
 
-test('CSS การ์ดข้อมูล: ไม่เป็นปุ่ม (cursor: default) · ไม่ยกตัว/เปลี่ยนสีตอนชี้ · ใช้ความจำเพาะที่ชนะกฎ :only-child / media ของการ์ดปกติ', () => {
+test('CSS การ์ดข้อมูลและ Popup: กดได้ (cursor: pointer) · ยกตัวตอนชี้ · :only-child ยังคงแนวตั้ง · มีกฎชั้นฉีกคูปองและ Popup ครบ', () => {
   const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = selector => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -124,10 +130,13 @@ test('CSS การ์ดข้อมูล: ไม่เป็นปุ่ม (
     assert.ok(match, `ไม่พบกฎ ${selector}`);
     return match[1];
   };
-  assert.match(rule('.promo-page .promo-card.promo-card--info'), /cursor:\s*default/);
-  assert.match(rule('.promo-page .promo-card.promo-card--info:hover'), /transform:\s*none/);
+  assert.match(rule('.promo-page .promo-card.promo-card--info'), /cursor:\s*pointer/);
+  assert.match(rule('.promo-page .promo-card.promo-card--info:hover'), /transform:\s*translateY\(-4px\)/);
   assert.match(rule('.promo-page .promo-card.promo-card--info:only-child'), /flex-direction:\s*column/);
   assert.match(rule('.promo-page .promo-card-fan--info'), /display:\s*flex/);
+  assert.match(rule('.promo-page .promo-info-ticket.is-lifted'), /opacity:\s*0/);
+  assert.match(rule('.promo-page .promo-tear-stage'), /position:\s*fixed/);
+  assert.match(rule('.promo-page .promo-info-pop'), /max-width:\s*680px/);
 });
 
 test('ภาพหัวการ์ดข้อมูล (แบบที่ 5 · Ticket Stub & Gift Coupon): แสดงภาพสินค้าทั่วไป + เงื่อนไขจริง + ตรา "+ FREE" โดยไม่ใช้ dangerouslySetInnerHTML', () => {
@@ -145,6 +154,25 @@ test('ภาพหัวการ์ดข้อมูล (แบบที่ 5 
   assert.match(css, /\.promo-page \.promo-info-stamp\s*\{/);
 });
 
+test('Popup สินค้าร่วมรายการ (PromotionInfoPopup · แบบที่ 32): มีบรรทัด "สินค้าที่ร่วมรายการ" ต่อจากชื่อโปร · ไม่มี Badge + FREE · ไม่แสดงราคาสินค้า · ไม่มีปุ่มพิมพ์', () => {
+  const match = cardsSource.match(/export function PromotionInfoPopup[\s\S]*?\n}\n/);
+  assert.ok(match, 'ต้องมี PromotionInfoPopup');
+  const code = stripComments(match[0]);
+  assert.match(code, /role="dialog"/);
+  assert.match(code, /aria-modal="true"/);
+  assert.match(
+    code,
+    /<h2 className="promo-info-pop-title">\{title\}<\/h2>\s*<div className="promo-info-pop-subtitle">สินค้าที่ร่วมรายการ<\/div>/,
+    'ต้องมีบรรทัดใหม่ "สินค้าที่ร่วมรายการ" ต่อจากชื่อโปรทันที',
+  );
+  // ผู้ใช้สั่งเอา Badge "+ Free" ด้านบนออกกันสับสน และไม่แสดงราคาของสินค้าทั้งตัวเลขและข้อความ
+  assert.doesNotMatch(code, /\+\s*FREE|promo-info-stamp|InfoGiftArt/i, 'Popup ต้องไม่มี Badge + FREE หรือภาพกล่องของแถมด้านบน');
+  assert.doesNotMatch(code, /row\.price|promo_price|formatMoney|ราคาปกติ|฿/, 'Popup ต้องไม่แสดงราคาสินค้าทั้งตัวเลขและข้อความ');
+  assert.doesNotMatch(code, /labelHtmlFor|LabelThumb|printPromotionLabels|พิมพ์ป้าย/, 'Popup ต้องไม่มีปุ่มพิมพ์ป้าย');
+  assert.match(code, /matchesQuery\(row, popQuery\)/);
+  assert.match(code, /event\.key === 'Escape'/);
+});
+
 // ── อนิเมชั่นกดเข้าการ์ดที่พิมพ์ป้ายได้ (แบบที่ 13 — ลอยขึ้นเหนือการ์ด → ซ้อนรวม 1 ป้าย ค้าง 0.1 วิ → พลิก 3 มิติกระจายทีละใบ) ──
 test('promotionCardAnim.ts: ไม่มี setInterval/setTimeout และไม่แตะ Supabase/เครือข่าย', () => {
   const code = stripComments(animSource);
@@ -152,11 +180,19 @@ test('promotionCardAnim.ts: ไม่มี setInterval/setTimeout และไ�
   assert.ok(!/supabase|fetch\(/.test(code), 'โมดูลอนิเมชั่นต้องไม่ยิงคำขอเครือข่าย');
 });
 
-test('อนิเมชั่นกดการ์ด (แบบที่ 13): จังหวะค้าง 0.1 วิ · staggerDelay คุมเวลารวม · ซ้อน 3 สล็อตแนวตั้งตรงกัน', () => {
-  const { CARD_OPEN_TIMING, staggerDelay, stackPoseForSlot, capturePromotionCardOrigin } = animModule;
+test('อนิเมชั่นกดการ์ด (แบบที่ 13) และฉีกคูปอง (แบบที่ 32): จังหวะเวลาถูกต้องและปลอดภัยเมื่อไม่มี window', () => {
+  const {
+    CARD_OPEN_TIMING, INFO_TEAR_TIMING, staggerDelay, stackPoseForSlot,
+    capturePromotionCardOrigin, captureInfoTicketOrigin,
+  } = animModule;
   assert.equal(CARD_OPEN_TIMING.holdMs, 100, 'เวลาค้างหลังซ้อนรวมเป็น 1 ป้ายต้องเท่ากับ 0.1 วิ (100ms)');
   assert.equal(CARD_OPEN_TIMING.launchMs, CARD_OPEN_TIMING.stackMs + CARD_OPEN_TIMING.holdMs);
   assert.ok(CARD_OPEN_TIMING.liftMs < CARD_OPEN_TIMING.stackMs && CARD_OPEN_TIMING.stackMs < CARD_OPEN_TIMING.launchMs);
+
+  // จังหวะฉีกคูปองแบบที่ 32: ลอย → ฉีกโค้ง → เปิด Popup ก่อนฉีกจบเล็กน้อย
+  assert.ok(INFO_TEAR_TIMING.liftMs > 0);
+  assert.ok(INFO_TEAR_TIMING.revealOffsetMs > 0 && INFO_TEAR_TIMING.revealOffsetMs < INFO_TEAR_TIMING.peelMs);
+  assert.ok(INFO_TEAR_TIMING.popupEnterMs > 0 && INFO_TEAR_TIMING.popupExitMs > 0);
 
   // staggerDelay: ใบแรก 0ms · กลุ่มเล็กใช้ baseStep ตรง ๆ · กลุ่มใหญ่คุมไม่เกิน maxStaggerMs
   assert.equal(staggerDelay(0, 6), 0);
@@ -174,13 +210,17 @@ test('อนิเมชั่นกดการ์ด (แบบที่ 13): 
 
   // สภาพแวดล้อม Node (ไม่มี window/WAAPI): คืน null อย่างปลอดภัยไม่โยน error
   assert.equal(capturePromotionCardOrigin({}, 1), null);
+  assert.equal(captureInfoTicketOrigin({}, 1), null);
 });
 
-test('PromotionPage.tsx + PromotionCards.tsx: เชื่อมอนิเมชั่นเฉพาะการ์ดพิมพ์ป้ายได้ และข้ามการ์ดข้อมูล (.promo-card--info)', () => {
+test('PromotionPage.tsx + PromotionCards.tsx: เชื่อมอนิเมชั่นการ์ดพิมพ์ป้าย (แบบที่ 13) และฉีกคูปองการ์ดข้อมูล (แบบที่ 32) แยกกันชัดเจน', () => {
   const pageCode = stripComments(pageSource);
   assert.match(pageCode, /capturePromotionCardOrigin\(containerRef\.current, id\)/);
   assert.match(pageCode, /playPromotionCardOpen\(containerRef\.current, fxLayerRef\.current, detailRef\.current, origin\)/);
+  assert.match(pageCode, /captureInfoTicketOrigin\(containerRef\.current, id\)/);
+  assert.match(pageCode, /playInfoTicketTear\(infoFxRef\.current, origin/);
   assert.match(pageCode, /className="promo-fx-layer"/);
+  assert.match(pageCode, /className="promo-tear-stage"/);
   assert.match(stripComments(animSource), /promo-card--info/);
   assert.match(stripComments(animSource), /prefers-reduced-motion:\s*reduce/);
   assert.match(stripComments(cardsSource), /className="promo-tile-sheen"/);
