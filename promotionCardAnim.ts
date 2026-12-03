@@ -422,7 +422,7 @@ export function playPromotionCardOpen(
 
 export const INFO_TEAR_TIMING = {
   liftMs: 250,
-  peelMs: 380,
+  peelMs: 500,
   revealOffsetMs: 210,
   popupEnterMs: 340,
   popupExitMs: 210,
