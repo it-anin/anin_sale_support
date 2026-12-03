@@ -206,7 +206,7 @@ export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
                 <div className="promo-info-cond">{renderInfoCondition(group.condition)}</div>
               </div>
             </div>
-            <div className="promo-info-sub">โปรของแถมประจำช่วง · ไม่ต้องพิมพ์ป้าย</div>
+            <div className="promo-info-sub">โปรของแถมประจำช่วง ไม่ต้องพิมพ์ป้ายราคา</div>
           </div>
           <div className="promo-info-right">
             <InfoGiftArt />
