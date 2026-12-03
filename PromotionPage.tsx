@@ -115,7 +115,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, [showUnpriced]);
   useEffect(() => {
     if (!items || loadState !== 'ready') return;
-    // การ์ดข้อมูลไม่มีป้ายให้เลือก — ตัดคีย์ของโปรชุดนี้ที่ค้างในตะกร้าเก่า (เช่นเลือกไว้ตอนที่โปร "ทุกๆ x บาท" ยังพิมพ์ได้)
+    // การ์ดข้อมูลไม่มีป้ายให้เลือก — ตัดคีย์ของโปรชุดนี้ที่ค้างในตะกร้าเก่า (เช่นเลือกไว้ตอนที่โปรชุด 11/1/1 หรือ 11/2/1 ยังพิมพ์ได้)
     const valid = new Set(items.filter(item => isInRange(item, today) && !isInfoOnly(item)).map(promotionKey));
     setCart(previous => pruneCart(previous, valid));
   }, [items, loadState, today]);

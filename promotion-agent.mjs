@@ -14,21 +14,19 @@
  *    promo_text ยังเป็น NULL (ไม่มีแหล่งข้อความโปร) · buy_qty / free_qty / limit_qty เก็บไว้เป็นข้อมูลประกอบ
  *    opt_condition_value / opt_discount_item (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ส่งขึ้นเป็นเลขดิบให้เว็บแปลงเป็นบรรทัด "เงื่อนไข"
  *    บนการ์ดโปร (เช่น "ได้ส่วนลดทุกชิ้น") — เป็นข้อมูลแสดงผลอย่างเดียว ไม่ใช้ตัดสินว่าโปรไหนเข้า/ออก
- *    ⚠️ ข้อยกเว้นเดียวที่ใช้ชุดค่าตัดสินว่าโปรไหนเข้า/ออก (ผู้ใช้สั่งเอง · ทำใน JS หลังดึงข้อมูล ไม่ใช่ใน SQL — SQL ห้ามมีเงื่อนไขจาก OPT* เทส NEVER_A_FILTER กันไว้):
- *      ชุด 11/1/1 ใช้ตัดสินว่า "ไม่ตัด" โปรแถม (isShownGiftPromotion / SHOWN_GIFT_COMBOS · 2026-12-02) · ชุด 11/2/1 ใช้ตัดสินว่า "แสดงเป็นการ์ดข้อมูลอย่างเดียว ไม่มีราคา/ข้อความโปร" (INFO_ONLY_PROMOTION_COMBOS · 2026-12-03)
+ *    ⚠️ ข้อยกเว้นที่ใช้ชุดค่าตัดสินว่าโปรไหนเข้า/ออก (ผู้ใช้สั่งเอง · ทำใน JS หลังดึงข้อมูล ไม่ใช่ใน SQL — SQL ห้ามมีเงื่อนไขจาก OPT* เทส NEVER_A_FILTER กันไว้):
+ *      ชุด 11/1/1 ("ลดเฉพาะ X บาทแรก") และ 11/2/1 ("ทุกๆ X บาท") แสดงเป็นการ์ดข้อมูลอย่างเดียว ไม่มีราคา/ข้อความโปร (INFO_ONLY_PROMOTION_COMBOS · 2026-12-03) · SHOWN_GIFT_COMBOS ปัจจุบันว่าง
  *    condition_amount (PROCONDITIONVALUE.VALUEA — x ของ "ทุกๆ x บาท" / "ลดเฉพาะ X บาทแรก" = ช่อง "มูลค่า" ในหน้าจอ ProMaxx · ผู้ใช้หาตารางเจอ 2026-12-02: โปร 306 = 490, 305 = 65, 294 = 890, 285 = 1490)
  *    อ่านด้วยคำสั่งแยก PROMOTION_CONDITION_SQL และ **ทนต่อ "ยังไม่มีสิทธิ์ SELECT"** (ข้ามจำนวนเงิน ไม่ล้มทั้งรอบซิงค์) — ตารางนี้ต้อง GRANT ให้ web_readonly
  *
  * 🎁 โปรแถม = โปรที่มีของแถม (มีแถวใน PROFREEITEM) ไม่ว่ารูปแบบโปรใด → ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: "ซื้อครบมูลค่า แถมสินค้า" และ "ซื้อ 1 แถม 1")
  *    ผล SSMS ของร้านยืนยันว่า PRORESULTTYPE เป็น 'P' ทุกโปร และ COUNTINGQUANTITY เป็น 1 ทุกโปร (แยกอะไรไม่ได้) — ดู GIFT_PROMOTION_PREDICATE
  *    Agent ตัดโปรเหล่านี้ก่อนส่งขึ้น Supabase และนับรวมใน "โปรที่ข้าม" (skipped_promotions)
- *    🏷️ ข้อยกเว้น (ผู้ใช้สั่ง 2026-12-02): โปรครบมูลค่า (รูปแบบ 11) ที่ชุดค่ามีข้อความยืนยันแล้ว และอ่านจำนวนเงิน x ได้ ขึ้นหน้า Promotion — ไม่ตัดทั้งโปรอีก
- *    และไม่นับเป็นโปรที่ข้าม · แถวที่ไม่มีราคาระดับ 9 ยังพิมพ์ไม่ได้/ซ่อนตั้งต้นที่เว็บ · ตอนนี้มี 1 ชุด (ดู SHOWN_GIFT_COMBOS):
- *      11/1/1 = "ลดเฉพาะ X บาทแรก" เช่น `200776 MYBACIN`
- *    โปรแถมชุดค่าอื่น (เช่น 21/2/1 `BMS 1free1`) ยังตัดเหมือนเดิม จนกว่าผู้ใช้จะสั่งเพิ่มและยืนยันข้อความ
- * ℹ️ ชุด 11/2/1 "ทุกๆ x บาท" (เช่น `BMSs 490 free S00159`) **ขึ้นหน้าเว็บเป็นการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้** ไม่ว่ามีของแถมหรือไม่ (ผู้ใช้สั่ง 2026-12-03:
- *    "ไม่ต้องเข้าหน้าปริ้น เพราะปกติเป็นโปรโมชั่นซื้อครบมูลค่าแล้วแถม" แล้วขยายความว่า "ให้การ์ดยังโชว์เป็นข้อมูลแต่กดเข้าไปพิมพ์ป้ายไม่ได้") — เดิมผู้ใช้เคยสั่งให้พิมพ์ได้
- *    (2026-12-02 เย็น) แล้วเปลี่ยนคำสั่ง · Agent ส่งแถวขึ้น Supabase ตามปกติ (ชื่อโปร/ช่วงวัน/จำนวนเงิน/สินค้าในโปร) แต่ promo_price และ promo_text เป็น NULL เสมอ
+ *    🏷️ ข้อยกเว้นให้พิมพ์ป้าย (SHOWN_GIFT_COMBOS): ปัจจุบันว่าง (เดิมเคยมี 11/2/1 และ 11/1/1 — ผู้ใช้สั่งเปลี่ยนเป็นการ์ดข้อมูลอย่างเดียวทั้งคู่เมื่อ 2026-12-03)
+ *    โปรแถมชุดค่าอื่น (เช่น 21/2/1 `BMS 1free1`) ยังตัดทั้งโปร จนกว่าผู้ใช้จะสั่งเพิ่มและยืนยันข้อความ
+ * ℹ️ ชุด 11/1/1 "ลดเฉพาะ X บาทแรก" (เช่น `200776 MYBACIN`) และ 11/2/1 "ทุกๆ X บาท" (เช่น `BMSs 490 free S00159`) **ขึ้นหน้าเว็บเป็นการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้**
+ *    ไม่ว่ามีของแถมหรือไม่ (ผู้ใช้สั่ง 2026-12-03 ทั้งสองชุด: ให้การ์ดยังโชว์เป็นข้อมูลแต่กดเข้าไปพิมพ์ป้ายไม่ได้ และไม่ขึ้นจุดแดง/NEW)
+ *    Agent ส่งแถวขึ้น Supabase ตามปกติ (ชื่อโปร/ช่วงวัน/สินค้าในโปร/จำนวนเงิน) แต่ promo_price และ promo_text เป็น NULL เสมอ
  *    เพื่อให้จุดแดง/ป้าย NEW (นับจากแถวที่มีราคาหรือข้อความโปร) ไม่ติดเพราะการ์ดที่ไม่มีป้ายให้พิมพ์ · ดู INFO_ONLY_PROMOTION_COMBOS
  */
 import { createHash } from 'node:crypto';
@@ -113,7 +111,7 @@ WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
 
 // โปรที่ใช้งานอยู่แต่ไม่ทำป้าย — นับเก็บไว้ที่ promotion_sync.skipped_promotions (หน้าเว็บเลิกแสดงแล้ว) · นับโปรละ 1 ครั้งแม้เข้าหลายเงื่อนไข (OR):
 //   ทั้งร้าน 'A' · มีส่วนที่เป็นกลุ่มสินค้า 'G' (ไม่มี SKU เจาะจง) · โปรแถม = มีของแถมใน PROFREEITEM (ดู GIFT_PROMOTION_PREDICATE)
-// ⚠️ ตัวเลขจาก SQL นี้นับโปรแถมทุกโปร — โปรแถมที่ขึ้นหน้าเว็บ (ข้อยกเว้น isShownGiftPromotion) และโปรแถมชุดการ์ดข้อมูล 11/2/1 (isInfoOnlyPromotion) ถูกหักออกใน JS (skippedAfterShownGifts) ไม่แก้ SQL
+// ⚠️ ตัวเลขจาก SQL นี้นับโปรแถมทุกโปร — โปรแถมที่ขึ้นหน้าเว็บ (ข้อยกเว้น isShownGiftPromotion) และโปรแถมชุดการ์ดข้อมูล 11/1/1 · 11/2/1 (isInfoOnlyPromotion) ถูกหักออกใน JS (skippedAfterShownGifts) ไม่แก้ SQL
 //    เพราะ SQL ห้ามมีเงื่อนไขจาก OPT* และต้องเป็นเงื่อนไขเดียวกับธง is_gift_promo ของก้อนแถวสินค้า
 export const PROMOTION_SKIPPED_SQL = `
 SELECT COUNT(*) AS skipped
@@ -250,28 +248,27 @@ export function conditionAmountsByPromotion(conditionRows) {
 }
 
 /**
- * 🏷️ ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — ชุดค่า (รูปแบบโปร / OPTCONDITIONVALUE / OPTPRODISCITEM) ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว และสั่งให้โปรแถมชุดนี้ขึ้นหน้า Promotion
- *   11/1/1 = "ลดเฉพาะ X บาทแรก" — โปร `200776 MYBACIN` (ผู้ใช้ส่งภาพหน้าจอ ProMaxx 2026-12-02 ค่ำ: ช่อง "เงื่อนไข" = ลดเฉพาะ X บาทแรก · ช่อง "มูลค่า" = 65.00 บาท = VALUEA)
+ * 🏷️ ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — ชุดค่า (รูปแบบโปร / OPTCONDITIONVALUE / OPTPRODISCITEM) ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว และสั่งให้โปรแถมชุดนี้ขึ้นหน้า Promotion แบบพิมพ์ป้ายได้
  * X = ช่อง "มูลค่า" ของโปร = PROCONDITIONVALUE.VALUEA (ที่อ่านเป็น condition_amount) · ข้อความที่แสดงอยู่ที่เว็บ (promotionRows.ts CONDITION_RULES) — เพิ่มชุดที่นี่ต้องเพิ่มข้อความที่นั่นด้วย (มีเทสเทียบสองฝั่ง)
  * 🚫 ห้ามเพิ่มชุดอื่นเองเพราะเดา — เคยเดาว่า 11/1/1 = "ครบ x บาท" แต่ของจริงคือ "ลดเฉพาะ X บาทแรก" (เดาผิด) · โปรแถมชุดอื่น (เช่น 21/2/1 `BMS 1free1`) ยังตัดทั้งโปร จนกว่าผู้ใช้จะสั่งเพิ่มและยืนยันข้อความ
- * ❌ เคยมี 11/2/1 "ทุกๆ X บาท" (`BMSs 490 free S00159`) ในรายการนี้ (ผู้ใช้สั่ง 2026-12-02 เย็น ให้พิมพ์ป้ายได้) — ผู้ใช้เปลี่ยนคำสั่ง 2026-12-03 ย้ายไป INFO_ONLY_PROMOTION_COMBOS (การ์ดข้อมูลอย่างเดียว พิมพ์ป้ายไม่ได้)
+ * ❌ เดิมเคยมี 11/2/1 "ทุกๆ X บาท" (`BMSs 490 free S00159`) และ 11/1/1 "ลดเฉพาะ X บาทแรก" (`200776 MYBACIN`) ในรายการนี้ — ผู้ใช้สั่งย้ายทั้งคู่ไป INFO_ONLY_PROMOTION_COMBOS (การ์ดข้อมูลอย่างเดียว พิมพ์ป้ายไม่ได้ · 2026-12-03)
  */
-export const SHOWN_GIFT_COMBOS = Object.freeze([
-  Object.freeze({ wizard: 11, condition: 1, discount: 1 }),
-]);
+export const SHOWN_GIFT_COMBOS = Object.freeze([]);
 
 /**
  * ℹ️ ชุดค่าที่ "แสดงเป็นการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้" — ไม่ว่าโปรนั้นมีของแถมหรือไม่ และไม่ว่าอ่านจำนวนเงินได้หรือไม่ (ผู้ใช้สั่ง 2026-12-03)
- *   11/2/1 = "ทุกๆ X บาท" (เช่น `BMSs 490 free S00159`) — "ไม่ต้องเข้าหน้าปริ้น เพราะปกติเป็นโปรโมชั่นซื้อครบมูลค่าแล้วแถม" · "ให้การ์ดยังโชว์เป็นข้อมูลแต่กดเข้าไปพิมพ์ป้ายไม่ได้"
- *   (ผลประโยชน์ของโปรแบบนี้คือของแถม/ส่วนลดจากยอดรวม ไม่ใช่ราคาต่อสินค้า — ป้ายราคาโปรต่อสินค้าจึงไม่มีความหมาย)
+ *   11/1/1 = "ลดเฉพาะ X บาทแรก" (เช่น `200776 MYBACIN`) — ผู้ใช้สั่ง 2026-12-03: ไม่ต้องพิมพ์ป้าย ให้โชว์เป็นการ์ดข้อมูลอย่างเดียวเหมือน 11/2/1
+ *   11/2/1 = "ทุกๆ X บาท" (เช่น `BMSs 490 free S00159`) — ผู้ใช้สั่ง 2026-12-03: ปกติเป็นโปรซื้อครบมูลค่าแล้วแถม ให้โชว์เป็นการ์ดข้อมูลอย่างเดียว
+ *   (ผลประโยชน์ของโปรครบมูลค่ากลุ่มนี้คือของแถม/เงื่อนไขยอดรวม ไม่ใช่ราคาต่อสินค้า — ป้ายราคาโปรต่อสินค้าจึงไม่มีความหมาย)
  * ส่งแถวขึ้น Supabase ตามปกติ (ชื่อโปร/ช่วงวัน/สินค้าในโปร/จำนวนเงิน) แต่ promo_price และ promo_text เป็น NULL เสมอ (ไม่คำนวณราคาระดับ 9 ของแถวเหล่านี้) เพราะ:
  *   1) จุดแดง/ป้าย NEW นับจากแถวใน Supabase ที่มีราคาหรือข้อความโปร (promotion_unread_count ฝั่ง SQL) — แถวที่ไม่มีทั้งสองอย่างจึงไม่ทำให้จุดแดงติดเพราะการ์ดที่ไม่มีป้ายให้พิมพ์
  *   2) ข้อมูลใน Supabase (ที่ anon อ่านได้) ไม่ควรมีราคาของแถวที่ตั้งใจไม่ให้พิมพ์ — ตัดที่ต้นทาง ไม่ใช่ซ่อนที่เว็บอย่างเดียว
  * เว็บแยกการ์ดข้อมูลด้วยชุดค่าเดียวกัน (promotionRows.ts INFO_ONLY_COMBOS / isInfoOnly — มีเทสไล่ทุกชุดค่าเทียบสองฝั่ง) ไม่ได้ดูว่าราคาว่างหรือไม่ จึงถูกต้องแม้เจอแถวรุ่นเก่าที่ยังมีราคาค้างอยู่
- * ตัดสินใน JS ไม่ใช่ใน SQL (SQL ห้ามมีเงื่อนไขจาก OPT*) · ต้องไม่ซ้ำกับ SHOWN_GIFT_COMBOS (มีเทส) · ไม่ผูกกับจำนวนเงิน — ไม่ต้อง GRANT PROCONDITIONVALUE ก็ขึ้นการ์ดได้ (แค่ไม่มีบรรทัด "ซื้อครบ x บาท")
+ * ตัดสินใน JS ไม่ใช่ใน SQL (SQL ห้ามมีเงื่อนไขจาก OPT*) · ต้องไม่ซ้ำกับ SHOWN_GIFT_COMBOS (มีเทส) · ไม่ผูกกับจำนวนเงิน — ไม่ต้อง GRANT PROCONDITIONVALUE ก็ขึ้นการ์ดได้ (แค่ไม่มีบรรทัดเงื่อนไขที่มีจำนวนเงิน)
  * 🚫 ห้ามเพิ่มชุดอื่นเองเพราะเดา — ผู้ใช้ต้องสั่งและยืนยันชุดค่าก่อน
  */
 export const INFO_ONLY_PROMOTION_COMBOS = Object.freeze([
+  Object.freeze({ wizard: 11, condition: 1, discount: 1 }),
   Object.freeze({ wizard: 11, condition: 2, discount: 1 }),
 ]);
 
@@ -302,8 +299,8 @@ export function isShownGiftPromotion(raw, conditionAmounts) {
 
 /**
  * จำนวน "โปรที่ข้าม" ที่แจ้งต่อ (--dry-run / skipped_promotions): ตัวนับใน SQL นับโปรแถมทุกโปร (+ ทั้งร้าน/กลุ่มสินค้า) แต่
- *   • โปรแถมที่ขึ้นหน้าเว็บแล้ว (shownGifts: 11/1/1) ไม่ใช่โปรที่ข้ามอีก → หักออก
- *   • โปรชุดการ์ดข้อมูล (infoOnly: 11/2/1) ที่ "มีของแถม" SQL นับไว้ในโปรแถมแล้ว แต่ตอนนี้ขึ้นหน้าเว็บ (เป็นการ์ดข้อมูล) → หักออกด้วย
+ *   • โปรแถมที่ขึ้นหน้าเว็บแบบพิมพ์ได้ (shownGifts — ปัจจุบัน SHOWN_GIFT_COMBOS ว่าง) ไม่ใช่โปรที่ข้ามอีก → หักออก
+ *   • โปรชุดการ์ดข้อมูล (infoOnly: 11/1/1 · 11/2/1) ที่ "มีของแถม" SQL นับไว้ในโปรแถมแล้ว แต่ตอนนี้ขึ้นหน้าเว็บ (เป็นการ์ดข้อมูล) → หักออกด้วย
  *     · ที่ไม่มีของแถม SQL ไม่ได้นับไว้ตั้งแต่แรก → ไม่ต้องทำอะไร
  * ตัวเลขนี้เป็นข้อมูลประกอบ (หน้าเว็บเลิกแสดงแล้ว) — กรณีหายากที่โปรนั้นมีส่วนกลุ่มสินค้า 'G' ด้วย จะนับเพี้ยนไป 1 (SQL นับโปรละครั้งแม้เข้าหลายเงื่อนไข)
  */
@@ -315,13 +312,13 @@ export function skippedAfterShownGifts(skipped, shownGifts = [], infoOnly = []) 
 
 /**
  * แถวดิบจาก MSSQL → แถวของตาราง promotion_items
- * • โปรที่ชุดค่าอยู่ใน INFO_ONLY_PROMOTION_COMBOS (11/2/1 "ทุกๆ x บาท" — ผู้ใช้สั่ง 2026-12-03) เป็น "การ์ดข้อมูลอย่างเดียว" → ไม่ผ่านด่านตัดโปรแถม (ไม่ว่ามีของแถมหรือไม่)
+ * • โปรที่ชุดค่าอยู่ใน INFO_ONLY_PROMOTION_COMBOS (11/1/1 "ลดเฉพาะ x บาทแรก" · 11/2/1 "ทุกๆ x บาท" — ผู้ใช้สั่ง 2026-12-03) เป็น "การ์ดข้อมูลอย่างเดียว" → ไม่ผ่านด่านตัดโปรแถม (ไม่ว่ามีของแถมหรือไม่)
  *   ไหลต่อเป็นโปรปกติทุกด่านด้านล่าง (DEPOSIT / สินค้าไม่ใช้งาน / แถวผิดรูป / รวมแถวซ้ำ) แต่ promo_price และ promo_text เป็น NULL เสมอ ไม่คำนวณราคาระดับ 9
  *   และไม่ปนสถิติราคา (stats.infoOnly นับแถวเหล่านี้แยก) แล้วคืนเป็น infoOnly [{ id, name, combo, amount, rows, gift }] (เฉพาะโปรที่เหลือแถวจริง)
  *   ให้ --dry-run/log รายงาน (gift = โปรนั้นมีของแถมด้วย — ไว้คิดตัวนับโปรที่ข้าม)
  * • โปรแถม (is_gift_promo = 1 จาก SQL) ที่ไม่ใช่ชุดการ์ดข้อมูล ไม่ทำป้าย → ข้ามตั้งแต่ต้นลูป (ก่อนเช็คอย่างอื่น: ไม่ปนสถิติ ไม่ทำให้ทั้งชุดล้มเพราะแถวผิดรูปของโปรที่ไม่ใช้)
  *   แล้วคืนเป็น gifts [{ id, name, rows }] ให้ --dry-run/log รายงานชื่อโปรที่ตัด
- *   ยกเว้นโปรครบมูลค่าที่ชุดค่าอยู่ใน SHOWN_GIFT_COMBOS (ตอนนี้ 11/1/1 "ลดเฉพาะ X บาทแรก") และอ่านจำนวนเงินได้ (isShownGiftPromotion) — ไม่ตัด ไหลต่อเป็นโปรปกติทุกด่านด้านล่าง แล้วคืนเป็น shownGifts
+ *   ยกเว้นโปรที่ชุดค่าอยู่ใน SHOWN_GIFT_COMBOS (ปัจจุบันว่าง) และอ่านจำนวนเงินได้ (isShownGiftPromotion) — ไม่ตัด ไหลต่อเป็นโปรปกติทุกด่านด้านล่าง แล้วคืนเป็น shownGifts
  *   [{ id, name, combo, amount, rows, priced }] (เฉพาะโปรที่เหลือแถวจริงหลังกรอง/รวมซ้ำ) ให้ --dry-run บอกว่าขึ้นหน้าเว็บกี่แถว มีราคาโปรกี่แถว
  * • ตัดสินค้าที่ไม่ใช้งาน (FUSED/FSHOWONREPORT ≠ 1) และ DEPOSIT เหมือน Stock/Price แล้วนับจำนวนที่ตัดให้ --dry-run
  * • หน่วย NULL → 0 (PK ห้าม NULL) · รายการเดียวกันซ้ำในหลายกลุ่มของโปรเดียวกันรวมเป็นแถวเดียว (เก็บ SELECTITEMNO ต่ำสุด)
@@ -342,7 +339,7 @@ export function buildPromotionRows(rawRows, conditionRows = []) {
   const shownGiftCombos = new Map(); // รหัสโปรแถมที่ไม่ถูกตัด → ชุดค่า "w/c/d" (ไว้รายงาน)
   const { amounts: conditionAmounts, reasons: conditionReasons } = conditionAmountsByPromotion(conditionRows);
   for (const raw of rawRows) {
-    // การ์ดข้อมูลอย่างเดียว (11/2/1): ไม่ผ่านด่านตัดโปรแถม — ไหลต่อเป็นโปรปกติ แต่ไม่มีราคา/ข้อความโปร (ดู INFO_ONLY_PROMOTION_COMBOS)
+    // การ์ดข้อมูลอย่างเดียว (11/1/1 · 11/2/1): ไม่ผ่านด่านตัดโปรแถม — ไหลต่อเป็นโปรปกติ แต่ไม่มีราคา/ข้อความโปร (ดู INFO_ONLY_PROMOTION_COMBOS)
     const infoOnly = isInfoOnlyPromotion(raw);
     if (infoOnly) {
       infoOnlyByPromotion.set(intOrNull(raw.sys_promotion_id), { combo: comboLabel(raw), gift: Number(raw.is_gift_promo) === 1 });
@@ -647,7 +644,8 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [],
       + `มีข้อความโปร ${rows.filter(row => row.promo_text).length}`,
   ];
   if (conditionsDenied) {
-    lines.push('  ⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้ (ยังไม่มีสิทธิ์ SELECT) — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินไม่ขึ้นบนการ์ด และโปรแถมที่ขึ้นเพราะอ่านจำนวนเงินได้ เช่น MYBACIN ยังถูกตัดเหมือนเดิม) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
+    const giftHint = SHOWN_GIFT_COMBOS.length ? ' และโปรแถมที่ขึ้นเพราะอ่านจำนวนเงินได้ยังถูกตัดเหมือนเดิม' : '';
+    lines.push(`  ⚠️ อ่านตาราง PROCONDITIONVALUE ไม่ได้ (ยังไม่มีสิทธิ์ SELECT) — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินจะไม่ขึ้นบนการ์ด${giftHint}) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md`);
   } else if (conditionInfo) {
     const usable = conditionInfo.usable.map(entry => `${entry.id} ${entry.name} = ${entry.amount}`).join(' · ') || '-';
     lines.push(`  จำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA — บาท/ชิ้นตามรูปแบบโปร): ${usable}`);
@@ -662,8 +660,8 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [],
   }
   if (infoOnly.length) {
     const combos = INFO_ONLY_PROMOTION_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ');
-    const shown = infoOnly.map(promo => `${promo.id} ${promo.name} [${promo.combo}] x = ${promo.amount ?? 'ไม่พบจำนวนเงิน (การ์ดจะไม่มีบรรทัด "ซื้อครบ x บาท")'}${promo.amount != null ? ' บาท' : ''} · ${promo.rows} แถว`).join(' · ');
-    lines.push(`  โปร "ทุกๆ x บาท" แสดงเป็นการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้ (ชุดค่า ${combos} — ผู้ใช้สั่ง 2026-12-03: ปกติเป็นโปรซื้อครบมูลค่าแล้วแถม · ส่งขึ้นตารางโดยไม่มีราคา/ข้อความโปร): ${infoOnly.length} โปร (${infoOnlyRows} แถว) — ${shown}`);
+    const shown = infoOnly.map(promo => `${promo.id} ${promo.name} [${promo.combo}] x = ${promo.amount ?? 'ไม่พบจำนวนเงิน (การ์ดจะไม่มีบรรทัดเงื่อนไข)'}${promo.amount != null ? ' บาท' : ''} · ${promo.rows} แถว`).join(' · ');
+    lines.push(`  โปรแสดงเป็นการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้ (ชุดค่า ${combos} — ผู้ใช้สั่ง 2026-12-03 · ส่งขึ้นตารางโดยไม่มีราคา/ข้อความโปร): ${infoOnly.length} โปร (${infoOnlyRows} แถว) — ${shown}`);
   }
   if (gifts.length) {
     const giftRows = gifts.reduce((sum, gift) => sum + gift.rows, 0);
@@ -722,16 +720,16 @@ export async function main(argv = process.argv.slice(2)) {
         const started = Date.now();
         const { items, skipped: skippedInSql, conditions, conditionsDenied } = await source.fetch(bangkokDate());
         const built = buildPromotionRows(items, conditions);
-        const skipped = skippedAfterShownGifts(skippedInSql, built.shownGifts, built.infoOnly); // โปรแถมที่ขึ้นหน้าเว็บ (ข้อยกเว้น 11/1/1 · การ์ดข้อมูล 11/2/1) ไม่ใช่โปรที่ข้ามแล้ว
+        const skipped = skippedAfterShownGifts(skippedInSql, built.shownGifts, built.infoOnly); // โปรแถมที่ขึ้นหน้าเว็บ (การ์ดข้อมูล 11/1/1 · 11/2/1 หรือข้อยกเว้นใน SHOWN_GIFT_COMBOS) ไม่ใช่โปรที่ข้ามแล้ว
         if (dryRun) {
           console.log(describeDryRun({ ...built, skipped, conditionsDenied }, promotionHash(built.rows, skipped))); // built มี samples ติดมาด้วย
         } else {
           const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
           log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
           if (built.shownGifts.length) log(`Gift promotions shown (value-based, user-approved exception): ${built.shownGifts.map(gift => `${gift.name} [${gift.combo}] x = ${gift.amount} (${gift.rows} rows, ${gift.priced} with promo price)`).join(' · ')}`);
-          if (built.infoOnly.length) log(`Info-only promotions (cards shown, labels not printable — "ทุกๆ x บาท" combo ${INFO_ONLY_PROMOTION_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ')}; rows sent without promo price/text): ${built.infoOnly.map(promo => `${promo.name} [${promo.combo}] (${promo.rows} rows)`).join(' · ')}`);
+          if (built.infoOnly.length) log(`Info-only promotions (cards shown, labels not printable — combo ${INFO_ONLY_PROMOTION_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ')}; rows sent without promo price/text): ${built.infoOnly.map(promo => `${promo.name} [${promo.combo}] (${promo.rows} rows)`).join(' · ')}`);
           if (built.gifts.length) log(`Gift promotions not shown as labels (promotions with free items):${built.gifts.map(gift => `${gift.name} (${gift.rows} rows)`).join(' · ')}`);
-          if (conditionsDenied) log('⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินไม่ขึ้น และโปรแถมที่ขึ้นเพราะอ่านจำนวนเงินได้ เช่น MYBACIN ยังถูกตัด) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md');
+          if (conditionsDenied) log(`⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินไม่ขึ้น${SHOWN_GIFT_COMBOS.length ? ' และโปรแถมที่ขึ้นเพราะอ่านจำนวนเงินได้ยังถูกตัด' : ''}) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md`);
           if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
           if (built.stats.invalidPrice) log(`Promo price unusable for ${built.stats.invalidPrice} rows (level ${PROMO_PRICE_LEVEL} formula unreadable, no level ${BASE_PRICE_LEVEL} base price, or result <= 0) — rows kept without a price`);
         }
