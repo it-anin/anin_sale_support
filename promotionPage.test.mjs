@@ -244,3 +244,30 @@ test('หน้าต่างตัวอย่างป้าย: ปุ่ม
   assert.match(code, /\.promo-pv-btn--print:hover:not\(:disabled\)/);
   assert.match(code, /\.promo-pv-btn--print:active:not\(:disabled\)/);
 });
+
+test('อนิเมชั่นปุ่ม "← กลับ" (แบบที่ 1 · Slide Right & Reveal): จังหวะเวลาถูกต้อง ปลอดภัยเมื่อไม่มี WAAPI และเชื่อมครบในหน้า/CSS', () => {
+  const { DETAIL_BACK_TIMING, playDetailBackExit, playOverviewBackEnter } = animModule;
+  assert.ok(DETAIL_BACK_TIMING.btnMs > 0);
+  assert.ok(DETAIL_BACK_TIMING.exitDelayMs >= 0 && DETAIL_BACK_TIMING.exitMs > 0);
+  assert.ok(DETAIL_BACK_TIMING.enterMs > 0 && DETAIL_BACK_TIMING.highlightMs > 0);
+
+  // ไม่มี WAAPI (Node) → เรียก onDone ทันทีและคืนฟังก์ชัน cleanup โดยไม่โยน error
+  let doneCount = 0;
+  const cancelExit = playDetailBackExit({}, {}, () => { doneCount += 1; });
+  assert.equal(doneCount, 1);
+  assert.equal(typeof cancelExit, 'function');
+  cancelExit();
+
+  const cancelEnter = playOverviewBackEnter({}, {});
+  assert.equal(typeof cancelEnter, 'function');
+  cancelEnter();
+
+  // สัญญาการเชื่อมใน PromotionPage.tsx และ PromotionPage.css
+  const pageCode = stripComments(pageSource);
+  assert.match(pageCode, /playDetailBackExit\(detailRef\.current, backRef\.current, finishClose\)/);
+  assert.match(pageCode, /playOverviewBackEnter\(overviewRef\.current, cardEl\)/);
+  assert.match(pageCode, /className="promo-btn promo-btn--back"/);
+  assert.match(pageCode, /key="detail"\s+className="promo-detail-view"/);
+  assert.match(pageCode, /key="overview"\s+className="promo-overview-view"/);
+  assert.match(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.promo-page \.promo-btn--back:hover:not\(:disabled\) \.promo-ic/);
+});

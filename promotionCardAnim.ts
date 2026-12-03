@@ -676,3 +676,138 @@ export function playInfoPopupExit(overlay: HTMLElement, box: HTMLElement, onDone
     try { boxAnim.cancel(); } catch { /* ignore */ }
   };
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// อนิเมชั่นตอนกดปุ่ม "← กลับ" หน้าโปร → หน้าการ์ด (แบบที่ 1 · Slide Right & Reveal — ผู้ใช้เลือก 2026-12-03):
+//   1) ปุ่ม "← กลับ" ยุบเบา ๆ (scale 0.95) + ลูกศร ← สไลด์ซ้าย (-5px) (0 → 190ms)
+//   2) หน้าโปร (ชั้น 2) เลื่อนขวา (+44px) พร้อมจางออก (50 → 225ms) แล้วสลับกลับหน้าการ์ด
+//   3) หน้าการ์ด (ชั้น 1) สไลด์เข้าจากซ้าย (-28px → 0) พร้อมจางชัด (240ms) + ขอบการ์ดเดิมเรืองฟ้าสั้น ๆ
+// ใช้ Web Animations API ล้วน (ไม่มี setTimeout/setInterval) และเคารพ prefers-reduced-motion
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const DETAIL_BACK_TIMING = {
+  btnMs: 190,
+  exitDelayMs: 50,
+  exitMs: 175,
+  enterMs: 240,
+  highlightDelayMs: 120,
+  highlightMs: 420,
+} as const;
+
+/** เล่นอนิเมชั่นปุ่ม "← กลับ" และหน้าโปรเลื่อนขวาจางออก แล้วเรียก onDone เมื่อจบ */
+export function playDetailBackExit(
+  detailRoot: HTMLElement | null,
+  backBtn: HTMLElement | null,
+  onDone: () => void,
+): () => void {
+  if (!detailRoot || !canUseWaapi() || prefersReducedMotion()) {
+    onDone();
+    return () => {};
+  }
+
+  const T = DETAIL_BACK_TIMING;
+  const animations: Animation[] = [];
+  let cancelled = false;
+  let done = false;
+
+  const track = (anim: Animation | undefined | null): Animation | null => {
+    if (anim) animations.push(anim);
+    return anim ?? null;
+  };
+
+  const finishOnce = () => {
+    if (cancelled || done) return;
+    done = true;
+    onDone();
+  };
+
+  const cleanup = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const anim of animations) {
+      try { anim.cancel(); } catch { /* ignore */ }
+    }
+    animations.length = 0;
+  };
+
+  if (backBtn) {
+    track(backBtn.animate([
+      { transform: 'scale(1)' },
+      { transform: 'scale(0.95)', backgroundColor: '#eaf3fc', borderColor: '#4891db', offset: 0.45 },
+      { transform: 'scale(1)' },
+    ], {
+      duration: T.btnMs,
+      easing: 'cubic-bezier(0.22, 0.9, 0.36, 1)',
+    }));
+
+    const arrow = backBtn.querySelector<HTMLElement>('.promo-ic');
+    if (arrow) {
+      track(arrow.animate([
+        { transform: 'translateX(0px)' },
+        { transform: 'translateX(-5px)', offset: 0.5 },
+        { transform: 'translateX(0px)' },
+      ], {
+        duration: T.btnMs,
+        easing: 'cubic-bezier(0.22, 0.9, 0.36, 1)',
+      }));
+    }
+  }
+
+  const exitAnim = track(detailRoot.animate([
+    { opacity: 1, transform: 'translateX(0px)' },
+    { opacity: 0, transform: 'translateX(44px)' },
+  ], {
+    duration: T.exitMs,
+    delay: T.exitDelayMs,
+    easing: 'cubic-bezier(0.4, 0, 1, 1)',
+    fill: 'forwards',
+  }));
+
+  if (!exitAnim) {
+    finishOnce();
+    return cleanup;
+  }
+
+  void exitAnim.finished.then(() => finishOnce()).catch(() => {});
+
+  return cleanup;
+}
+
+/** เล่นอนิเมชั่นหน้าการ์ดเลื่อนเข้าจากซ้าย + ขอบการ์ดเดิมเรืองฟ้าสั้น ๆ หลังกลับจากหน้าโปร */
+export function playOverviewBackEnter(
+  overviewRoot: HTMLElement | null,
+  targetCard: HTMLElement | null,
+): () => void {
+  if (!overviewRoot || !canUseWaapi() || prefersReducedMotion()) return () => {};
+
+  const T = DETAIL_BACK_TIMING;
+  const animations: Animation[] = [];
+  const track = (anim: Animation | undefined | null) => { if (anim) animations.push(anim); };
+
+  track(overviewRoot.animate([
+    { opacity: 0, transform: 'translateX(-28px)' },
+    { opacity: 1, transform: 'translateX(0px)' },
+  ], {
+    duration: T.enterMs,
+    easing: 'cubic-bezier(0.22, 0.9, 0.36, 1)',
+  }));
+
+  if (targetCard) {
+    track(targetCard.animate([
+      { boxShadow: '0 0 0 0 rgba(72, 145, 219, 0)', borderColor: '#cfe0f2' },
+      { boxShadow: '0 0 0 4px rgba(72, 145, 219, 0.28)', borderColor: '#4891db', offset: 0.45 },
+      { boxShadow: '0 4px 16px rgba(45, 108, 173, 0.08)', borderColor: '#cfe0f2' },
+    ], {
+      duration: T.highlightMs,
+      delay: T.highlightDelayMs,
+      easing: 'ease-out',
+    }));
+  }
+
+  return () => {
+    for (const anim of animations) {
+      try { anim.cancel(); } catch { /* ignore */ }
+    }
+    animations.length = 0;
+  };
+}

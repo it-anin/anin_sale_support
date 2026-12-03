@@ -24,7 +24,8 @@ import {
   BackIcon, CalendarIcon, PrintIcon, PromotionCard, PromotionInfoCard, PromotionInfoPopup, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
 } from './PromotionCards';
 import {
-  captureInfoTicketOrigin, capturePromotionCardOrigin, playInfoTicketTear, playPromotionCardOpen, type CardOpenOrigin,
+  captureInfoTicketOrigin, capturePromotionCardOrigin, playDetailBackExit, playInfoTicketTear, playOverviewBackEnter, playPromotionCardOpen,
+  type CardOpenOrigin,
 } from './promotionCardAnim';
 import './PromotionPage.css';
 
@@ -77,12 +78,16 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   const fxLayerRef = useRef<HTMLDivElement>(null);
   const infoFxRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
+  const overviewRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const savedScroll = useRef(0);
   const lastOpened = useRef<number | null>(null);
   const lastInfoCardRef = useRef<number | null>(null);
   const pendingAnimRef = useRef<CardOpenOrigin | null>(null);
+  const pendingBackEnterRef = useRef(false);
+  const closingBackRef = useRef(false);
   const cancelAnimRef = useRef<(() => void) | null>(null);
+  const cancelBackAnimRef = useRef<(() => void) | null>(null);
   const cancelInfoAnimRef = useRef<(() => void) | null>(null);
   const liftedTicketRef = useRef<HTMLElement | null>(null);
   // handler ของไทล์ต้องคงที่ (ไทล์เป็น memo) — พิมพ์ทีละใบอ่านจำนวนป้ายล่าสุดจาก ref ไม่ผูกกับ state โดยตรง
@@ -173,7 +178,14 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   const isDetail = openGroup !== null;
 
   useEffect(() => {
-    if (openId != null && items && loadState === 'ready' && !openGroup) { setOpenId(null); setItemQuery(''); }
+    if (openId != null && items && loadState === 'ready' && !openGroup) {
+      cancelBackAnimRef.current?.();
+      cancelBackAnimRef.current = null;
+      closingBackRef.current = false;
+      pendingBackEnterRef.current = false;
+      setOpenId(null);
+      setItemQuery('');
+    }
   }, [openId, items, loadState, openGroup]);
 
   useEffect(() => {
@@ -185,6 +197,10 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, [infoPopup, items, loadState, infoGroup]);
 
   useEffect(() => () => {
+    cancelBackAnimRef.current?.();
+    cancelBackAnimRef.current = null;
+    closingBackRef.current = false;
+    pendingBackEnterRef.current = false;
     cancelInfoAnimRef.current?.();
     cancelInfoAnimRef.current = null;
     liftedTicketRef.current?.classList.remove('is-lifted');
@@ -192,12 +208,16 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, []);
 
   // เข้า/ออกจากโปร: คงแถบ .hero-header ไว้บนจอเสมอ (ไม่เลื่อนตัดหัวหน้าออกจนภาพกระตุกตอนอนิเมชั่นเริ่ม)
-  // เฉพาะกรณีเลื่อนลงมาไกลเกินหัวเนื้อหาจึงเลื่อนกลับ top: 0 · ออกแล้วกลับตำแหน่งเดิมและโฟกัสการ์ดใบเดิม
+  // เฉพาะกรณีเลื่อนลงมาไกลเกินหัวเนื้อหาจึงเลื่อนกลับ top: 0 · ออกแล้วกลับตำแหน่งเดิม โฟกัสการ์ดใบเดิม และเล่นอนิเมชั่นเลื่อนขวาคืนหน้าหลัก (แบบที่ 1)
   // ตอนกดเข้าการ์ดที่พิมพ์ป้ายได้ เล่นอนิเมชั่นป้ายลอยขึ้นซ้อนรวม 1 ป้าย (ค้าง 0.1 วิ) แล้วพลิก 3 มิติกระจายลงแต่ละช่องทีละใบ
   useLayoutEffect(() => {
     cancelAnimRef.current?.();
     cancelAnimRef.current = null;
     if (isDetail) {
+      cancelBackAnimRef.current?.();
+      cancelBackAnimRef.current = null;
+      pendingBackEnterRef.current = false;
+      closingBackRef.current = false;
       const containerTop = containerRef.current ? containerRef.current.getBoundingClientRect().top + window.scrollY : 0;
       if (window.scrollY > containerTop) {
         window.scrollTo({ top: 0 });
@@ -210,9 +230,19 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
       }
     } else if (lastOpened.current !== null) {
       pendingAnimRef.current = null;
-      window.scrollTo({ top: savedScroll.current });
-      document.querySelector<HTMLElement>(`[data-promo-card="${lastOpened.current}"]`)?.focus({ preventScroll: true });
+      cancelBackAnimRef.current?.();
+      cancelBackAnimRef.current = null;
+      const returnedId = lastOpened.current;
       lastOpened.current = null;
+      const shouldAnimateBack = pendingBackEnterRef.current;
+      pendingBackEnterRef.current = false;
+      closingBackRef.current = false;
+      window.scrollTo({ top: savedScroll.current });
+      const cardEl = document.querySelector<HTMLElement>(`[data-promo-card="${returnedId}"]`);
+      cardEl?.focus({ preventScroll: true });
+      if (shouldAnimateBack && overviewRef.current) {
+        cancelBackAnimRef.current = playOverviewBackEnter(overviewRef.current, cardEl);
+      }
     }
     return () => {
       cancelAnimRef.current?.();
@@ -227,6 +257,10 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, [itemQuery, showUnpriced]);
 
   const openPromotion = useCallback((id: number) => {
+    cancelBackAnimRef.current?.();
+    cancelBackAnimRef.current = null;
+    closingBackRef.current = false;
+    pendingBackEnterRef.current = false;
     cancelInfoAnimRef.current?.();
     cancelInfoAnimRef.current = null;
     liftedTicketRef.current?.classList.remove('is-lifted');
@@ -240,14 +274,27 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     setOpenId(id);
   }, []);
   const closePromotion = useCallback(() => {
+    if (closingBackRef.current) return;
     cancelAnimRef.current?.();
     cancelAnimRef.current = null;
+    cancelBackAnimRef.current?.();
+    cancelBackAnimRef.current = null;
     pendingAnimRef.current = null;
-    setItemQuery('');
-    setOpenId(null);
+    closingBackRef.current = true;
+    pendingBackEnterRef.current = true;
+    const finishClose = () => {
+      closingBackRef.current = false;
+      setItemQuery('');
+      setOpenId(null);
+    };
+    cancelBackAnimRef.current = playDetailBackExit(detailRef.current, backRef.current, finishClose);
   }, []);
 
   const openInfoPopup = useCallback((id: number) => {
+    cancelBackAnimRef.current?.();
+    cancelBackAnimRef.current = null;
+    closingBackRef.current = false;
+    pendingBackEnterRef.current = false;
     cancelInfoAnimRef.current?.();
     cancelInfoAnimRef.current = null;
     liftedTicketRef.current?.classList.remove('is-lifted');
@@ -345,7 +392,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     return (
       <>
         <nav className="promo-crumb" aria-label="เส้นทาง">
-          <button type="button" className="promo-btn" ref={backRef} onClick={closePromotion}><BackIcon /> กลับ</button>
+          <button type="button" className="promo-btn promo-btn--back" ref={backRef} onClick={closePromotion}><BackIcon /> กลับ</button>
           <span aria-hidden="true">/</span>
           <b>{groupTitle(group)}</b>
         </nav>
@@ -525,7 +572,9 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
 
         {available === true && items && !neverSynced && (
           <>
-            {openGroup ? <div className="promo-detail-view" ref={detailRef}>{renderDetail(openGroup)}</div> : renderOverview()}
+            {openGroup
+              ? <div key="detail" className="promo-detail-view" ref={detailRef}>{renderDetail(openGroup)}</div>
+              : <div key="overview" className="promo-overview-view" ref={overviewRef}>{renderOverview()}</div>}
 
             {/* แถบพิมพ์ติดล่าง: ในหน้าโปรแสดงตลอด · หน้าการ์ดแสดงเมื่อมีของในตะกร้า (ตะกร้าจำข้ามโปร) */}
             {(isDetail || basket.items > 0) && (
