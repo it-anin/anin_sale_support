@@ -229,3 +229,18 @@ test('PromotionPage.tsx + PromotionCards.tsx: เชื่อมอนิเม�
   assert.doesNotMatch(pageCode, /window\.scrollTo\(\{\s*top:\s*Math\.max\(0,\s*top\s*-\s*8\)/);
   assert.match(pageCode, /if\s*\(window\.scrollY\s*>\s*containerTop\)\s*\{\s*window\.scrollTo\(\{\s*top:\s*0\s*\}\)/);
 });
+
+test('หน้าต่างตัวอย่างป้าย: ปุ่ม ปิด/พิมพ์ ใช้ดีไซน์แบบที่ 1 "Primary + Ghost" และปุ่มพิมพ์มีสไตล์ :disabled', () => {
+  const pageCode = stripComments(pageSource);
+  // ไม่กลับไปใช้ .btn-premium/.btn-outline (ใช้ร่วมกับโมดัลอื่น และไม่มี :disabled → ปุ่มพิมพ์ตอนไม่มีราคาโปรดูเหมือนกดได้)
+  // (ปุ่มค้นหาใช้ .search-btn-premium ซึ่งเป็นคนละคลาส — จึงจับเฉพาะชื่อคลาสเต็ม ไม่ใช่ข้อความที่ลงท้ายเหมือนกัน)
+  assert.doesNotMatch(pageCode, /(?<![\w-])btn-(?:premium|outline)(?![\w-])/);
+  assert.match(pageCode, /className="promo-pv-btn promo-pv-btn--close"/);
+  assert.match(pageCode, /className="promo-pv-btn promo-pv-btn--print" disabled=\{!canPrint\(preview\)\}/);
+  assert.match(pageCode, /<PrintIcon \/>/);
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(code, /\.promo-page \.promo-pv-btn--print:disabled\s*\{[^}]*cursor:\s*not-allowed/);
+  // hover/active ยกปุ่มเฉพาะตอนกดได้ (ต่างจากของเดิมที่ปุ่มพิมพ์ที่ถูกปิดยังลอยขึ้นตอนชี้)
+  assert.match(code, /\.promo-pv-btn--print:hover:not\(:disabled\)/);
+  assert.match(code, /\.promo-pv-btn--print:active:not\(:disabled\)/);
+});

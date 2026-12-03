@@ -21,7 +21,7 @@ import {
   type PromotionCart, type PromotionItem,
 } from './promotionRows';
 import {
-  BackIcon, CalendarIcon, PromotionCard, PromotionInfoCard, PromotionInfoPopup, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
+  BackIcon, CalendarIcon, PrintIcon, PromotionCard, PromotionInfoCard, PromotionInfoPopup, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
 } from './PromotionCards';
 import {
   captureInfoTicketOrigin, capturePromotionCardOrigin, playInfoTicketTear, playPromotionCardOpen, type CardOpenOrigin,
@@ -562,8 +562,15 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
               </ul>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn-outline" onClick={() => setPreview(null)}>ปิด</button>
-              <button type="button" className="btn-premium" disabled={!canPrint(preview)} onClick={() => printRow(preview)}>🖨️ พิมพ์ ({cart.qty[promotionKey(preview)] ?? 1} ป้าย)</button>
+              {/* แบบที่ 1 "Primary + Ghost" (ผู้ใช้เลือก 2026-12-03): พิมพ์ = ปุ่มหลักน้ำเงิน · ปิด = ขาวขอบฟ้า
+                  ไม่ใช้ .btn-premium/.btn-outline อีก — 2 คลาสนั้นใช้ร่วมกับโมดัลอื่นและไม่มีสไตล์ :disabled */}
+              <button type="button" className="promo-pv-btn promo-pv-btn--close" onClick={() => setPreview(null)}>ปิด</button>
+              <button
+                type="button" className="promo-pv-btn promo-pv-btn--print" disabled={!canPrint(preview)}
+                title={canPrint(preview) ? undefined : 'ไม่มีราคาโปรโมชั่น พิมพ์ไม่ได้'} onClick={() => printRow(preview)}
+              >
+                <PrintIcon /><span>พิมพ์ ({cart.qty[promotionKey(preview)] ?? 1} ป้าย)</span>
+              </button>
             </div>
           </div>
         </div>

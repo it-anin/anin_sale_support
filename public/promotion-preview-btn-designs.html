@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ปุ่ม ปิด / พิมพ์ — หน้าต่างตัวอย่างป้ายโปรโมชั่น</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<style>
+  /* โทนของหน้าแกลเลอรีเปลี่ยนตามธีมผู้ดู · หน้าต่างจำลองข้างในใช้สีจริงของแอปตายตัว เพราะแอปมีแต่ธีมสว่าง */
+  :root {
+    --bg: #eef2f6; --surface: #ffffff; --ink: #1f2b37; --muted: #5c6b7a; --line: #d9e3ec;
+    --accent: #2d6cad; --accent-ink: #ffffff; --accent-soft: #e3eef9; --stage-a: #45494e; --stage-b: #404449;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0f161e; --surface: #17212b; --ink: #e4ebf2; --muted: #98a8b8; --line: #273442;
+      --accent: #7db4ea; --accent-ink: #0f161e; --accent-soft: #1d2b3a; --stage-a: #0b1016; --stage-b: #090d12;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans Thai', 'Outfit', system-ui, sans-serif; padding-block: 28px 72px; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding-inline: clamp(16px, 3vw, 32px); }
+
+  /* ── หัวหน้า ── */
+  .page-head { display: grid; gap: 10px; margin-bottom: 26px; max-width: 900px; }
+  .eyebrow { margin: 0; color: var(--accent); font: 600 12px/1.4 'Outfit', 'Noto Sans Thai', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .page-head h1 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.3; font-weight: 700; text-wrap: balance; }
+  .lede { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--muted); max-width: 72ch; }
+  .ctrls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .seg {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; width: fit-content; max-width: 100%;
+    padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .seg-label { padding: 0 8px 0 6px; font-size: 12.5px; color: var(--muted); }
+  .seg button {
+    padding: 7px 14px; border: 0; border-radius: 9px; background: transparent; color: var(--ink);
+    font: 500 13.5px 'Noto Sans Thai', sans-serif; cursor: pointer;
+  }
+  .seg button:hover { background: var(--accent-soft); }
+  .seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ── การ์ดแต่ละแบบ ── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 22px; }
+  .design { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .design-head { display: grid; gap: 6px; padding: 14px 18px 13px; }
+  .design-title { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15.5px; font-weight: 700; }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 26px; height: 26px; border-radius: 8px; background: #2d6cad; color: #fff;
+    font: 700 13px 'Outfit', sans-serif; font-variant-numeric: tabular-nums;
+  }
+  .num--now { width: auto; padding: 0 9px; background: #7d8fa3; font: 600 12px 'Noto Sans Thai', sans-serif; }
+  .design-desc { margin: 0; padding-left: 35px; font-size: 13px; line-height: 1.65; color: var(--muted); }
+  .match { margin: 0; padding-left: 35px; font-size: 12px; color: var(--muted); }
+  .match span { display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .stage {
+    flex: 1; display: grid; justify-items: center; align-content: start; padding: 18px 16px 24px;
+    background: repeating-linear-gradient(45deg, var(--stage-a) 0 10px, var(--stage-b) 10px 20px);
+  }
+
+  /* ── หน้าต่างจำลอง: ค่าจริงจาก .modal-content / .modal-header / .modal-footer (App.css) + .promo-modal-content (580px) ── */
+  .modal {
+    width: 100%; max-width: 580px; overflow: hidden; background: #fff; border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3); font-family: 'Noto Sans Thai', sans-serif; color: #2d3a48;
+  }
+  /* มือถือ 390px: overlay padding 2rem ทั้งสองข้าง → กล่องกว้าง 326px */
+  .grid[data-width="mobile"] .modal { max-width: 326px; }
+  .m-head { display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2rem; border-bottom: 2px solid #e8e0d5; gap: 12px; }
+  .m-title { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 700; color: #2d2a26; }
+  .grid[data-width="mobile"] .m-title { font-size: 19px; }
+  .m-x {
+    display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%;
+    background: none; color: #6b6559; font-size: 32px; line-height: 1; cursor: pointer;
+  }
+  .m-body { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.2rem 1.5rem; }
+  .m-stage {
+    display: grid; place-items: center; width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #e3e8ee;
+    background: repeating-conic-gradient(#f4f7fa 0% 25%, #fff 0% 50%) 50% / 14px 14px;
+  }
+  .notes { list-style: none; margin: 0; padding: 0; width: 100%; font: 400 13px/1.7 'Noto Sans Thai', sans-serif; color: #5a7fa6; }
+  .notes .warn { color: #a35f00; font-weight: 600; }
+  .grid:not([data-state="nopr"]) .when-nopr { display: none; }
+  .m-foot { display: flex; justify-content: flex-end; gap: 1rem; padding: 2rem; border-top: 2px solid #e8e0d5; }
+
+  /* ป้ายจำลอง (ภาพคร่าวๆ ให้เห็นบริบท — ตัวจริงมาจาก promotionLabel.ts) */
+  .lbl { position: relative; width: 168px; height: 150px; overflow: hidden; border-radius: 6px; background: #ff7a00; color: #1e3a6e; }
+  .lbl-top { height: 56px; padding: 8px 8px 0; background: #1e3a6e; color: #fff; }
+  .lbl-pill { display: inline-flex; overflow: hidden; border: 1.5px solid #ff7a00; border-radius: 5px; background: #fff; font-size: 9px; font-weight: 700; line-height: 1.5; }
+  .lbl-pill b { padding: 0 5px; background: #ff7a00; color: #1e3a6e; font-family: 'Outfit', sans-serif; letter-spacing: .05em; }
+  .lbl-pill span { padding: 0 5px; color: #1e3a6e; }
+  .lbl-name { display: block; margin-top: 4px; font-size: 11.5px; line-height: 1.2; font-weight: 700; }
+  .lbl-zig {
+    height: 11px;
+    background:
+      linear-gradient(135deg, #1e3a6e 25%, transparent 25%) 0 0 / 22px 22px,
+      linear-gradient(225deg, #1e3a6e 25%, transparent 25%) 0 0 / 22px 22px;
+  }
+  .lbl-row { display: flex; align-items: flex-end; justify-content: space-between; padding: 4px 9px 0; height: 48px; }
+  .lbl-old { font: 700 9.5px/1.2 'Noto Sans Thai', sans-serif; }
+  .lbl-old s { display: block; font-size: 11px; }
+  .lbl-price { font: 800 40px/.9 'Outfit', sans-serif; letter-spacing: -.02em; }
+  .lbl-price i { margin-right: 2px; font-size: 14px; font-style: normal; vertical-align: 18px; }
+  .lbl-bar {
+    position: absolute; left: 8px; right: 8px; bottom: 7px; height: 22px; border-radius: 4px;
+    background: repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 4px, #111 4px 5px, #fff 5px 8px, #111 8px 11px, #fff 11px 13px);
+    border: 3px solid #fff;
+  }
+
+  /* ── ปุ่ม: ส่วนกลาง ── */
+  .b {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; padding: 0; border: 0; background: none;
+    color: inherit; cursor: pointer; white-space: nowrap; font-family: 'Noto Sans Thai', sans-serif;
+    transition: background .2s, color .2s, border-color .2s, transform .2s, box-shadow .2s, filter .2s, opacity .2s;
+  }
+  .b svg { display: block; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .b:focus-visible { outline: 3px solid rgba(72,145,219,.55); outline-offset: 3px; }
+  .b-print:disabled { cursor: not-allowed; }
+
+  /* ตอนนี้ — .btn-outline (ปิด) + .btn-premium (พิมพ์) ตรงๆ จาก App.css
+     ⚠️ ไม่มีสไตล์ :disabled เลย → ตอนไม่มีราคาโปร ปุ่มพิมพ์หน้าตาเหมือนกดได้ และชี้แล้วยังลอยขึ้น */
+  .c0 .b { font: 700 20px/1.2 'Noto Sans Thai', sans-serif; letter-spacing: .4px; color: #fff; border-radius: 50px; background: linear-gradient(135deg, #2d6cad, #4891db); }
+  .c0 .b-close { padding: 16px 48px; border: 1.5px solid #a9d0f5; box-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 10px rgba(72,145,219,.2), inset 0 1px 0 rgba(255,255,255,.12); }
+  .c0 .b-print { padding: 10px; border: 1px solid #a9d0f5; box-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 10px rgba(72,145,219,.2), inset 0 1px 0 rgba(255,255,255,.12); }
+  .c0 .m-foot { align-items: stretch; }
+  .c0 .b { flex: 0 1 auto; white-space: normal; } /* ของจริงไม่ตั้ง nowrap/flex:none — จอแคบปุ่มหดและข้อความขึ้นบรรทัดใหม่ */
+  .c0 .b:hover { transform: translateY(-2px); border-color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.5), 0 0 22px rgba(72,145,219,.55), 0 0 50px rgba(72,145,219,.2), inset 0 1px 0 rgba(255,255,255,.2); }
+  .c0 .b:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+
+  /* 1 — Primary + Ghost */
+  .c1 .b { height: 48px; padding: 0 26px; border-radius: 999px; font: 600 16px 'Noto Sans Thai', sans-serif; }
+  .c1 .b-close { border: 1.5px solid #b8d3ee; background: #fff; color: #2d6cad; }
+  .c1 .b-close:hover { border-color: #4891db; background: #eaf3fc; }
+  .c1 .b-print { border: 1.5px solid transparent; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; box-shadow: 0 4px 12px rgba(45,108,173,.28); }
+  .c1 .b-print:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 16px rgba(45,108,173,.38); }
+  .c1 .b-print:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 2px 6px rgba(45,108,173,.3); }
+  .c1 .b-print:disabled { background: #e3ecf5; color: #9aabbd; box-shadow: none; }
+
+  /* 2 — Promo Orange */
+  .c2 .b { height: 48px; padding: 0 26px; border-radius: 999px; font: 700 16px 'Noto Sans Thai', sans-serif; }
+  .c2 .b-close { border: 1.5px solid #b8d3ee; background: #fff; color: #2d6cad; }
+  .c2 .b-close:hover { border-color: #4891db; background: #eaf3fc; }
+  .c2 .b-print { border: 1.5px solid #ffb066; background: linear-gradient(135deg, #cf4a00, #e85d00); color: #fff; box-shadow: 0 4px 12px rgba(232,93,0,.32); }
+  .c2 .b-print:hover:not(:disabled) { transform: translateY(-1px); background: linear-gradient(135deg, #b84200, #d94f00); box-shadow: 0 7px 16px rgba(232,93,0,.42); }
+  .c2 .b-print:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 2px 6px rgba(232,93,0,.3); }
+  .c2 .b-print:disabled { border-color: #e3ecf5; background: #eef2f6; color: #9aabbd; box-shadow: none; }
+
+  /* 3 — Mini 3D Tile */
+  .c3 .m-foot { padding-bottom: 2.2rem; }
+  .c3 .b { height: 50px; padding: 0 26px; border-radius: 14px; border: 1px solid #e3ecf5; background: #fff; color: #2d6cad; font: 600 16px 'Noto Sans Thai', sans-serif; box-shadow: 0 4px 0 #cfe0f2, 0 6px 12px rgba(0,0,0,.08); }
+  .c3 .b-print { border-color: #2d6cad; background: linear-gradient(180deg, #4891db, #2d6cad); color: #fff; box-shadow: 0 4px 0 #1f4f82, 0 6px 12px rgba(45,108,173,.3); }
+  .c3 .b:hover:not(:disabled) { transform: translateY(-2px); }
+  .c3 .b-close:hover { box-shadow: 0 6px 0 #cfe0f2, 0 10px 16px rgba(0,0,0,.12); }
+  .c3 .b-print:hover:not(:disabled) { box-shadow: 0 6px 0 #1f4f82, 0 10px 16px rgba(45,108,173,.4); }
+  .c3 .b:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 #cfe0f2, 0 1px 2px rgba(0,0,0,.12); transition-duration: .08s; }
+  .c3 .b-print:disabled { transform: translateY(4px); border-color: #e3ecf5; background: #f4f9fe; color: #9aabbd; box-shadow: inset 0 2px 5px rgba(45,108,173,.14); }
+
+  /* 4 — Luxe Double Border */
+  .c4 .m-foot { gap: 1.2rem; }
+  .c4 .b { height: 48px; padding: 0 28px; border-radius: 50px; border: 2px solid #b8d3ee; outline: 2px solid #e3ecf5; outline-offset: 2px; background: #fff; color: #5c6b7a; font: 600 16px 'Noto Sans Thai', sans-serif; }
+  .c4 .b-close:hover { border-color: #4891db; outline-color: #cfe0f2; background: #eaf3fc; color: #2d6cad; }
+  .c4 .b-print { border-color: #2d6cad; outline-color: #a9d0f5; background: #2d6cad; color: #fff; }
+  .c4 .b-print:hover:not(:disabled) { border-color: #4891db; outline-color: #4891db; background: #4891db; }
+  .c4 .b-print:active:not(:disabled) { background: #245a90; }
+  .c4 .b-print:disabled { border-color: #cfe0f2; outline-color: #e3ecf5; background: #f4f9fe; color: #9aabbd; }
+  .c4 .b:focus-visible { outline: 3px solid #2d6cad; outline-offset: 4px; }
+
+  /* 5 — Count Badge */
+  .c5 .b { height: 48px; border-radius: 999px; font: 600 16px 'Noto Sans Thai', sans-serif; }
+  .c5 .b-close { padding: 0 22px; color: #5c6b7a; }
+  .c5 .b-close:hover { background: #f1f4f8; color: #2d6cad; }
+  .c5 .b-print { gap: 10px; padding: 0 8px 0 22px; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; box-shadow: 0 4px 12px rgba(45,108,173,.28); }
+  .c5 .q-badge { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; background: #fff; color: #2d6cad; font: 700 13.5px 'Noto Sans Thai', sans-serif; }
+  .c5 .b-print:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 16px rgba(45,108,173,.38); }
+  .c5 .b-print:active:not(:disabled) { transform: translateY(1px); }
+  .c5 .b-print:disabled { background: #e3ecf5; color: #9aabbd; box-shadow: none; }
+  .c5 .b-print:disabled .q-badge { background: #f7fafd; color: #9aabbd; }
+
+  /* 6 — Full-width Stack */
+  .c6 .m-foot { flex-direction: column; align-items: stretch; gap: 8px; }
+  .c6 .b-print { height: 52px; border-radius: 14px; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; font: 700 17px 'Noto Sans Thai', sans-serif; box-shadow: 0 4px 12px rgba(45,108,173,.28); }
+  .c6 .b-print:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 16px rgba(45,108,173,.38); }
+  .c6 .b-print:active:not(:disabled) { transform: translateY(1px); }
+  .c6 .b-print:disabled { background: #e3ecf5; color: #9aabbd; box-shadow: none; }
+  .c6 .b-close { height: 40px; border-radius: 10px; color: #5c6b7a; font: 500 15px 'Noto Sans Thai', sans-serif; }
+  .c6 .b-close:hover { background: #f1f4f8; color: #2d6cad; }
+
+  /* 7 — Icon Close + Wide Print */
+  .c7 .m-foot { align-items: center; gap: 12px; }
+  .c7 .b-close { width: 52px; height: 52px; border: 1.5px solid #cfe0f2; border-radius: 50%; background: #fff; color: #5c6b7a; }
+  .c7 .b-close svg { transition: transform .25s; }
+  .c7 .b-close:hover { border-color: #4891db; background: #eaf3fc; color: #2d6cad; }
+  .c7 .b-close:hover svg { transform: rotate(90deg); }
+  .c7 .b-print { flex: 1; min-width: 0; height: 52px; border-radius: 999px; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; font: 700 17px 'Noto Sans Thai', sans-serif; box-shadow: 0 4px 12px rgba(45,108,173,.28); }
+  .c7 .b-print:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 16px rgba(45,108,173,.38); }
+  .c7 .b-print:active:not(:disabled) { transform: translateY(1px); }
+  .c7 .b-print:disabled { background: #e3ecf5; color: #9aabbd; box-shadow: none; }
+
+  /* 8 — Split Bar */
+  .c8 .split { display: flex; width: 100%; overflow: hidden; border: 1.5px solid #2d6cad; border-radius: 999px; box-shadow: 0 4px 12px rgba(45,108,173,.2); }
+  .c8 .m-foot { padding-inline: 2rem; }
+  .c8 .b { height: 50px; border-radius: 0; font: 600 16px 'Noto Sans Thai', sans-serif; }
+  .c8 .b-close { flex: 0 0 34%; background: #fff; color: #2d6cad; }
+  .c8 .b-close:hover { background: #eaf3fc; }
+  .c8 .b-print { flex: 1; min-width: 0; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; }
+  .c8 .b-print:hover:not(:disabled) { filter: brightness(1.1); }
+  .c8 .b-print:active:not(:disabled) { filter: brightness(.92); }
+  .c8 .b-print:disabled { background: #e3ecf5; color: #9aabbd; }
+  .c8 .b:focus-visible { outline-offset: -4px; }
+
+  /* 9 — Printing Paper (ไอคอนเครื่องพิมพ์มีกระดาษเลื่อนออกตอนชี้) */
+  .c9 .b { height: 48px; padding: 0 26px; border-radius: 999px; font: 600 16px 'Noto Sans Thai', sans-serif; }
+  .c9 .b-close { border: 1.5px solid #b8d3ee; background: #fff; color: #2d6cad; }
+  .c9 .b-close:hover { border-color: #4891db; background: #eaf3fc; }
+  .c9 .b-print { border: 1.5px solid transparent; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; box-shadow: 0 4px 12px rgba(45,108,173,.28); }
+  .c9 .b-print svg { width: 22px; height: 22px; overflow: visible; }
+  .c9 .paper { transform: translateY(4px); }
+  .c9 .b-print:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 16px rgba(45,108,173,.38); }
+  .c9 .b-print:hover:not(:disabled) .paper, .c9 .b-print:focus-visible .paper { animation: feed 1s ease-in-out infinite; }
+  .c9 .b-print:active:not(:disabled) { transform: translateY(1px); }
+  .c9 .b-print:disabled { background: #e3ecf5; color: #9aabbd; box-shadow: none; }
+  .c9 .b-print:disabled .paper { display: none; }
+  @keyframes feed { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(7px); } }
+
+  /* 10 — Label Match (ฟันปลาส้ม-น้ำเงินตามป้ายแบบที่ 4) */
+  .c10 .b { position: relative; height: 50px; padding: 0 26px; overflow: hidden; border-radius: 14px; font: 700 16px 'Noto Sans Thai', sans-serif; }
+  .c10 .b-close { border: 2px solid #1e3a6e; background: #fff; color: #1e3a6e; }
+  .c10 .b-close:hover { background: #eef2fa; }
+  .c10 .b-print { padding-top: 6px; border: 2px solid #1e3a6e; background: #ff7a00; color: #1e3a6e; box-shadow: 0 4px 0 #1e3a6e; }
+  .c10 .b-print::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px;
+    background:
+      linear-gradient(135deg, #1e3a6e 25%, transparent 25%) 0 0 / 12px 12px,
+      linear-gradient(225deg, #1e3a6e 25%, transparent 25%) 0 0 / 12px 12px;
+  }
+  .c10 .m-foot { padding-bottom: 2.2rem; }
+  .c10 .b-print:hover:not(:disabled) { transform: translateY(-2px); background: #ff8d1f; box-shadow: 0 6px 0 #1e3a6e; }
+  .c10 .b-print:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 #1e3a6e; transition-duration: .08s; }
+  .c10 .b-print:disabled { transform: translateY(4px); border-color: #b9c4d6; background: #eef2f6; color: #9aabbd; box-shadow: none; }
+  .c10 .b-print:disabled::before { background:
+      linear-gradient(135deg, #b9c4d6 25%, transparent 25%) 0 0 / 12px 12px,
+      linear-gradient(225deg, #b9c4d6 25%, transparent 25%) 0 0 / 12px 12px; }
+
+  /* มือถือ: แบบที่เป็นปุ่มคู่ข้างกันลด padding ซ้าย-ขวา ให้พอดีพื้นที่ 262px (ตอนทำจริงใส่เป็น media query) */
+  .grid[data-width="mobile"] .stage:is(.c1, .c2, .c3, .c4, .c9, .c10) .b { padding-inline: 16px; }
+
+  /* ── หมายเหตุท้ายหน้า ── */
+  .foot { max-width: 900px; margin-top: 30px; font-size: 13.5px; line-height: 1.75; color: var(--muted); }
+  .foot h2 { margin: 0 0 6px; font-size: 14px; color: var(--ink); }
+  .foot ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+  .sr { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .b, .b svg { transition: none !important; }
+    .c9 .b-print:hover .paper, .c9 .b-print:focus-visible .paper { animation: none; transform: translateY(6px); }
+  }
+</style>
+
+<!-- กระดาษของไอคอนเครื่องพิมพ์ (แบบ 9) โผล่เฉพาะส่วนที่อยู่ใต้ตัวเครื่อง -->
+<svg class="sr" aria-hidden="true" focusable="false"><defs><clipPath id="below-body" clipPathUnits="userSpaceOnUse"><rect x="0" y="17.5" width="24" height="8"/></clipPath></defs></svg>
+
+<div class="wrap" lang="th">
+  <header class="page-head">
+    <p class="eyebrow">Promotion · 🔍 ตัวอย่างป้าย</p>
+    <h1>ปุ่ม ปิด / พิมพ์ ของหน้าต่างตัวอย่างป้าย — 10 แบบ</h1>
+    <p class="lede">
+      ตอนนี้ทั้งสองปุ่มเป็นสีน้ำเงินนูนเหมือนกัน เลยดูไม่ออกว่าปุ่มไหนคือปุ่มหลัก ทุกแบบด้านล่างจึงทำให้ "พิมพ์" เด่นกว่า "ปิด"
+      เอาเมาส์ชี้/กดเพื่อดูท่าจริง สลับสถานะ "พิมพ์ไม่ได้" เพื่อดูปุ่มตอนไม่มีราคาโปร สลับจำนวนป้ายเพื่อดูตอนข้อความยาว
+      และสลับ "มือถือ" เพื่อดูตอนหน้าต่างแคบ (กล่องกว้าง 326px เท่ากับจอ 390px) ชอบแบบไหนบอกเลขมาได้เลย
+    </p>
+    <div class="ctrls">
+      <div class="seg" role="radiogroup" aria-label="สถานะจำลอง" data-group="state">
+        <span class="seg-label">สถานะ</span>
+        <button type="button" role="radio" aria-checked="true" data-value="ok">พิมพ์ได้</button>
+        <button type="button" role="radio" aria-checked="false" data-value="nopr" tabindex="-1">พิมพ์ไม่ได้ (ไม่มีราคาโปร)</button>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="จำนวนป้าย" data-group="qty">
+        <span class="seg-label">จำนวนป้าย</span>
+        <button type="button" role="radio" aria-checked="true" data-value="1">1</button>
+        <button type="button" role="radio" aria-checked="false" data-value="120" tabindex="-1">120</button>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="ความกว้างหน้าต่าง" data-group="width">
+        <span class="seg-label">หน้าจอ</span>
+        <button type="button" role="radio" aria-checked="true" data-value="desktop">คอมพิวเตอร์</button>
+        <button type="button" role="radio" aria-checked="false" data-value="mobile" tabindex="-1">มือถือ</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="grid" id="grid" data-state="ok" data-qty="1" data-width="desktop"></main>
+
+  <footer class="foot">
+    <h2>หมายเหตุ</h2>
+    <ul>
+      <li>ยังไม่ได้แก้โค้ดจริง — เลือกแบบแล้วผมจะทำเป็นคลาสใหม่ใน <code>PromotionPage.css</code> (ใต้ <code>.promo-page</code>) ไม่แตะ <code>.btn-premium</code> / <code>.btn-outline</code> ใน <code>App.css</code> เพราะโมดัลอื่นใช้ร่วมกันอยู่</li>
+      <li>ปัญหาที่เจอในของเดิม: ปุ่มพิมพ์ที่ถูกปิด (ไม่มีราคาโปร) ไม่มีสไตล์ <code>:disabled</code> หน้าตาเลยเหมือนกดได้ — ทุกแบบแก้ให้จางลงและเมาส์เป็นเครื่องหมายห้าม</li>
+      <li>ปุ่ม ✕ ที่หัวกล่องและตัวป้ายไม่เปลี่ยน (ป้ายด้านบนเป็นภาพจำลองคร่าวๆ ไม่ใช่ markup จริงจาก <code>promotionLabel.ts</code>)</li>
+      <li>แบบ 2 และ 10 ใช้สีส้ม-น้ำเงินของป้ายโปรโมชั่น ส่วนที่เหลือใช้โทนฟ้าของแอป · แบบ 9 มีอนิเมชั่น (ปิดเองเมื่อเครื่องตั้ง "ลดการเคลื่อนไหว")</li>
+    </ul>
+  </footer>
+</div>
+
+<script>
+  const svg = (paths, attrs = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${attrs}>${paths}</svg>`;
+  const X = svg('<path d="M6 6l12 12M18 6 6 18"/>');
+  const PRINTER = svg('<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>');
+  // แบบ 9: กระดาษเป็นแผ่นขาวใต้ตัวเครื่อง ถูกตัดให้เห็นเฉพาะส่วนที่โผล่ออกมา
+  const PRINTER_PAPER = svg(
+    '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/>' +
+    '<g clip-path="url(#below-body)"><rect class="paper" x="7" y="13" width="10" height="8" fill="#fff" stroke="none"/></g>'
+  );
+
+  const Q = '<span data-q>1</span>';
+  const textPrint = icon => `${icon}<span>พิมพ์ (${Q} ป้าย)</span>`;
+
+  const DESIGNS = [
+    {
+      key: 'c0', num: 'ตอนนี้', name: 'ปุ่มปัจจุบัน',
+      desc: 'ไล่สีน้ำเงินนูนทั้งสองปุ่ม เงาดำใต้ปุ่ม ตัวอักษร 20px · ปิดกับพิมพ์หน้าตาเหมือนกัน และปุ่มพิมพ์ตอนไม่มีราคาโปรยังดูเหมือนกดได้',
+      close: 'ปิด', print: textPrint('🖨️'),
+    },
+    {
+      key: 'c1', num: 1, name: 'Primary + Ghost', match: 'ปุ่มหลักโทน Neon Blue',
+      desc: 'พิมพ์เป็นน้ำเงินไล่สีเรียบ ปิดเป็นขาวขอบฟ้า แยกหลัก/รองชัดที่สุดโดยไม่เปลี่ยนโทนของแอป',
+      close: 'ปิด', print: textPrint(PRINTER),
+    },
+    {
+      key: 'c2', num: 2, name: 'Promo Orange', match: 'ปุ่ม "พิมพ์ที่เลือก" บนแถบพิมพ์',
+      desc: 'พิมพ์เป็นส้มเหมือนปุ่มพิมพ์ในแถบล่างของหน้า Promotion ปิดเป็นขาวขอบฟ้า ผู้ใช้เห็นว่า "ส้ม = พิมพ์" ทั้งหน้า',
+      close: 'ปิด', print: textPrint(PRINTER),
+    },
+    {
+      key: 'c3', num: 3, name: 'Mini 3D Tile', match: 'ปุ่มปลดล็อก (3D Tile)',
+      desc: 'กระเบื้องนูนมุมมน ชี้แล้วยก กดแล้วยุบลง ชุดเดียวกับปุ่มปลดล็อก Admin · ปิดเป็นกระเบื้องขาว พิมพ์เป็นกระเบื้องน้ำเงิน',
+      close: 'ปิด', print: textPrint(PRINTER),
+    },
+    {
+      key: 'c4', num: 4, name: 'Luxe Double Border', match: 'ปุ่มเบิกด่วน (ขอบ 2 ชั้น)',
+      desc: 'ขอบ 2 ชั้นแบบปุ่มในหน้าเบิกด่วน พิมพ์พื้นน้ำเงินทึบ ปิดพื้นขาวขอบเทาฟ้า ชี้แล้วสีเปลี่ยน',
+      close: 'ปิด', print: textPrint(PRINTER),
+    },
+    {
+      key: 'c5', num: 5, name: 'Count Badge',
+      desc: 'จำนวนป้ายย้ายไปอยู่ในแคปซูลขาวท้ายปุ่ม ข้อความปุ่มสั้นลง (พิมพ์ [1 ป้าย]) ปิดเป็นปุ่มข้อความไม่มีกรอบ ลองสลับเป็น 120 ป้าย',
+      close: 'ปิด', print: `${PRINTER}<span>พิมพ์</span><span class="q-badge"><span>${Q} ป้าย</span></span>`,
+    },
+    {
+      key: 'c6', num: 6, name: 'Full-width Stack', match: 'มือถือ',
+      desc: 'พิมพ์ปุ่มใหญ่เต็มความกว้าง ปิดเป็นข้อความอยู่ใต้ปุ่ม กดง่ายด้วยนิ้วโป้ง และไม่ล้นแม้จอแคบ (ลองสลับ "มือถือ")',
+      close: 'ปิด', print: textPrint(PRINTER), printFirst: true,
+    },
+    {
+      key: 'c7', num: 7, name: 'Icon Close + Wide Print',
+      desc: 'ปิดเป็นปุ่มวงกลม ✕ เล็กด้านซ้าย พิมพ์ยืดเต็มพื้นที่ที่เหลือ ชี้ที่ ✕ แล้วหมุน · ที่หัวกล่องมี ✕ อยู่แล้ว ปุ่มนี้เลยไม่ต้องมีคำ',
+      close: X, closeLabel: 'ปิด', print: textPrint(PRINTER),
+    },
+    {
+      key: 'c8', num: 8, name: 'Split Bar',
+      desc: 'ปิดกับพิมพ์ต่อกันเป็นแท่งเดียว ซ้ายขาว ขวาน้ำเงิน เรียบและกินที่แนวนอนน้อย',
+      close: 'ปิด', print: textPrint(PRINTER), wrap: html => `<div class="split">${html}</div>`,
+    },
+    {
+      key: 'c9', num: 9, name: 'Printing Paper',
+      desc: 'ไอคอนเครื่องพิมพ์ที่มีกระดาษไหลออกมาตอนเอาเมาส์ชี้ (หรือโฟกัสด้วยคีย์บอร์ด) บอกได้ทันทีว่าปุ่มนี้สั่งพิมพ์',
+      close: 'ปิด', print: textPrint(PRINTER_PAPER),
+    },
+    {
+      key: 'c10', num: 10, name: 'Label Match — ฟันปลา', match: 'ป้ายแบบที่ 4 "ขอบฟันปลา"',
+      desc: 'พิมพ์เป็นปุ่มส้มมีขอบฟันปลาน้ำเงินด้านบนเหมือนตัวป้าย ตัวอักษรน้ำเงินเหมือนเลข 105 บนป้าย ปิดเป็นขาวขอบน้ำเงิน',
+      close: 'ปิด', print: textPrint(PRINTER),
+    },
+  ];
+
+  const closeBtn = d => `<button type="button" class="b b-close"${d.closeLabel ? ` aria-label="${d.closeLabel}" title="${d.closeLabel}"` : ''}>${d.close}</button>`;
+  const printBtn = d => `<button type="button" class="b b-print">${d.print}</button>`;
+
+  const footer = d => {
+    const pair = d.printFirst ? printBtn(d) + closeBtn(d) : closeBtn(d) + printBtn(d);
+    return `<div class="m-foot">${d.wrap ? d.wrap(pair) : pair}</div>`;
+  };
+
+  const modal = d => `
+    <div class="modal" role="group" aria-label="หน้าต่างจำลอง แบบ ${d.num}">
+      <div class="m-head">
+        <p class="m-title">ตัวอย่างป้าย · 300154</p>
+        <button type="button" class="m-x" aria-label="ปิด (ที่หัวกล่อง)">✕</button>
+      </div>
+      <div class="m-body">
+        <div class="m-stage">
+          <div class="lbl" aria-hidden="true">
+            <div class="lbl-top"><span class="lbl-pill"><b>SALE</b><span>เฉพาะสมาชิก</span></span><span class="lbl-name">อ้วยอัน ตรีผลา 100's</span></div>
+            <div class="lbl-zig"></div>
+            <div class="lbl-row"><span class="lbl-old"><s>฿131</s>ต่อขวด</span><span class="lbl-price"><i>฿</i>105</span></div>
+            <div class="lbl-bar"></div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li>ช่วงโปร 1–31 ธ.ค. 69 · 1-31 DEC 2026</li>
+          <li class="warn when-nopr">⚠️ ไม่มีราคาโปรโมชั่น</li>
+        </ul>
+      </div>
+      ${footer(d)}
+    </div>`;
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = DESIGNS.map(d => `
+    <article class="design" id="${d.key}">
+      <header class="design-head">
+        <h2 class="design-title"><span class="num${typeof d.num === 'string' ? ' num--now' : ''}">${d.num}</span>${d.name}</h2>
+        <p class="design-desc">${d.desc}</p>
+        ${d.match ? `<p class="match">เข้ากับ<span>${d.match}</span></p>` : ''}
+      </header>
+      <div class="stage ${d.key}">${modal(d)}</div>
+    </article>`).join('');
+
+  // ── สลับสถานะจำลอง ──
+  const apply = () => {
+    const noPrice = grid.dataset.state === 'nopr';
+    grid.querySelectorAll('.b-print').forEach(b => {
+      b.disabled = noPrice;
+      b.title = noPrice ? 'ไม่มีราคาโปรโมชั่น พิมพ์ไม่ได้' : '';
+    });
+    grid.querySelectorAll('[data-q]').forEach(el => { el.textContent = grid.dataset.qty; });
+  };
+  document.querySelectorAll('.seg').forEach(seg => {
+    const buttons = [...seg.querySelectorAll('button')];
+    const select = btn => {
+      grid.dataset[seg.dataset.group] = btn.dataset.value;
+      buttons.forEach(b => { const on = b === btn; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+      apply();
+    };
+    buttons.forEach((b, i) => {
+      b.addEventListener('click', () => select(b));
+      b.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const next = buttons[(i + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+        next.focus();
+        select(next);
+      });
+    });
+  });
+  apply();
+</script>
+</html>
