@@ -23,6 +23,7 @@ import {
 import {
   BackIcon, CalendarIcon, PromotionCard, PromotionInfoCard, PromotionPrintBar, PromotionTile, UNPRICED_EXPLAIN, groupTitle,
 } from './PromotionCards';
+import { capturePromotionCardOrigin, playPromotionCardOpen, type CardOpenOrigin } from './promotionCardAnim';
 import './PromotionPage.css';
 
 const CART_STORAGE_KEY = 'promotionCartItems';
@@ -69,9 +70,13 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   const [itemQuery, setItemQuery] = useState('');
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const fxLayerRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const savedScroll = useRef(0);
   const lastOpened = useRef<number | null>(null);
+  const pendingAnimRef = useRef<CardOpenOrigin | null>(null);
+  const cancelAnimRef = useRef<(() => void) | null>(null);
   // handler ของไทล์ต้องคงที่ (ไทล์เป็น memo) — พิมพ์ทีละใบอ่านจำนวนป้ายล่าสุดจาก ref ไม่ผูกกับ state โดยตรง
   const cartRef = useRef(cart);
 
@@ -163,26 +168,52 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
   }, [openId, items, loadState, openGroup]);
 
   // เข้า/ออกจากโปร: เลื่อนขึ้นมาที่เนื้อหา (ไม่ต้องไล่หาตอนเลื่อนลงมาไกล) · ออกแล้วกลับตำแหน่งเดิมและโฟกัสการ์ดใบเดิม
+  // ตอนกดเข้าการ์ดที่พิมพ์ป้ายได้ เล่นอนิเมชั่นป้ายลอยขึ้นซ้อนรวม 1 ป้าย (ค้าง 0.1 วิ) แล้วพลิก 3 มิติกระจายลงแต่ละช่องทีละใบ
   useLayoutEffect(() => {
+    cancelAnimRef.current?.();
+    cancelAnimRef.current = null;
     if (isDetail) {
       const top = containerRef.current ? containerRef.current.getBoundingClientRect().top + window.scrollY : 0;
       window.scrollTo({ top: Math.max(0, top - 8) });
       backRef.current?.focus({ preventScroll: true });
+      const origin = pendingAnimRef.current;
+      pendingAnimRef.current = null;
+      if (origin && containerRef.current && fxLayerRef.current && detailRef.current) {
+        cancelAnimRef.current = playPromotionCardOpen(containerRef.current, fxLayerRef.current, detailRef.current, origin);
+      }
     } else if (lastOpened.current !== null) {
+      pendingAnimRef.current = null;
       window.scrollTo({ top: savedScroll.current });
       document.querySelector<HTMLElement>(`[data-promo-card="${lastOpened.current}"]`)?.focus({ preventScroll: true });
       lastOpened.current = null;
     }
+    return () => {
+      cancelAnimRef.current?.();
+      cancelAnimRef.current = null;
+    };
   }, [isDetail]);
+
+  // ถ้าผู้ใช้พิมพ์ค้นหาหรือสลับแสดงรายการไม่มีราคาระหว่างอนิเมชั่นกำลังเล่น ให้ยกเลิกทันทีเพื่อไม่ให้ไทล์ที่กรองใหม่ค้างจาง
+  useEffect(() => {
+    cancelAnimRef.current?.();
+    cancelAnimRef.current = null;
+  }, [itemQuery, showUnpriced]);
 
   const openPromotion = useCallback((id: number) => {
     savedScroll.current = window.scrollY;
     lastOpened.current = id;
+    pendingAnimRef.current = containerRef.current ? capturePromotionCardOrigin(containerRef.current, id) : null;
     setMessage('');
     setItemQuery('');
     setOpenId(id);
   }, []);
-  const closePromotion = useCallback(() => { setItemQuery(''); setOpenId(null); }, []);
+  const closePromotion = useCallback(() => {
+    cancelAnimRef.current?.();
+    cancelAnimRef.current = null;
+    pendingAnimRef.current = null;
+    setItemQuery('');
+    setOpenId(null);
+  }, []);
 
   const toggleSelected = useCallback((key: string) => {
     setCart(previous => previous.selected.includes(key)
@@ -405,6 +436,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
       )}
 
       <div className="container promo-container" ref={containerRef}>
+        <div className="promo-fx-layer" ref={fxLayerRef} aria-hidden="true" />
         {available === false && (
           <div className="promo-state" role="status">
             <strong>ระบบโปรโมชั่นยังไม่พร้อมใช้งาน</strong>
@@ -430,7 +462,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
 
         {available === true && items && !neverSynced && (
           <>
-            {openGroup ? renderDetail(openGroup) : renderOverview()}
+            {openGroup ? <div className="promo-detail-view" ref={detailRef}>{renderDetail(openGroup)}</div> : renderOverview()}
 
             {/* แถบพิมพ์ติดล่าง: ในหน้าโปรแสดงตลอด · หน้าการ์ดแสดงเมื่อมีของในตะกร้า (ตะกร้าจำข้ามโปร) */}
             {(isDetail || basket.items > 0) && (
