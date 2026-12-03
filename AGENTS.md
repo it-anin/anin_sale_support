@@ -2,6 +2,231 @@
 
 คำแนะนำสำหรับผู้ช่วยที่ทำงานใน repository นี้ อ่าน `CLAUDE.md` ในส่วนที่เกี่ยวข้องกับงานร่วมด้วย และรักษางานเดิมที่ผู้ใช้กำลังทำอยู่
 
+> **ปรับปรุงล่าสุด 2026-12-03 (Asia/Bangkok)** · ตรวจกับโค้ดบน `master` ที่ `9c1b2c4` ([PR #32](https://github.com/it-anin/anin_sale_support/pull/32)) · เทสทั้ง 13 ชุดรวม **326 ข้อผ่านทั้งหมด** และ `npm run build` ผ่านตอนปรับปรุงเอกสารนี้ · **รอบนี้ไม่ได้ตรวจกับระบบจริง** (เว็บจริง · Supabase จริง · MSSQL จริง · เครื่องร้าน) — สถานะที่เกี่ยวกับระบบจริงในหัวข้อ 3 อ้างจากที่ผู้ใช้แจ้งไว้ใน `docs/promotion.md` ไม่ใช่การตรวจใหม่ (สิ่งที่ยังค้างอยู่ท้ายหัวข้อ 3)
+> วันที่ในไฟล์นี้ใช้ ค.ศ. ส่วน `CLAUDE.md` มีทั้ง พ.ศ. และ ค.ศ. ปนกัน (ปี 2569 = 2026 เช่น 2569-10-27 คือ 2026-10-27)
+> เอกสารล้าหลังโค้ดได้ — เมื่อข้อความขัดกับโค้ด ให้ยึดโค้ดปัจจุบัน แล้วแก้เอกสารให้ตรงและแจ้งผู้ใช้
+
+**โครงไฟล์นี้:** หัวข้อ 1–3 (มีเลขกำกับ) คือภาพรวมที่ตรวจกับโค้ดแล้ว — โครงสร้างโปรเจ็กต์ ขั้นตอนการทำงาน สิ่งที่แก้ไขล่าสุด · หัวข้อไม่มีเลขถัดจากนั้นเป็นบันทึกเฉพาะเรื่อง (Product Master, Price Agent, ช่องค้นหา SaleSupport, Edit Price, Promotion) และกฎโควต้า Supabase Free ที่ `CLAUDE.md` อ้างถึงไฟล์นี้ — อย่าเปลี่ยนชื่อหัวข้อเหล่านั้น
+
+### อ่านอะไรเมื่อแก้อะไร
+
+| งานที่จะทำ | อ่านก่อนแก้ |
+| --- | --- |
+| `SaleSupportPage.tsx`, ตาราง `ss_*`, ระบบแจ้งเตือน, Product Master | [`docs/salesupport.md`](docs/salesupport.md) |
+| ตาราง `products` / `product_category` / `stock` / `customer_history`, parse CSV/XLSX | [`docs/database.md`](docs/database.md) |
+| Edit Price (เปรียบเทียบทุน/ปรับราคา) | [`docs/edit-price.md`](docs/edit-price.md) |
+| Promotion (ป้ายราคาโปรโมชั่น) | [`docs/promotion.md`](docs/promotion.md) · [`docs/promotion-ssms-queries.md`](docs/promotion-ssms-queries.md) · [`วิธีติดตั้ง-agent-โปรโมชั่น.md`](วิธีติดตั้ง-agent-โปรโมชั่น.md) |
+| SQL ของ Agent ตัวใดก็ตาม / สิทธิ์บัญชี `web_readonly` | [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md) |
+| หน้า Label (ฉลากยา, schema `label`, แปลภาษา) | `druglabel/CLAUDE.md` (โหลดอัตโนมัติในโฟลเดอร์นั้น) · `ExSupabase.md` · `AITranslate.md` |
+| หน้าล็อกอินแยกแผนก | [`docs/department-login.md`](docs/department-login.md) |
+| ติดตั้ง/อัปเดต Agent ที่ร้าน | [`วิธีติดตั้ง-agent-ราคา.md`](วิธีติดตั้ง-agent-ราคา.md) · [`วิธีติดตั้ง-agent-สต๊อค.md`](วิธีติดตั้ง-agent-สต๊อค.md) · [`วิธีติดตั้ง-agent-เอกสารค้าง.md`](วิธีติดตั้ง-agent-เอกสารค้าง.md) |
+| CSV uploader รุ่นเดิม | [`โครงสร้าง-upload-csv-supabase.md`](โครงสร้าง-upload-csv-supabase.md) · [`วิธีติดตั้ง-task-scheduler.md`](วิธีติดตั้ง-task-scheduler.md) (รุ่น Stock CSV — ตอนนี้ Stock ใช้ Agent) · [`วิธีใช้-deduplicate-customer.md`](วิธีใช้-deduplicate-customer.md) (legacy) |
+
+`README.md` / `QUICKSTART.md` เป็นเอกสารธีมทองรุ่นแรก ไม่ใช่สถานะปัจจุบัน
+
+## 1. โครงสร้างโปรเจ็กต์
+
+### 1.1 ภาพรวมและเทคโนโลยี
+
+- เว็บแอปภายในร้าน (ป้ายราคา ฉลากยา เช็คสต๊อค ประวัติลูกค้า เบิกด่วน ซัพพอร์ตการขาย เอกสารค้างส่ง โปรโมชั่น และเปรียบเทียบราคาของจัดซื้อ) สร้างด้วย **React 18 + TypeScript 5 + Vite 5** ใช้ **Supabase** (Postgres + Realtime + Edge Function) เป็นที่เก็บข้อมูลเดียว ไม่มี backend ของตัวเอง
+- ข้อมูลจาก ProMaxx (MSSQL ของระบบ POS) เข้า Supabase ผ่าน **Agent** (Node.js ESM บนเครื่อง Windows ที่ร้าน) ซึ่ง **SELECT อย่างเดียว** เว็บไม่ต่อ MSSQL ตรง
+- ไม่มีโฟลเดอร์ `src/` — โค้ดหน้าอยู่ที่ราก repo กับ `druglabel/` และ `editprice/` · `tsconfig.json` include เฉพาะ `*.ts`/`*.tsx` ที่ราก (ไฟล์ในโฟลเดอร์ย่อยถูกตรวจเมื่อมีไฟล์รากนำเข้า) และ exclude `*.backup.*`
+- **ไม่มี CI และไม่มี lint ที่ใช้งานจริง** — ไม่มี `.github/`, ไม่มีสคริปต์หรือไฟล์ตั้งค่า lint (`devDependencies` มี `@typescript-eslint/*` ค้างอยู่แต่ไม่มี `eslint` ตัวหลัก) ด่านตรวจมีแค่ `npm run build` (`tsc` + `vite build`) กับเทส `node --test` ที่ต้องรันเอง
+- `.env` ไม่อยู่ใน git · เว็บ: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ADMIN_PASSWORD` · Agent: `SUPABASE_URL` (หรือ `VITE_SUPABASE_URL`), `SUPABASE_SERVICE_KEY`, `MSSQL_SERVER` / `MSSQL_INSTANCE` / `MSSQL_PORT` / `MSSQL_DATABASE` / `MSSQL_USER` / `MSSQL_PASSWORD` / `MSSQL_ENCRYPT` / `MSSQL_TDS_VERSION`, `PENDING_TRANSFER_DAYS`
+- ล็อกอินและรหัส Admin เป็น gate ฝั่ง client (รหัสอยู่ใน `auth.ts` และฝังในบันเดิล JS) ไม่ใช่ความปลอดภัยจริง ใช้เป็นเครื่องมือภายในเท่านั้น — ไฟล์นี้จึงไม่คัดลอกรหัสมาซ้ำ ให้อ่านที่ `auth.ts`
+- Dev: `npm run dev` → `http://localhost:5200` (host `0.0.0.0` เปิดใน LAN) · เว็บจริง: https://anin-label.vercel.app/ (Vercel auto-deploy จาก `master` ดู 2.3)
+
+### 1.2 หน้าและปุ่มนำทาง
+
+`PageId` มี 9 ค่า (`pageAccess.tsx`) แต่แถบนำทางมี **8 ช่อง** — Edit Price ไม่ใช่ปุ่มเพิ่ม แต่เข้ามาแทนช่อง Label เฉพาะ `PURCHASING` · `App.tsx` ถือ state `currentPage`, ตัวสลับหน้า, `effectiveVisibility` (สิทธิ์ต่อโปรไฟล์) และ `PageNavRow` (ปุ่มนำทางกลางของทุกหน้า)
+
+| `PageId` | ปุ่ม | ไฟล์หลัก | ข้อมูล / หมายเหตุ |
+| --- | --- | --- | --- |
+| `pricetag` | Price | `App.tsx` (+ `usePriceSync.ts`, `priceCache.ts`, `priceChangePrint.ts`) | `products` จาก Price Agent · พิมพ์ป้ายราคา/บาร์โค้ด · แจ้งเตือนราคาเปลี่ยน · ⚙️ Admin (ต้องใส่รหัสก่อน แล้วมี 3 ปุ่ม: "ดึงข้อมูลล่าสุด" (class `price-refresh-badge` — ที่ `CLAUDE.md` เรียกว่า Badge) · "อัปเดตข้อมูลโปรโมชั่น" · "📤 Upload R05.106" ด่วน) |
+| `druglabel` | Label | `druglabel/DrugLabelPage.tsx` | ฉลากยา 95×65 มม. 6 ภาษา · schema `label` · Edge Function `translate-medicine` |
+| `editprice` | Edit Price | `editprice/EditPricePage.tsx` | เฉพาะ `PURCHASING` (แทนช่อง Label) · ประมวลผลไฟล์ R05.105 ในเครื่อง |
+| `stockcheck` | Stock | `StockCheckPage.tsx` + `useStockSync.ts` | `stock` จาก Stock Agent (ซิงค์ตามคำขอ) |
+| `customerhistory` | Customer | `CustomerHistoryPage.tsx` | `customer_history` (มี PII) จาก CSV uploader |
+| `outbound` | Outbound | `OutboundPage.tsx` | `outbound_requests` + Realtime · สาขา/คลัง/จัดซื้อสิทธิ์ต่างกัน |
+| `salesupport` | Support | `SaleSupportPage.tsx` (~350 KB ไฟล์ใหญ่สุด) | Order / BackOrder / Request Item / New Product / Ticket / Products · อัปโหลด Product Master (จัดซื้อ) |
+| `pendingdocs` | Pending | `PendingDocsPage.tsx` | `pending_transfers` จาก Pending Agent (ใบโอนที่สาขายังไม่กด "ส่ง") |
+| `promotion` | Promotion (ป้าย `DEMO`) | `PromotionPage.tsx`, `PromotionCards.tsx`, `usePromotionSync.ts` | `promotion_items` จาก Promotion Agent · ปุ่มที่ 8 · ไม่มีแถวใน `app_page_settings` |
+
+### 1.3 โปรไฟล์ล็อกอินและสิทธิ์ปุ่ม
+
+`auth.ts` กำหนด 6 โปรไฟล์ (`PROFILES`) · หน้าล็อกอินเป็น Guided Path เลือกแผนก (ขาย/จัดซื้อ/คลังสินค้า) แล้วใส่รหัส (`LoginPage.tsx`, `departmentLogin.ts`) · `App.tsx` แสดง `<LoginPage />` ก่อนหน้าหลักเมื่อยังไม่ล็อกอิน (early-return อยู่หลัง hooks ทั้งหมด — อย่าย้ายขึ้นก่อน hooks)
+
+| `id` | ชื่อบนจอ | `group` | `branch` (รหัสใน DB) |
+| --- | --- | --- | --- |
+| `SRC` / `KKL` / `SSS` | SRC / KKL / SSS | สาขา | เท่ากับ `id` |
+| `SALE_ADMIN` | Sale Admin | สาขา (ตั้งใจ — ทุกจุดที่เช็ค `group === 'สาขา'` รับเข้าอัตโนมัติ) | `SALE_ADMIN` — **ห้ามเก็บเป็น `Sale Admin`** (RPC แจ้งเตือน `upper(trim())` แล้ว badge ค้าง 0 แบบไม่มี error) |
+| `WAREHOUSE` | คลังสินค้า | คลังสินค้า | `null` |
+| `PURCHASING` | จัดซื้อ | จัดซื้อ | `null` |
+
+- `Profile.branch` ทำ 3 หน้าที่พร้อมกัน: ค่าคอลัมน์ `branch`/`actor_code` ใน DB · สาขาของปุ่ม "เลือกตามหมวด" (ผ่านเฉพาะ `CATEGORY_BRANCHES` = SRC/KKL/SSS) · สาขา+เภสัชกรบนฉลากยา (จับคู่ `BRANCH_PROFILES[].code`) · `SALE_ADMIN` ผ่านแค่ข้อแรก (ซ่อนปุ่มหมวด/ไม่แสดงฉลาก โดยตั้งใจ ไม่ใช่บั๊ก) · `null` ไม่ผ่านทั้งหมด
+- `BRANCH_PROFILE_CODES` (SRC/KKL/SSS/SALE_ADMIN) = ผู้ที่ลงข้อมูลเป็นผู้ขอได้ · `STORE_BRANCH_CODES` (SRC/KKL/SSS **ไม่รวม** Sale Admin) ใช้กับสิทธิ์ที่ผู้ใช้ระบุ "เฉพาะ SRC/KKL/SSS" (ยกเลิก Order, Products ดูอย่างเดียว, หน้า Pending) — คนละลิสต์ อย่ายุบรวม · `branchCodeLabel()` แปลงรหัส DB เป็นชื่อบนจอ
+
+สิทธิ์ปุ่มต่อโปรไฟล์ (`effectiveVisibility` ใน `App.tsx` — ปุ่มที่ใช้ไม่ได้แสดงจางด้วย `disabled` ไม่ซ่อน):
+
+| โปรไฟล์ | ใช้ได้ | จาง (disabled) |
+| --- | --- | --- |
+| SRC / KKL / SSS | Price · Label · Stock · Customer · Outbound · Support · Pending · Promotion | — |
+| WAREHOUSE | Price · Stock · Outbound · Support · Pending · Promotion | Label · Customer |
+| PURCHASING | Price · **Edit Price (แทน Label)** · Stock · Support · Promotion | Customer · Pending · Outbound |
+| SALE_ADMIN | ตามค่า `app_page_settings` (บันทึกว่า 6 หน้าเดิมเปิดหมด ณ 2026-09-25) + Promotion — Outbound เปิดปุ่มได้แต่หน้าแสดงว่าไม่รองรับ (`branchNotSupported`) · Label ไม่มีฉลากให้ดู/พิมพ์ | Pending (โค้ดบังคับ) · ไม่มี Edit Price |
+
+### 1.4 แผนผังไฟล์
+
+- **แอปและสิทธิ์:** `index.html`, `main.tsx`, `App.tsx` (หน้า Price + ตัวสลับหน้า), `App.css` (สไตล์ร่วมทุกหน้า รวม `@media print`), `supabase.ts` (client เดียวของเว็บ ใช้ anon key), `auth.ts`, `LoginPage.tsx/.css`, `departmentLogin.ts`, `pageAccess.tsx` (`PageId`, `PAGE_NAV`, `DEFAULT_VISIBILITY`, `PageNavRow`, `EXTERNAL_LINKS` ปุ่มลิงก์ฟอร์มบน Hero), `AnimatedLogo.tsx`
+- **หน้าอื่น:** `druglabel/` (+ `CLAUDE.md` ของตัวเอง) · `editprice/` (`EditPricePage.tsx/.css`, `engine.ts`, `productMaster.ts` + เทส) · `StockCheckPage.tsx` · `CustomerHistoryPage.tsx` · `OutboundPage.tsx` · `SaleSupportPage.tsx` + `masterColumns.ts`, `MasterUploadNotice.tsx`, `MasterRejectNotice.tsx`, `MasterUploadProgress.tsx` · `PendingDocsPage.tsx` · `PromotionPage.tsx/.css`, `PromotionCards.tsx`
+- **ตรรกะที่แยกออกจาก React (ทดสอบด้วย `node --test`):** Price — `priceCache.ts`, `priceSyncHealth.ts`, `priceChangePrint.ts`, `r05106.ts` (parser R05.106 ของอัปโหลดด่วน) · Promotion — `promotionRows.ts`, `promotionData.ts`, `promotionLabel.ts`, `promotionPrint.ts` · Edit Price — `editprice/engine.ts` · SaleSupport — `masterColumns.ts`
+- **Hook ซิงค์สถานะ:** `usePriceSync.ts` และ `usePromotionSync.ts` mount ที่ `App.tsx` เหนือด่านล็อกอิน (คงอยู่ข้ามการสลับหน้า) · `useStockSync.ts` อยู่ในหน้า Stock
+- **Agent บนเครื่องร้าน (Node ESM, SELECT-only):** `price-agent.mjs`, `stock-agent.mjs`, `pending-docs-agent.mjs`, `promotion-agent.mjs`, `mssql-readonly.mjs` (ค่าเชื่อมต่อ + ด่าน `assertReadOnlySql` ร่วม), `promaxx-agents.mjs` (supervisor เปิด Pending + Stock), `repair-promaxx-agents.mjs`, `run-*.bat`
+- **CSV uploader รุ่นเดิม:** `upload-customer-history.mjs` (ยังเป็นทางหลักของ `customer_history`), `upload-stock.mjs` (ปฏิเสธเขียนเมื่อพบ `stock_sync`), `deduplicate-customer.mjs` (legacy), `run-upload-*.bat`
+- **SQL ตั้งต้น (รันใน Supabase SQL Editor ไม่ใช่ SSMS):** `price-agent-setup.sql`, `stock-sync-setup.sql`, `pending-docs-setup.sql`, `promotion-setup.sql`, `price-change-setup.sql`, `page-settings-setup.sql`, `product-category-setup.sql`, `salesupport-setup.sql`, `outbound-setup.sql`, `stock-setup.sql`, `customer-history-*.sql`, `supabase-setup.sql` (schema `label`) · `supabase/migrations/` (SaleSupport/BackOrder/ราคาเปลี่ยน/Product Master — ตัวล่าสุด `202610120002`) · `supabase/functions/translate-medicine/`
+- **เครื่องมือข้อมูลฉลากยา (ใช้เฉพาะนำเข้า/กู้ข้อมูล):** `label-backup.mjs`, `label-rollback-import.mjs`, `label-restore-th.mjs`, `label-scripts-common.mjs`, `import-labels.mjs`, `scripts/import-xlsx.mjs` (ดู `druglabel/CLAUDE.md`)
+- **ไม่ใช่โค้ดที่ใช้งาน:** `public/*-designs.html` (แกลเลอรีเลือกดีไซน์ ไม่ถูก import) · `App.backup.20260507_110405.*` (ยัง import `papaparse` ที่ถอดแล้ว) · `design-template.css`, `animation-preview.html`, `sample-products.csv`, `product_label.xlsx`
+
+### 1.5 ทางเดินข้อมูล ProMaxx → Supabase → เว็บ (Agent 4 ตัว)
+
+`ProMaxx MSSQL ──(SELECT เท่านั้น · บัญชี web_readonly)──► Agent ที่ร้าน ──RPC (service_role)──► Supabase ──► เว็บ`
+
+| Agent | ไฟล์ · launcher | อ่าน MSSQL เมื่อ | ดูนาฬิกา/คิวใน Supabase | เว็บปลุกด้วย | SQL ตั้งต้น |
+| --- | --- | --- | --- | --- | --- |
+| Price | `price-agent.mjs` · `run-price-agent.bat` | **08:00 น. ไทยวันละครั้ง** หรือ Admin กด "ดึงข้อมูลล่าสุด" | นาฬิกาทุก 1 วิ · คิวทุก 10 วิ | `request_price_refresh()` | `price-agent-setup.sql` |
+| Stock | `stock-agent.mjs` · ผ่าน `run-pending-docs-agent.bat` → `promaxx-agents.mjs` | **เฉพาะมีคำขอ**: เปิดหน้า / 🔄 / กลับมาที่แท็บที่ข้อมูลเก่ากว่า 2 นาที | คิวทุก 30 วิ | `request_stock_refresh(p_auto)` | `stock-sync-setup.sql` |
+| Pending | `pending-docs-agent.mjs` · `run-pending-docs-agent.bat` | **เฉพาะมีคำขอ** (เหมือน Stock) | คิวทุก 30 วิ | `request_pending_docs_refresh(p_auto)` | `pending-docs-setup.sql` |
+| Promotion | `promotion-agent.mjs` · `run-promotion-agent.bat` | **08:05 น. ไทยวันละครั้ง** หรือ Admin กด "อัปเดตข้อมูลโปรโมชั่น" | นาฬิกาทุก 1 วิ · คิวทุก 30 วิ | `request_promotion_refresh()` | `promotion-setup.sql` |
+
+- ไม่มีรอบ SELECT ถี่ — **Price/Promotion** อ่านเฉพาะรอบรายวันกับคำขอ Admin: เปิดหน้า สลับหน้า โฟกัสแท็บ หรือรีสตาร์ท Agent ไม่ทำให้ SELECT เอง (เว้นแต่มีคำขอ Admin ค้าง) · **Stock/Pending** อ่านเฉพาะเมื่อมีคำขอจากหน้าเว็บ (เปิดหน้า / 🔄 / กลับมาที่แท็บ) — ไม่มีใครเปิดหน้า = 0 query · timer ที่เหลือดูแค่นาฬิกา/คิว/แถวสถานะใน Supabase **อย่าแปลงเป็นการถาม ProMaxx**
+- ⚠️ **รอบรายวันตรงนาทีเดียวเท่านั้น และไม่ชดเชยรอบที่พลาด:** `scheduledPriceDate()` ให้วันที่เฉพาะนาที 08:00 ไทย (`scheduledPromotionDate()` = นาที 08:05) — Agent ที่ไม่ได้ทำงานตอนนั้น (เครื่องดับ/รีสตาร์ทพอดี/เปิดหลังเวลา) ข้ามรอบของวันนั้นเลย ไม่มี catch-up เมื่อเปิดทีหลัง · ทางแก้คือรอรอบวันถัดไปหรือให้ Admin กดขอ · แบนเนอร์ "ตรวจราคาล้มเหลว" ของ Price (ไม่ได้ตรวจเกิน 25 ชม. หรือรอบล่าสุดล้ม) จะขึ้นในกรณีนี้ด้วย · มีเทสตรึงพฤติกรรมนี้ไว้ (`price-agent.test.mjs`, `promotion-agent.test.mjs`) — จะเพิ่ม catch-up = เปลี่ยนกฎ "อ่านเฉพาะรอบรายวันหรือคำขอ Admin" ต้องถามผู้ใช้ก่อน
+- `request_*_refresh` เป็น RPC เดียวที่เว็บใช้ปลุก Agent (anon เรียกได้ throttle 10 วินาที; Stock/Pending ที่เรียกอัตโนมัติด้วย `p_auto` ต้องข้อมูลเก่ากว่า 2 นาที) ส่วนตัวเขียนข้อมูล/claim/completion เป็น `service_role` เท่านั้น
+- Hash เหมือนเดิม → ส่งเฉพาะ hash/สถานะ (ขยับ `last_checked_at`) · เปลี่ยน → ส่ง snapshot เต็มเข้า RPC แต่ DB เขียนเฉพาะแถวที่เปลี่ยนใน transaction เดียว · Realtime publish เฉพาะตารางสถานะแถวเดียว (`price_sync`, `stock_sync`, `pending_docs_sync`, `promotion_sync`) ไม่ publish ตารางสินค้า
+- Stock + Pending รันใน Task Scheduler ตัวเดียวผ่าน `promaxx-agents.mjs` (แต่ละตัวล้มแล้วเปิดใหม่เองใน 10 วินาที) — **ห้ามตั้ง Task `run-stock-agent.bat` ซ้อนกับ Task รวม** · Price/Promotion มี launcher แยก
+- บัญชี `web_readonly` ใช้ร่วม 4 Agent รวม **19 ตาราง** (Pending 7 · Stock 10 · Price 5 · Promotion 9) ดู `docs/mssql-readonly-grants.md`
+
+### 1.6 ตาราง Supabase หลัก (เต็ม: `docs/database.md`, `docs/salesupport.md`, `CLAUDE.md` หัวข้อ Database)
+
+| กลุ่ม | ตาราง | ผู้เขียน / หมายเหตุ |
+| --- | --- | --- |
+| สินค้า/ราคา | `products`, `price_sync`, `price_change_log`, `price_change_seen`, `product_category` | `products` เขียนผ่าน `swap_products_from_import()` เท่านั้น (Price Agent → `sync_price_products`, CSV ด่วน → `upload_products_from_web`) · `price_sync` = สถานะแถวเดียว anon อ่านอย่างเดียว · `price_change_seen` = watermark ต่อโปรไฟล์ · `product_category` อัปโหลด XLSX ผ่านหน้า Price |
+| สต๊อค | `stock`, `stock_sync` | Stock Agent (`replace_stock_snapshot`) · `stock` ไม่มี public write |
+| เอกสารค้าง | `pending_transfers`, `pending_docs_sync` | Pending Agent (`replace_pending_transfers`) · anon อ่านอย่างเดียว |
+| โปรโมชั่น | `promotion_items`, `promotion_sync`, `promotion_seen` + view `v_promotion_items` | Promotion Agent · เว็บเขียน `promotion_seen` ผ่าน `mark_promotions_seen` เท่านั้น · ไม่เก็บราคาปกติ (view join `products`) |
+| ลูกค้า | `customer_history` | `upload-customer-history.mjs` (service key) · มี PII · เว็บอ่านอย่างเดียว |
+| เบิกด่วน | `outbound_requests` | เว็บ (สาขา/คลัง) · Realtime + polling 30 วินาที |
+| ซัพพอร์ต | `ss_orders`, `ss_backorders`, `ss_request_items`, `ss_new_products`, `ss_tickets`, `ss_suppliers`, `product_master`, `ss_branch_notifications`, `ss_branch_notification_events` | เว็บ (anon `for all`) · แจ้งเตือนสองทางผ่าน RPC · `salesupport-setup.sql` + `supabase/migrations/` |
+| ตั้งค่า | `app_page_settings` | SQL ด้วยมือเท่านั้น (ไม่มี UI แล้ว) · `editprice` และ `promotion` ไม่มีแถว |
+| ฉลากยา | schema `label` | เว็บหน้า Label · `supabase-setup.sql` · ดู `ExSupabase.md` |
+
+## 2. ขั้นตอนการทำงาน
+
+### 2.1 คำสั่งและเทส
+
+| คำสั่ง | ครอบคลุม | จำนวนเทส (2026-12-03) |
+| --- | --- | --- |
+| `npm ci` (หรือ `npm install`) | ติดตั้ง dependencies — **ต้องทำก่อนเทส** เพราะบางชุดใช้ PGlite/esbuild | — |
+| `npm run dev` · `npm run build` · `npm run preview` | dev server `:5200` · `tsc && vite build` → `dist/` · ดู build | build ผ่าน |
+| `npm run test:edit-price` | สูตร/ส่งออก/ปุ่มนำทาง/Product Master ของ Edit Price | 33 |
+| `npm run test:price-agent` | Price Agent, `priceCache`, `priceSyncHealth`, SQL/RLS/คิวบน PGlite | 42 |
+| `npm run test:promotion` | Promotion: SQL/RLS บน PGlite, Agent, ตรรกะหน้า/โหลดรายการ/ป้าย, สัญญาไฟล์หน้า | 132 |
+| `npm run test:pending-docs` | Pending Agent | 35 |
+| `npm run test:stock-agent` · `npm run test:stock-sync` | Stock Agent · SQL/RPC ของ Stock บน PGlite | 13 · 3 |
+| `npm run test:promaxx-agents` · `npm run test:repair-agents` | supervisor Pending+Stock · สคริปต์ซ่อม Task | 2 · 6 |
+| `npm run test:master-columns` | หัวคอลัมน์ Product Master | 33 |
+| `npm run test:price-change-print` | พิมพ์ป้ายทั้ง batch ราคาเปลี่ยน | 8 |
+| `npm run test:department-login` · `npm run test:hero-links` | หน้าล็อกอินแยกแผนก · ปุ่มลิงก์ฟอร์ม + ปุ่มนำทาง 8 ช่อง | 6 · 5 |
+| `npm run test:customer-upload` | `upload-customer-history.mjs` | 8 |
+
+รวม 13 ชุด = **326 ข้อ** (เท่ากับ `node --test *.test.mjs editprice/*.test.mjs`) — ถ้าจำนวนลดลงแปลว่าเทสหาย ให้ตรวจก่อนสรุปว่า "ผ่าน" · Agent ทุกตัวมี `--dry-run` (อ่าน MSSQL อย่างเดียว) `--once` (ซิงค์ทันทีนอกตารางเวลา) `--print-sql` (ไม่ต่อ DB) และ Price/Promotion มี `--help`
+
+**แก้อะไรให้รันอะไรเพิ่ม:**
+- helper ร่วมของ Agent (`mssql-readonly.mjs`) → รันชุด Price + Pending + Stock + Promotion ทั้งหมด
+- ปุ่ม/สิทธิ์/การนำทาง (`pageAccess.tsx`, ส่วนสิทธิ์ใน `App.tsx`) → `test:hero-links` + `test:edit-price` แล้วตรวจทั้ง 6 รหัสและกรณี logout/login ขณะอยู่หน้า Edit Price (รหัสอื่นต้องไม่เห็นหรือ mount หน้านี้)
+- UI/CSS → `npm run build` + ตรวจในเบราว์เซอร์ด้วยข้อมูลจำลอง **ไม่อัปโหลดข้อมูลจริงเข้า Supabase เพื่อทดสอบ**
+- เอกสารอย่างเดียว → ตรวจเนื้อหา ลิงก์ภายใน และ `git diff --check` ไม่ต้องรันเทสแอปซ้ำ
+
+### 2.2 ทำงานหนึ่งรอบ
+
+1. **อ่านก่อนแก้** — เปิดเอกสารตามตาราง "อ่านอะไรเมื่อแก้อะไร" · รักษางานเดิมที่ผู้ใช้ค้างไว้ (`git status`) · ตรวจข้อความในเอกสารกับโค้ดก่อนอ้าง
+2. **ห้ามเดาข้อความ/ชุดค่า/กฎธุรกิจที่ผู้ใช้ยังไม่ยืนยัน** (เช่น ข้อความของโปรชุดค่าใหม่ — ต้องถามและให้ผู้ใช้ยืนยันก่อน) · แกลเลอรี `public/*-designs.html` ใช้ให้ผู้ใช้เทียบแบบก่อนใส่จริง
+3. **แก้เฉพาะขอบเขตงาน** ตามกฎใน 2.5
+4. **ตรวจ** ตามตาราง 2.1
+5. **อัปเดตเอกสารให้ตรงโค้ด** — ฟีเจอร์: `docs/<ฟีเจอร์>.md` + หัวข้อใน `CLAUDE.md`/`AGENTS.md` เมื่อกฎ/สถานะ/ข้อห้ามเปลี่ยน · เปลี่ยน SQL ของ Agent: `docs/mssql-readonly-grants.md` · เปลี่ยนไฟล์ฝั่ง Agent: `วิธีติดตั้ง-agent-*.md` · เพิ่มหน้า: `PageId` + `PAGE_NAV` + props/handlers ของทุกหน้า + `app_page_settings` (Edit Price/Promotion เป็นข้อยกเว้น)
+6. **ประเมินโควต้า Supabase** เมื่อกระทบการอ่าน/เขียน/Realtime (หัวข้อ "Supabase Free Plan")
+7. **เมื่อผู้ใช้สั่งให้ส่งงานขึ้นระบบ** — รวมผ่าน Pull Request เข้า `master` (ประวัติ repo ใช้ branch `codex/*` และ `claude/*`) → Vercel deploy → ตรวจเว็บจริงตาม 2.3 · ถ้าไฟล์ฝั่ง Agent เปลี่ยน แจ้งผู้ใช้ 4 อย่างตาม 2.4
+8. **รายงานตามจริง** — แยก "ทดสอบใน workspace" ออกจาก "ยืนยันบนเว็บจริง/MSSQL จริง/เครื่องร้าน" และบอกสิ่งที่ยังรอผู้ใช้
+
+### 2.3 เผยแพร่และตรวจเว็บจริง
+
+- branch หลักคือ **`master`** · **push/merge เข้า `master` = Vercel deploy เว็บจริงอัตโนมัติ** (build ราว 90 วินาที) ไม่ต้องรัน `npx vercel --prod` (ใน repo มีทั้ง `vercel.json` และ `netlify.toml` ที่เป็นแค่ config build/SPA redirect — ช่องทาง deploy ที่ใช้จริงตาม `CLAUDE.md` คือ Vercel)
+- **ผู้ใช้ทดสอบจากเว็บจริง ไม่ใช่ localhost** — ถ้าผู้ใช้บอกว่า "แก้แล้วยังไม่เห็น" อย่าเพิ่งแก้โค้ดซ้ำ ตรวจตามลำดับ: (1) `curl -s https://anin-label.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.\(js\|css\)'` เทียบ hash กับ `dist/assets/` ที่เพิ่ง build (2) **CSS hash ตรง = deploy แล้ว · JS hash ไม่ตรงไม่ได้แปลว่ายังไม่ deploy** (ค่าจาก `.env` ฝังอยู่ใน JS Vercel ใช้ค่าของตัวเอง hash จึงต่างเสมอ) ให้ดึงไฟล์ JS มา `grep` หาข้อความใหม่ที่เพิ่งเขียนแทน (3) ยืนยันแล้วว่า deploy → ให้ผู้ใช้กด **Ctrl+Shift+R** (F5 เฉย ๆ ได้ไฟล์เก่าจาก cache)
+- ตรวจสถานะ Vercel ของ merge commit และ assets บนเว็บจริงให้ตรงกับ build ก่อนบอกว่า "เผยแพร่แล้ว" · การแก้ใน workspace หรือส่ง ZIP ไปเครื่องร้านอย่างเดียวยังไม่ deploy Badge/หน้าเว็บ · `--print-sql` ที่ผ่านยืนยันเพียงว่าไฟล์/SELECT พร้อม ไม่ได้ยืนยันการเชื่อมต่อ MSSQL หรือการซิงค์จริง
+
+### 2.4 อัปเดต Agent ที่เครื่องร้าน — **ใช้ `git pull` ไม่ได้** (ผู้ใช้แจ้ง 2026-12-02)
+
+เครื่องที่รัน Agent อัปเดตด้วย **ดาวน์โหลดไฟล์ที่เปลี่ยนแล้ววางทับ** ข้อความใน `วิธีติดตั้ง-agent-*.md` ที่ให้ `git pull` / `git status` / ใช้โฟลเดอร์ `git clone` ล้าสมัยแล้ว (ส่วนเครื่องพัฒนา Arm / BigYa-spare ยัง `git pull origin master` แล้ว `npm install` ได้ตามปกติ — ตรวจ `git status` ก่อนเพื่อไม่ชนกับของค้าง) · ทุกครั้งที่ไฟล์ฝั่ง Agent เปลี่ยน ต้องบอกผู้ใช้ครบ 4 อย่าง:
+
+1. **ชื่อไฟล์ที่ต้องวางทับ** — ไล่ด้วย `git diff --name-only <รุ่นที่เครื่องร้านมี>..HEAD` เฉพาะไฟล์ฝั่ง Agent: `*-agent.mjs`, `mssql-readonly.mjs`, `promaxx-agents.mjs`, `*.bat`, `package.json`/`package-lock.json` · ตรวจก่อนว่าไฟล์ช่วยที่ Agent `import` ไม่เปลี่ยน (ถ้าเปลี่ยนต้องวางทุกไฟล์ที่เปลี่ยน) · บอกชัดว่าต้อง `npm ci` หรือไม่ (เฉพาะรอบที่ `package*.json` เปลี่ยน)
+2. **ลิงก์ดาวน์โหลด** (repo เป็น public) — หลัง merge: `https://github.com/it-anin/anin_sale_support/raw/master/<ไฟล์>` · ก่อน merge: ลิงก์ผูก commit SHA เต็ม (`…/blob/<SHA>/<ไฟล์>` หรือ `https://raw.githubusercontent.com/it-anin/anin_sale_support/<SHA>/<ไฟล์>`) เพราะ branch อาจถูกลบหลัง merge แต่ SHA ไม่หาย · เครื่อง Agent อาจออก GitHub ไม่ได้ → ผู้ใช้ดาวน์โหลดจากเครื่องอื่นแล้วนำไปวาง
+3. **SHA-256 ของไฟล์** (`sha256sum <ไฟล์>`) ให้ตรวจที่เครื่องร้านด้วย `certutil -hashfile <ไฟล์> SHA256` · ถ้าคัดลอกข้อความมาวางค่าอาจต่าง (ขึ้นบรรทัด/BOM) ให้ดูผล `--dry-run` แทน
+4. **ลำดับและวิธีตรวจ** — End Task → วางทับ → `node <agent>.mjs --dry-run` (บอกว่าต้องเห็นบรรทัดอะไร) → Run Task · บอกด้วยว่า SQL ใน Supabase / `GRANT` ใน SSMS ต้องทำก่อน หลัง หรือไม่ต้องทำ
+
+- ให้ **ดาวน์โหลดไฟล์** ไม่ใช่เปิด Notepad แล้ววางข้อความ (ภาษาไทยเพี้ยนถ้าไม่ได้บันทึกเป็น UTF-8) · `.env` ของ Agent ไม่อยู่ใน repo จึงไม่ถูกทับ · ไฟล์ `.bat` ต้องเป็น **CRLF** — ไฟล์ที่ดาวน์โหลดจาก raw เป็น LF ต้องแปลงก่อนใช้ (VS Code → เปลี่ยน End of Line เป็น CRLF)
+- Task Scheduler: **เอาติ๊ก "Stop the task if it runs longer than 3 days" ออก** · `.bat` ใช้ `ping` หน่วงเวลา ไม่ใช้ `timeout` (ใช้ไม่ได้ตอนไม่มีหน้าจอ)
+- แยกให้ชัดเสมอ: (ก) merge/push ให้มีไฟล์ให้ดาวน์โหลด (ข) Vercel deploy เว็บ (ค) SQL/Agent บนเครื่องร้าน — อย่าบอกว่าพร้อมใช้จริงทั้งหมดเพียงเพราะทดสอบใน workspace
+
+### 2.5 กฎที่ห้ามพลาด (สรุปข้ามฟีเจอร์ — รายละเอียดอยู่ในหัวข้อเฉพาะเรื่องและ `CLAUDE.md`)
+
+| หมวด | กฎ | ตรวจที่ |
+| --- | --- | --- |
+| MSSQL | ProMaxx เป็น POS หลัก — **SELECT อย่างเดียว** ห้ามสร้าง/แก้ view/index/trigger/procedure/ตารางพัก · ห้ามเบราว์เซอร์ต่อ MSSQL · ห้ามเปิดพอร์ต 1433 หรือทำ API ในร้านแล้วเปิด tunnel · ทุก SQL ของ Agent ผ่าน `assertReadOnlySql`: ต้องขึ้นต้นด้วย `SELECT` (CTE ที่ขึ้นต้น `WITH` จึงใช้ไม่ได้) · ห้ามมี `;` · ห้ามมีคำ `INSERT/UPDATE/DELETE/MERGE/DROP/ALTER/CREATE/TRUNCATE/EXEC/EXECUTE/GRANT/REVOKE/DENY/INTO/BACKUP/RESTORE/DBCC/SHUTDOWN/KILL` แม้อยู่ในสตริง (คอมเมนต์ถูกตัดก่อนตรวจ) | `mssql-readonly.mjs` |
+| MSSQL | บัญชี `web_readonly` ใช้ร่วม 4 Agent (19 ตาราง) — แก้ SQL/GRANT ตัวไหนต้องแก้ตารางสิทธิ์และรัน query ตรวจ · ทดสอบสิทธิ์ด้วย `fn_my_permissions` ห้ามลองเขียนจริง | `docs/mssql-readonly-grants.md` |
+| ถามเมื่อไร | ห้ามเพิ่มรอบ SELECT ตามเวลา/focus/สลับหน้า — Price 08:00 + Admin · Promotion 08:05 + Admin · Stock/Pending เฉพาะมีคำขอ | 1.5 |
+| Supabase | คำสั่งที่เปลี่ยนข้อมูลต้อง `await` และเช็ก `error` เสมอ — `void supabase.from(...)...` ไม่เคยส่งคำขอจริง (query builder เป็น thenable ไม่ใช่ Promise) · ห้ามลบแถวใน state ก่อน DB ยืนยัน | `CLAUDE.md` หัวข้อ `void supabase` |
+| Supabase | `products` เขียนทางเดียวคือ `swap_products_from_import()` (เทียบ barcode แก้เฉพาะแถวที่ต่าง) และต้องเรียก `log_price_changes()` ก่อนแก้ในธุรกรรมเดียวกัน — ห้ามรัน swap รุ่นเก่าของบอท CSV ทับ | `price-agent-setup.sql` |
+| Supabase | Realtime publish เฉพาะตารางสถานะ/สรุปแถวเดียว ไม่ publish ตารางที่เขียนทีละหลายร้อยแถว (`price_change_log`, `stock`, `pending_transfers`, `promotion_items`) · `pending_docs_sync.last_error` อ่านได้สาธารณะ — ใส่ข้อความสั้นจาก `publicErrorMessage()` ห้ามข้อความดิบของ driver | `*-setup.sql` |
+| โควต้า | ใช้ Supabase Free เป็นค่าเริ่มต้น ประเมินก่อนเพิ่ม polling/Realtime/query ก้อนใหญ่ ห้ามอัปเกรดแผนหรือซื้อ add-on เอง | หัวข้อ "Supabase Free Plan" |
+| ความลับ | `.env`, log และ ZIP ติดตั้งห้าม commit · ค่าลับของ Agent ห้ามขึ้นต้น `VITE_` (Vite ฝังลง JS สาธารณะ) | `.gitignore` |
+| ป้ายราคา | **FROZEN**: ห้ามแก้ `.lbl-*`, `.label-print`, `.print-only`, `generateBarcode` (CODE128 `width: 3, height: 90` + `barcodeCache` ห้ามเอา cache ออก), `FIXED_THERMAL` โดยผู้ใช้ไม่สั่ง · เปลี่ยนโครงป้ายต้องแก้ 3 จุดพร้อมกัน (Live Preview / Preview modal / `.print-only`) | `App.tsx`, `App.css` |
+| ป้ายโปรโมชั่น | `PROMOTION_LABEL_CSS` **ห้ามมี `@page`** (ถูก inject เข้าหน้าหลักเพื่อพรีวิว จะไปทับการพิมพ์ของหน้า Price) — `@page` อยู่ใน `PROMOTION_PRINT_PAGE_CSS` ที่ใช้เฉพาะ popup พิมพ์ | `promotionLabel.ts` |
+| ตาราง UI | `.product-table` (หน้า Price, Stock, Customer, Outbound, Pending — ทุกหน้ายกเว้น Price ใส่ `.stock-table` ซ้อนอีกชั้น) และ `.ss-table` (Sale Support, กว้างขั้นต่ำ 1500px) เป็น `table-layout: fixed` — มีเพียง `.ss-table--order` / `.ss-table--backorder` ที่ override เป็น `auto` · เพิ่มปุ่ม/ข้อความในเซลล์ของตาราง fixed ต้องขยาย `width` คอลัมน์นั้นและหั่นจากคอลัมน์อื่นให้รวม 100% (เนื้อหาที่ล้นถูก `overflow` ตัดหายทั้งที่อยู่ใน DOM) · ผลรวม % เกิน 100 ไม่ได้แปลว่าเป็น auto layout · `grep -n table-layout App.css` ก่อนสรุป (ข้อความใน `CLAUDE.md` ที่ว่า `.ss-table` เป็น auto ล้าสมัยแล้ว) | `App.css` |
+| ค้นหา | ค้นเลข 6 หลักต้อง `.or('sku.eq.x,barcode.eq.x')` (ตรงตัวทั้งสองคอลัมน์) ห้ามกลับเป็น `.eq('sku', …)` อย่างเดียว | `App.tsx` |
+| สิทธิ์/หน้า | Edit Price เปิดเฉพาะ `PURCHASING` (ตรวจซ้ำตอน render) ไม่เพิ่ม row ใน `app_page_settings` ไม่เพิ่ม `onGoEditPrice` · Pending ปิดสำหรับ PURCHASING/SALE_ADMIN · ห้ามเอา `branchNotSupported` ออกจาก `OutboundPage.tsx` (Sale Admin จะส่งใบเบิกในนามสาขา SRC โดยไม่รู้ตัว) | `App.tsx`, `pageAccess.tsx` |
+| โปรไฟล์ | `Profile.branch` ทำ 3 หน้าที่ (ดู 1.3) · CHECK ของ `promotion_seen` ต้องตรงกับ `PROFILES` · เพิ่มรหัส/สาขาใหม่ต้องไล่ทุกจุดที่ใช้ `branch` | `auth.ts` |
+| Windows | `.bat` ที่มี label/goto ต้องเป็น **CRLF** — `.gitattributes` บังคับเฉพาะ `run-pending-docs-agent.bat`, `run-price-agent.bat`, `run-promotion-agent.bat` (`run-stock-agent.bat` เป็น CRLF ใน repo แต่ไม่มีกฎบังคับ) อย่าแปลงเป็น LF | `.gitattributes` |
+
+## 3. สิ่งที่แก้ไขล่าสุด
+
+เรียงใหม่สุดก่อน (จาก `git log --first-parent` ของ `master` กับ `docs/promotion.md`) · ✅ = ทดสอบใน workspace แล้ว · ⏳ = ยังต้องทำ/ยืนยันนอก workspace
+
+| วันที่ | การเปลี่ยนแปลง | อ้างอิง |
+| --- | --- | --- |
+| 2026-12-03 | **Promotion — ชุด 11/2/1 "ทุกๆ x บาท" (ตอนนี้ `BMSs 490 free S00159`) เป็นการ์ดข้อมูลอย่างเดียว:** ขึ้นหน้าแรกพร้อม "ซื้อครบ x บาท" แต่กดเข้าไปพิมพ์ป้ายไม่ได้ (`PromotionInfoCard` ไม่มี onClick/role/tabIndex) · Agent ยังส่งแถวขึ้น Supabase แต่ `promo_price`/`promo_text` เป็น NULL จุดแดง/NEW จึงไม่นับ · ตัดสินใน JS 2 ที่ที่ต้องตรงกัน (`isInfoOnlyPromotion` ใน Agent · `isInfoOnly` ใน `promotionRows.ts`) · ใน PR เดียวกันเคยตัดทั้งชนิดโปร (`25cbe07`) แล้วกลับเป็นการ์ดข้อมูล (`765bebf`) ตามที่ผู้ใช้อธิบายเพิ่ม ✅ | [#32](https://github.com/it-anin/anin_sale_support/pull/32) |
+| 2026-12-02 → 03 | **Promotion — `200776 MYBACIN` (ชุด 11/1/1 "ลดเฉพาะ x บาทแรก") ขึ้นหน้าเว็บและพิมพ์ป้ายได้** เป็นข้อยกเว้นของกฎ "โปรแถมไม่ทำป้าย" (ผู้ใช้ส่งภาพหน้าจอ ProMaxx ยืนยันข้อความ · ยืนยัน 2026-12-03 ให้คงเดิม) ✅ | [#31](https://github.com/it-anin/anin_sale_support/pull/31) |
+| 2026-12-02 | **Promotion — อ่านจำนวนเงิน x** จาก `PROCONDITIONVALUE.VALUEA` (คำสั่งแยก `PROMOTION_CONDITION_SQL` เฉพาะ 4 คอลัมน์ · ทนต่อ "ยังไม่มีสิทธิ์ SELECT") · `promotion-setup.sql` ล้าง `data_hash` เองเมื่อเพิ่มคอลัมน์ · บันทึกผล SSMS/`--dry-run` จริง · **บันทึกว่าเครื่อง Agent ที่ร้านใช้ `git pull` ไม่ได้** (2.4) ✅ | [#29](https://github.com/it-anin/anin_sale_support/pull/29) · ต่อมา [#30](https://github.com/it-anin/anin_sale_support/pull/30) เคยให้ 11/2/1 พิมพ์ป้ายได้ แล้วถูกแทนที่ด้วย [#32](https://github.com/it-anin/anin_sale_support/pull/32) |
+| 2026-12-02 | **Promotion — บรรทัด "เงื่อนไข" บนการ์ดโปร** (`describeCondition` + `CONDITION_RULES`) · เอาโน้ต "มี N โปรโมชั่นที่ไม่แสดง" และข้อความแนะนำออกตามคำสั่งผู้ใช้ ✅ | [#28](https://github.com/it-anin/anin_sale_support/pull/28) |
+| 2026-12-02 | **Promotion — หน้าแบบที่ 6 "Label Stack"** (การ์ดโปรพร้อมพัดป้าย → ไทล์ภาพป้ายให้แตะเลือก + ตะกร้าพิมพ์ข้ามโปร) · แกลเลอรี 10 แบบ `public/promotion-page-designs.html` ✅ | [#27](https://github.com/it-anin/anin_sale_support/pull/27) |
+| 2026-12-02 | **Promotion — ตัดโปรที่มีของแถมทุกรูปแบบ** (`PROFREEITEM`) ไม่ทำป้าย ✅ | [#26](https://github.com/it-anin/anin_sale_support/pull/26) |
+| 2026-12-02 | **Promotion — ปรับหลังเริ่มฟีเจอร์ (4 รายการ):** ป้ายใช้แบบที่ 4 "ขอบฟันปลา" · ซ่อนแถวที่ไม่มีราคาโปรตั้งต้น + ปุ่มสลับดู · เปลี่ยนข้อความเตือนในตัวอย่างป้ายเป็น "ไม่มีราคาโปรโมชั่น" · **เพิ่มป้าย `DEMO` ที่ปุ่ม Promotion** (`badge: 'DEMO'` ใน `PAGE_NAV` ของ `pageAccess.tsx` + CSS `.page-nav-badge` — เป็น commit ตรงบน `master` ไม่ผ่าน PR · **ยังอยู่ ณ 2026-12-03** ลบค่า `badge` ได้เมื่อผู้ใช้ยืนยันว่าพร้อมใช้งานจริง) ✅ | [#23](https://github.com/it-anin/anin_sale_support/pull/23) (ป้าย) · [#24](https://github.com/it-anin/anin_sale_support/pull/24) (ซ่อนแถว) · [#25](https://github.com/it-anin/anin_sale_support/pull/25) (ข้อความเตือน) · `b19e5ee` (DEMO) |
+| 2026-12-01 → 02 | **Promotion — เริ่มฟีเจอร์ (ปุ่มนำทางที่ 8):** Agent (08:05 + คำขอ Admin) · `promotion-setup.sql` · หน้า/ตะกร้า/พิมพ์ผ่าน popup · จุดแดง · **ราคาโปร = ราคาระดับ 9 ของ R05.105** ✅ | [#22](https://github.com/it-anin/anin_sale_support/pull/22) |
+| 2026-11-23 | **ปุ่มลิงก์ฟอร์มภายนอกบน Hero** (ขอคืนเงิน / ขออนุมัติขนส่ง · แบบ Expanding Rail · แก้ที่ `EXTERNAL_LINKS` ใน `pageAccess.tsx`) ✅ | [#21](https://github.com/it-anin/anin_sale_support/pull/21) |
+| 2026-11-18 | **Price — แบนเนอร์ "ตรวจราคาล้มเหลว"** (`last_error` หรือไม่ได้ตรวจเกิน 25 ชม.) หลังสิทธิ์ `web_readonly` ถูกถอดตอนแก้ GRANT ให้โปรเจ็คอื่น → รอบ 08:00 ล้มโดยไม่มีใครรู้ · เพิ่ม `docs/mssql-readonly-grants.md` ✅ | `a978840` |
+| 2026-11-10 → 11 | **Edit Price (จัดซื้อ):** เปิดตัว `4fd749f` · TXT เฉพาะหน่วยที่เลือก ([#13](https://github.com/it-anin/anin_sale_support/pull/13)) · TXT ทุกทิศทางทุน ([#14](https://github.com/it-anin/anin_sale_support/pull/14)) · Product Master ใช้ตาราง Supabase ร่วมกับ SaleSupport ([#15](https://github.com/it-anin/anin_sale_support/pull/15)) · ดีไซน์ 14 Comparison Matrix ([#16](https://github.com/it-anin/anin_sale_support/pull/16)) · คง Header เดิม ([#17](https://github.com/it-anin/anin_sale_support/pull/17)) · ตาราง 10 แถวต่อหน้า · อนุญาตคอลัมน์เพิ่มใน Product Master ([#20](https://github.com/it-anin/anin_sale_support/pull/20)) ✅ | รายละเอียด: `docs/edit-price.md` |
+| 2026-11-10 | **Price Agent อ่าน MSSQL 08:00 น. + Admin ขอ** แทนไฟล์ CSV ([#10](https://github.com/it-anin/anin_sale_support/pull/10)) · **ช่องค้นหา Order/BackOrder** ([#11](https://github.com/it-anin/anin_sale_support/pull/11)) · **Stock Agent แบบ on-demand** + launcher รวม Pending/Stock (`0a4e995`) ✅ | หัวข้อ Price Agent ด้านล่าง |
+| 2026-11-04 → 07 | สิทธิ์ปุ่มนำทางตามโปรไฟล์ (ปุ่มจาง) · จุดแดง Pending · พิมพ์ป้ายทั้ง batch ราคาเปลี่ยน · หน้าล็อกอิน Guided Path · Stock ขอข้อมูลสดจากหน้าเว็บ · กฎโควต้า Supabase Free ที่ผู้ใช้กำหนด 2026-11-07 | `git log` |
+| ก่อนหน้านี้ | Pending Docs (2026-10-27) · ตรวจหัวคอลัมน์ Product Master (2026-10-29) · Sale Admin (2026-08-19) ฯลฯ | `CLAUDE.md`, `git log` |
+
+**ที่ยังค้าง / ยังไม่ได้ยืนยัน (ณ 2026-12-03)** — อย่ารายงานว่าเสร็จสมบูรณ์จนกว่าผู้ใช้ยืนยัน:
+
+- ✅ **ที่ผู้ใช้แจ้งว่าทำแล้ว (บันทึกใน `docs/promotion.md` ไม่ใช่ที่ตรวจเองรอบนี้):** รัน `promotion-setup.sql` บน Supabase จริง (2026-12-02) · `GRANT` 4 ตารางโปรแรกผ่าน · วาง Agent รุ่น "เงื่อนไข + จำนวน" ([#29](https://github.com/it-anin/anin_sale_support/pull/29)) ทับที่เครื่องร้านและ `--dry-run` กับ MSSQL จริงผ่าน (98 แถว / 3 โปร / มีราคา 50 / ข้าม 0) · ซิงค์ครั้งแรกแล้ว
+- ⏳ **Promotion · เครื่องร้าน (รุ่น 2026-12-03):** ยังไม่มีบันทึกว่าวางไฟล์ `promotion-agent.mjs` รุ่นล่าสุดและรัน `--dry-run` — จาก [#29](https://github.com/it-anin/anin_sale_support/pull/29) ถึง `9c1b2c4` ไฟล์ฝั่ง Agent ที่เปลี่ยนมีเพียง `promotion-agent.mjs` (`mssql-readonly.mjs` และ `package*.json` ไม่เปลี่ยน → วางไฟล์เดียว ไม่ต้อง `npm ci`) · ขั้นตอนตามหัวข้อ 2.4: End Task → วางทับ → `node promotion-agent.mjs --dry-run` → Run Task → Admin กด "อัปเดตข้อมูลโปรโมชั่น" 1 ครั้ง → Ctrl+Shift+R · รุ่นนี้ไม่ต้องรัน SQL ใน Supabase เพิ่ม (ตารางเปลี่ยนไม่มี)
+- ⏳ **Promotion · สิทธิ์ `PROCONDITIONVALUE`:** ยังไม่มีบันทึกว่ารัน `GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly;` (GRANT 4 ตารางโปรแรกผ่านแล้ว แต่ตารางนี้เพิ่มทีหลังใน [#29](https://github.com/it-anin/anin_sale_support/pull/29)) — ถ้ายังไม่ได้ GRANT Agent ข้ามเฉพาะจำนวนเงินและไม่ล้มทั้งรอบ: บรรทัด "ซื้อครบ x บาท"/"ลดเฉพาะ x บาทแรก" ไม่ขึ้น และ `200776 MYBACIN` (11/1/1) ยังถูกตัดเพราะอ่านจำนวนเงินไม่ได้ · หลัง GRANT ให้รัน query ตรวจใน `docs/mssql-readonly-grants.md` (ต้อง `can_select = 1` ครบ 19 ตาราง) แล้ว Admin กด "อัปเดตข้อมูลโปรโมชั่น" 1 ครั้ง
+- ⏳ **Promotion · ข้อมูลจริง:** รอผู้ใช้เทียบ 3 ตัวอย่างราคากับหน้าจอ R05.105 (`800352` ขวด 144→110.53 · `500059` ขวด 573→550 · `500060` กระปุก 516→478.95) · ยังไม่ได้ยืนยันกลับว่าหน้าเว็บจริงแสดงถูกต้องกับข้อมูลจริง · Task Scheduler ของ `run-promotion-agent.bat` ยังไม่ยืนยัน · ปุ่ม Promotion ยังมีป้าย `DEMO` (รอผู้ใช้ยืนยันว่าพร้อมใช้งานจริง)
+- ⏳ **ทั่วไป:** ไม่มีสิทธิ์ดู Supabase Usage — ยังยืนยันยอดโควต้าจริงไม่ได้ ตัวเลขในหัวข้อโควต้าเป็นสมมติฐาน
+
+---
+
 ## SaleSupport — อัปโหลด Product Master (2026-11-11)
 
 - ไฟล์ `.xlsx` ต้องมีหัวมาตรฐานทั้ง 16 ช่องครบ: `SKU`, `Name`, `BASE_UNIT`, `ABC`, `XYZ`, `ABCXYZ`, `MULTIPLY`, `SUPPLIER`, `Set_Deal`, `PURCHASE_UNIT`, `ทุนซื้อ`, `Buying_deal_normal`, `Buying_deal_free`, `Group`, `Group %`, `BREAK_PACK` · สลับลำดับได้และเทียบชื่อแบบ normalize โดยไม่สนตัวพิมพ์ใหญ่/เล็ก
@@ -101,13 +326,13 @@
 - **ราคาโปร = ระดับราคา 9 ของ R05.105** (ผู้ใช้ยืนยัน 2026-12-01): Agent อ่าน `ITEMPRICELEVEL` `LEVELNO = 9` ค่าอยู่ที่ `FMLPRICE` ซึ่งเป็น**สูตรราคา** (ตัวเลข / `+N` / `-N` / `±N%` จากราคาระดับ 0 — `computeLevelPrice` คำนวณเหมือนช่อง "ราคาขาย" ของรายงาน) **อ่านเฉพาะระดับ 9 และ 0 เท่านั้น — ระดับ 4 = ราคาทุน ห้ามอ่าน/ห้ามส่งขึ้น Supabase** (เทสตรวจเลข `LEVELNO` ใน SQL และรัน SQL จริงบน SQLite) · ไม่มีราคาระดับ 9 หรือสูตรใช้ไม่ได้ = `promo_price` NULL แถวต้องพิมพ์ไม่ได้ ห้ามปล่อยป้ายว่าง ห้ามเอาราคาปกติ/ราคาทุนมาแทน · **เว็บซ่อนแถวแบบนี้ตั้งต้น + ปุ่มสลับดู** (ผู้ใช้เลือก 2026-12-02: โปรแบบ "ซื้อครบ…" ลิสต์สินค้านับตามเงื่อนไขทั้งชุดแต่ลดจริงแค่บางตัว — ห้ามเปลี่ยนค่าเริ่มต้นเป็นแสดง) · **โปรแถม = โปรที่มีของแถม (แถวใน `PROFREEITEM`) ไม่ว่ารูปแบบใด ไม่ทำป้าย (ผู้ใช้สั่ง 2026-12-02: "ซื้อครบมูลค่า แถมสินค้า" และ "ซื้อ 1 แถม 1"): Agent ตัดทั้งโปรและนับรวมใน `skipped_promotions` (`GIFT_PROMOTION_PREDICATE` ที่เดียว ไม่ผูกเลขรูปแบบโปร) — `PRORESULTTYPE`/`COUNTINGQUANTITY` เท่ากันทุกโปร ห้ามใช้แยก · **ข้อยกเว้น (ผู้ใช้สั่ง 2026-12-02): โปรแถมชุด 11/1/1 "ลดเฉพาะ X บาทแรก" ที่อ่านจำนวนเงินได้ขึ้นหน้าเว็บ (ตอนนี้ = `200776 MYBACIN`) — ตัดสินใน JS `isShownGiftPromotion`/`SHOWN_GIFT_COMBOS` · โปรแถมชุดอื่นยังตัด** · ℹ️ **โปรชุด 11/2/1 "ทุกๆ x บาท" (เช่น `BMSs 490 free S00159`) = การ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้ ไม่ว่ามีของแถมหรือไม่ (ผู้ใช้สั่ง 2026-12-03: ปกติเป็นโปรซื้อครบมูลค่าแล้วแถม ไม่ต้องเข้าหน้าปริ้น แล้วอธิบายว่าหมายถึงให้การ์ดยังโชว์เป็นข้อมูล — กลับคำสั่ง 2026-12-02 เย็น) — Agent ยังส่งแถวขึ้น Supabase แต่ `promo_price`/`promo_text` เป็น NULL (จุดแดง/ป้าย NEW นับจากแถวใน Supabase จึงไม่นับ) ตัดสินใน JS `isInfoOnlyPromotion`/`INFO_ONLY_PROMOTION_COMBOS` (เว็บ: `isInfoOnly`/`INFO_ONLY_COMBOS` — 2 ที่ต้องตรงกัน · ต้องไม่ซ้ำกับ `SHOWN_GIFT_COMBOS`) · `200776 MYBACIN` (11/1/1) คงเดิม พิมพ์ป้ายได้** · เปลี่ยนขอบเขตเพิ่มต้องถามผู้ใช้ก่อน (ดู `docs/promotion.md` หัวข้อ "โปรแถม")** และจุดแดง/"(N ใหม่)"/ป้าย NEW นับเฉพาะแถวที่ปริ้นได้ (`promotion_unread_count` ใน SQL ต้องตรงกับ `canPrint()`) · `promo_text` ยังไม่มีที่มา (NULL) · `node promotion-agent.mjs --dry-run`/`--once` กับ MSSQL จริงสำเร็จแล้ว (2026-12-02 รุ่นก่อนการ์ดข้อมูล: 98 แถว / 3 โปร / มีราคา 50 / ข้าม 0 — รุ่น 2026-12-03 คาดว่ายังเป็น 98 แถว / 3 โปร / ข้าม 0 + บรรทัดโปร "ทุกๆ x บาท" (306 · 51 แถวไม่มีราคา) ⏳ ยังไม่ได้ `--dry-run`) แต่ ⏳ ยังรอผู้ใช้เทียบ 3 ตัวอย่างกับหน้าจอ R05.105
 - **ดีไซน์ป้าย = แบบที่ 4 "ขอบฟันปลา"** (ผู้ใช้เลือก 2026-12-02) จาก `public/promotion-label-designs.html` (ทุกแบบมีคำว่า NEW) ใช้หมึกมาก ควรพิมพ์ทดลองก่อนใช้จริง วิธีเปลี่ยนแบบดู `docs/promotion.md`
 - `promotion-agent.mjs` ถาม MSSQL เฉพาะ **08:05 น. ไทย** (เหลื่อมจาก Price 08:00) หรือคำขอ Admin ห้ามเพิ่มรอบ SELECT ตามเวลา · SQL ต้องผ่าน `assertReadOnlySql` (ห้าม `;`, CTE, คำเขียนแม้ในสตริง) · `@today` ส่งเป็น `VarChar(10)` ไม่ส่ง JS Date · ราคาปกติ/บาร์โค้ดมาจาก `products` ผ่าน view ไม่ดึงจาก MSSQL
-- ตารางโปร 4 ตาราง (`PROMOTION`, `PROSELECTITEM`, `PROSELECTITEMLIST`, `PROFREEITEM`) ต้อง `GRANT SELECT` ให้ `web_readonly` (`ITEMPRICELEVEL` ใช้ร่วมกับ Stock อยู่แล้ว) แก้ SQL ของ Agent แล้วต้องแก้ `docs/mssql-readonly-grants.md` (มีเทสเทียบ)
-- ปุ่ม Promotion: `DEFAULT_VISIBILITY.promotion = true` ทุกรหัส **ไม่มีแถวใน `app_page_settings`** · `usePromotionSync` mount ที่ App เหนือด่านล็อกอิน · จุดแดงดับด้วย "✓ รับทราบ" เท่านั้น เปิดดูเฉย ๆ ไม่ดับ · เว็บกรองช่วงวันด้วยวันที่เวลาไทยและไม่ดึงข้อมูลใหม่เมื่อข้ามเที่ยงคืน
+- ตารางเฉพาะของโปร **5 ตาราง** (`PROMOTION`, `PROSELECTITEM`, `PROSELECTITEMLIST`, `PROFREEITEM` + `PROCONDITIONVALUE` ที่เพิ่มทีหลังเมื่อ 2026-12-02) ต้อง `GRANT SELECT` ให้ `web_readonly` — Agent Promotion อ่านรวม **9 ตาราง** (5 ตารางนี้ + `ITEMS`, `ITEMUNIT`, `UNITNAME` + `ITEMPRICELEVEL` ที่ใช้ร่วมกับ Stock อยู่แล้ว) แก้ SQL ของ Agent แล้วต้องแก้ `docs/mssql-readonly-grants.md` (มีเทสเทียบ)
+- ปุ่ม Promotion: `DEFAULT_VISIBILITY.promotion = true` ทุกรหัส **ไม่มีแถวใน `app_page_settings`** · **ป้าย `DEMO` มุมบนซ้ายของปุ่ม** (`badge: 'DEMO'` ใน `PAGE_NAV` ของ `pageAccess.tsx` → `<span className="page-nav-badge">` + CSS `.page-nav-badge` ใน `App.css` · เพิ่ม 2026-12-02 ตอนทดลองใช้ · **ยังอยู่ ณ 2026-12-03**) — ผู้ใช้ยังไม่ได้บอกให้เอาออก อย่าลบเอง ลบเมื่อผู้ใช้ยืนยันว่าพร้อมใช้จริงด้วยการลบค่า `badge` บรรทัดเดียว (ไม่มีเทสผูกกับป้ายนี้; `docs/promotion.md` บันทึกไว้แล้ว) · `usePromotionSync` mount ที่ App เหนือด่านล็อกอิน · จุดแดงดับด้วย "✓ รับทราบ" เท่านั้น เปิดดูเฉย ๆ ไม่ดับ · เว็บกรองช่วงวันด้วยวันที่เวลาไทยและไม่ดึงข้อมูลใหม่เมื่อข้ามเที่ยงคืน
 - **บรรทัดเงื่อนไขบนการ์ดโปร (2026-12-02):** Agent อ่าน `PROMOTION.OPTCONDITIONVALUE`/`OPTPRODISCITEM` เป็น "ข้อมูลแสดงผล" (🚫 ห้ามใช้ตัดสินว่าโปรไหนเข้า/ออกใน SQL — เทส `NEVER_A_FILTER` กัน · ข้อยกเว้นที่ผู้ใช้สั่ง ทำใน JS ไม่ใช่ SQL: ชุด 11/1/1 ใช้ตัดสินว่า "ไม่ตัด" โปรแถม (2026-12-02) · ชุด 11/2/1 ใช้ตัดสินว่า "เป็นการ์ดข้อมูล พิมพ์ป้ายไม่ได้" (2026-12-03)) → `promotion_items.opt_condition_value`/`opt_discount_item` → เว็บแปลงเป็นข้อความด้วย `describeCondition` (`promotionRows.ts` ตาราง `CONDITION_RULES`) **เฉพาะชุดค่าที่ผู้ใช้ยืนยันและขึ้นเว็บ (ตอนนี้ 21/3/4 = "ได้ส่วนลดทุกชิ้น" · 11/1/1 และ 11/2/1)** ชุดอื่น/ข้อมูลไม่ครบ = ไม่แสดง ห้ามเดา ห้ามแสดงเลขดิบ · ℹ️ **11/2/1 "ทุกๆ x บาท" = "ซื้อครบ x บาท" บนการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้ (ผู้ใช้สั่ง 2026-12-03 · `PromotionInfoCard` ห้ามมี onClick/role/tabIndex/ปุ่ม — เทสสัญญาไฟล์กัน)** · **11/1/1 = "ลดเฉพาะ x บาทแรก"** (ข้อความจริงใน ProMaxx ของ `200776 MYBACIN` — ผู้ใช้ส่งภาพหน้าจอ 2026-12-02 ค่ำ · เคยเดาว่า "ครบ x บาท" ผิด) ทำแล้ว: x = `PROCONDITIONVALUE.VALUEA` — Agent อ่านด้วยคำสั่งแยก `PROMOTION_CONDITION_SQL` (เฉพาะ `SYSPROMOTIONID`/`SYSCONDITIONNO`/`VALUEA`/`OPERATOR` ห้าม `SELECT *`) และ **ทนต่อ "ยังไม่มีสิทธิ์ SELECT"** (ข้ามเฉพาะจำนวน ไม่ล้มทั้งรอบ) · **ต้อง `GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly;`** (ผู้ใช้รัน · ตารางที่ Agent อ่านเป็น 19 · `docs/mssql-readonly-grants.md`) · ใช้จำนวนเฉพาะโปรที่มีแถวเงื่อนไขเดียว + `>=` + ค่า > 0 · `loadPromotionItems` ถอยกลับทีละชั้นเมื่อ view ยังไม่มี `opt_*`/`condition_amount` (เว็บ deploy ก่อน SQL เสมอ) · ต้องรัน `promotion-setup.sql` ซ้ำ (เพิ่มคอลัมน์ + `drop`/สร้าง `promotion_parse_rows` ใหม่) แล้วอัปเดต Agent
 - **ข้อความที่เอาออกตามคำสั่งผู้ใช้ 2026-12-02:** โน้ต "มี N โปรโมชั่นที่ไม่แสดงในหน้านี้" และ "👆 แตะที่ภาพป้ายเพื่อเลือก · ตัวเลขใต้ป้าย = จำนวนที่จะพิมพ์" — อย่าใส่กลับโดยไม่ถาม (`skipped_promotions` ยังนับแต่ไม่แสดง)
 - ห้ามแก้โค้ด FROZEN ของป้ายราคา (`.lbl-*`, `.label-print`, `.print-only`, `generateBarcode`) ป้ายโปรโมชั่นใช้ `.pl*` ใน `promotionLabel.ts` และ **ห้ามมี `@page` ใน `PROMOTION_LABEL_CSS`** (พิมพ์ผ่าน popup ที่มี `@page` ของตัวเอง ต้องมี `html,body{margin:0}` และ `print-color-adjust: exact`)
-- ยังไม่ได้ยืนยันกับ MSSQL/Supabase จริง: เทสทั้งหมดใช้ PGlite, fixture, Supabase จำลอง — ต้องให้ผู้ใช้รัน `--dry-run` ที่เครื่องร้านและเทียบกับรายงาน R17.103
-- เทส: `npm run test:promotion` (SQL บน PGlite, Agent, ฟังก์ชันบริสุทธิ์, โหลดรายการ, ป้าย) + `npm run test:hero-links` (ปุ่ม 8 ช่อง)
+- เทสในรีโปใช้ PGlite, fixture (SQLite) และ Supabase จำลองเท่านั้น ไม่ต่อระบบจริง — ผลบนระบบจริงที่ผู้ใช้แจ้งแล้ว (รัน SQL บน Supabase จริง · `--dry-run`/`--once` กับ MSSQL จริงของรุ่นก่อนการ์ดข้อมูล · เทียบจำนวนแถวกับ SSMS/R17.103) กับสิ่งที่ยังค้าง (รุ่น 2026-12-03 บนเครื่องร้าน · GRANT `PROCONDITIONVALUE` · เทียบราคา 3 ตัวอย่างกับ R05.105) อยู่ท้ายหัวข้อ 3 และใน `docs/promotion.md`
+- เทส: `npm run test:promotion` **132 ข้อ ณ 2026-12-03** (SQL บน PGlite, Agent, ฟังก์ชันบริสุทธิ์, โหลดรายการ, ป้าย, สัญญาไฟล์หน้า) + `npm run test:hero-links` (ปุ่ม 8 ช่อง) · รันแล้วจำนวนต่ำกว่า 132 = มีเทสหาย ต้องหาสาเหตุก่อนสรุปว่าผ่าน
 
 ## Supabase Free Plan — โควต้าและการแจ้งเตือน
 
