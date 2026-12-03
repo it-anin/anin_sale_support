@@ -17,9 +17,9 @@ const label = (extra = {}) => ({
   period: '1–15 ธ.ค. 69', oldPrice: '15', promoPrice: { int: '12', dec: '' }, promoText: '', ...extra,
 });
 
-test('ป้ายราคาโปร: มีคำว่า NEW · ช่วงวัน · ราคาปกติขีดฆ่า · ราคาโปร · หน่วย · รูปบาร์โค้ด · SKU+เลขบาร์โค้ด', () => {
+test('ป้ายราคาโปร: มีแคปซูลคู่ SALE | เฉพาะสมาชิก · ช่วงวัน · ราคาปกติขีดฆ่า · ราคาโปร · หน่วย · รูปบาร์โค้ด · SKU+เลขบาร์โค้ด', () => {
   const html = buildPromotionLabelHtml(label());
-  assert.ok(html.includes('<span>NEW</span>'), 'ทุกป้ายต้องมีคำว่า NEW');
+  assert.ok(html.includes('<span class="pl-duo"><span class="pl-new"><span>SALE</span></span><span class="pl-mem">เฉพาะสมาชิก</span></span>'), 'ทุกป้ายต้องมีแคปซูลคู่ SALE | เฉพาะสมาชิก');
   assert.ok(html.includes('1–15 ธ.ค. 69'));
   assert.ok(html.includes('<s>฿15</s>'));
   assert.ok(html.includes('<b class="hl">12</b>'));
@@ -60,13 +60,13 @@ test('โปรแบบข้อความ: ใช้ .is-text และข�
   assert.equal(textFontPt('x'.repeat(57)), 6.5);
 });
 
-test('ข้อมูลที่ไม่มี: ไม่วาดราคาขีดฆ่า/หน่วย/รูปบาร์โค้ด แต่ยังมีป้ายครบ (NEW, ชื่อ, ราคาโปร, SKU)', () => {
+test('ข้อมูลที่ไม่มี: ไม่วาดราคาขีดฆ่า/หน่วย/รูปบาร์โค้ด แต่ยังมีป้ายครบ (SALE, เฉพาะสมาชิก, ชื่อ, ราคาโปร, SKU)', () => {
   const html = buildPromotionLabelHtml(label({ oldPrice: '', unit: '', barcode: '', barcodeSrc: '' }));
   assert.ok(!html.includes('pl-old'));
   assert.ok(!html.includes('pl-unit'));
   assert.ok(!html.includes('<img'));
   assert.ok(html.includes('<span class="num">100098</span>'));
-  assert.ok(html.includes('NEW') && html.includes('class="pl-name"') && html.includes('class="pl-promo"'));
+  assert.ok(html.includes('SALE') && html.includes('เฉพาะสมาชิก') && html.includes('class="pl-name"') && html.includes('class="pl-promo"'));
 });
 
 test('ลายขอบฟันปลา (แบบที่ 4): SVG ฝังทุกป้าย — ซิกแซก 66/58 ทุก 8.5 หน่วยครบ 21 จุด ปิดที่มุมล่างขวา/ซ้าย · ไม่ใช่ <img> และไม่รับค่าจากข้อมูล', () => {
@@ -87,10 +87,12 @@ test('ลายขอบฟันปลา (แบบที่ 4): SVG ฝัง
   assert.equal(buildPromotionLabelHtml(label({ name: '<svg onload=x>' })).match(/<svg/g).length, 1);
 });
 
-test('CSS ดีไซน์แบบที่ 4: พื้นน้ำเงินตัวขาว · NEW พื้นส้ม · ราคา/ราคาปกติ/หน่วยสีเข้มบนพื้นส้ม · เส้นนำตัด ::after เหนือลายส้ม · ไม่เหลือสไตล์ของแบบที่ 11', () => {
+test('CSS ดีไซน์แบบที่ 4 + แคปซูลคู่ SALE | เฉพาะสมาชิก (แบบที่ 2): พื้นน้ำเงินตัวขาว · แคปซูลคู่ขอบส้ม · ราคา/ราคาปกติ/หน่วยสีเข้มบนพื้นส้ม · เส้นนำตัด ::after เหนือลายส้ม · ไม่เหลือสไตล์ของแบบที่ 11', () => {
   assert.match(PROMOTION_LABEL_CSS, /\.pl\{background:var\(--nv\);color:#fff\}/);
-  assert.match(PROMOTION_LABEL_CSS, /\.pl-new\{background:var\(--or\);color:var\(--nv-d\);padding:\.05cm \.17cm \.035cm;border-radius:\.06cm\}/);
-  assert.match(PROMOTION_LABEL_CSS, /\.pl-period\{color:var\(--or-l\)\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-duo\{display:inline-flex;align-items:stretch;border-radius:\.07cm;overflow:hidden;border:\.28mm solid var\(--or\);background:#fff6ec;flex-shrink:0\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-new\{background:var\(--or\);color:var\(--nv-d\);font-size:8pt;padding:\.045cm \.12cm \.03cm;border-radius:0;display:inline-flex;align-items:center;justify-content:center\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-mem\{background:#fff6ec;color:var\(--nv-d\);font-size:4\.6pt;font-weight:800;line-height:1\.05;white-space:nowrap;padding:\.04cm \.1cm \.035cm \.09cm;display:inline-flex;align-items:center;justify-content:center\}/);
+  assert.match(PROMOTION_LABEL_CSS, /\.pl-period\{color:var\(--or-l\);font-size:4\.1pt\}/);
   assert.match(PROMOTION_LABEL_CSS, /\.pl-old,\.pl-promo,\.pl-unit\{color:var\(--nv-d\)\}/);
   assert.match(PROMOTION_LABEL_CSS, /\.pl-deco>svg\{position:absolute;inset:0;width:100%;height:100%;display:block\}/);
   assert.match(PROMOTION_LABEL_CSS, /\.pl::after\{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 \.15mm rgba\(255,255,255,\.75\)\}/);
