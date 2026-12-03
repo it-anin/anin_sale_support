@@ -106,7 +106,7 @@ export function PromotionCard({ group, today, matchCount, selection, generateBar
           {selection.items > 0 && (
             <span className="promo-pill promo-pill--sel">เลือกแล้ว {selection.items.toLocaleString()} · {selection.labels.toLocaleString()} ป้าย</span>
           )}
-          <span className="promo-card-go">เลือกจากภาพป้าย <ArrowIcon /></span>
+          <span className="promo-card-go">เลือกป้ายราคา <ArrowIcon /></span>
         </div>
       </div>
     </article>
