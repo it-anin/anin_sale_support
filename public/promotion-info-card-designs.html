@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>การ์ดข้อมูลโปรโมชั่น — รูปภาพแทน "ข้อมูลโปรโมชั่น · ไม่พิมพ์ป้าย" (10 แบบ)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- ฟอนต์เดียวกับแอป: Noto Sans Thai (ข้อความ) · Outfit (ตัวเลข/หัวข้อ) · Lilita One (NEW / FREE) · Inter + Sarabun (ตัวป้าย) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700;800&family=Lilita+One&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   หน้า Promotion — รูปภาพแทนกล่อง "ข้อมูลโปรโมชั่น · ไม่พิมพ์ป้าย" บนการ์ดข้อมูล (PromotionInfoCard)  (10 แบบ)
+   เปิดผ่าน dev server: /promotion-info-card-designs.html (ไม่ได้ import เข้าแอป — ใช้เทียบแบบก่อนใส่จริง)
+   ตอบเป็น "แบบที่ N" — แล้วค่อยนำแบบนั้นไปใส่ใน PromotionCards.tsx (ส่วน .promo-card-fan--info) + PromotionPage.css
+
+   ผู้ใช้ขอ (2026-12-03): แทนที่ไอคอน ⓘ + "ข้อมูลโปรโมชั่น / ไม่พิมพ์ป้าย" ด้วย "รูปภาพ" —
+     • เป็นรูปสินค้าทั่วไป (ไม่ใช้รูปแบรนด์จริง)   • แสดงเงื่อนไขของโปรแบบเดียวกับป้ายจริง   • มีเครื่องหมาย "+ FREE" (โปรชุดนี้เป็นของแถม)
+
+   ⚠️ ข้อมูลในหน้านี้: ชื่อโปร/เงื่อนไข/ชนิดโปรเป็นของจริง (docs/promotion.md) · วันที่ของ BMSs 490 และจำนวนวันที่เหลือเป็นข้อมูลจำลอง
+   ⚠️ รูปสินค้าเป็น SVG วาดเองในหน้านี้ (กล่อง/ขวด/กระปุก/ซอง/กล่องของขวัญ) — ไม่ต้องดึงรูปจากฐานข้อมูล ไม่เพิ่มคำขอ Supabase/Agent
+   ⚠️ สี/ฟอนต์ป้ายใช้ชุดเดียวกับ promotionLabel.ts "แบบที่ 4 ขอบฟันปลา" (น้ำเงิน #1E3A6E · ส้ม #FF7A00 · ส้มอ่อน #FFE3C7)
+   ============================================================ */
+:root{
+  --bl:#4891db; --bl-d:#2d6cad; --bl-l:#eaf3fc; --bd:#cfe0f2; --bd2:#b8d3ee;
+  --nv:#1e3a6e; --nv-d:#0f2547;
+  --or:#ff7a00; --or-d:#e85d00; --or-l:#ffe3c7; --or-bg:#fff6ec;
+  --cw:380px;
+  --dots:radial-gradient(circle,#c3d9ef 1.3px,transparent 1.7px) 0 0/16px 16px,#eaf3fc;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;padding:26px 18px 90px;background:#eef3f9;font-family:'Noto Sans Thai',sans-serif;color:#2c3e50}
+
+/* ═════════ โครงแกลเลอรี ═════════ */
+.pg-head{max-width:1240px;margin:0 auto 16px}
+.pg-head h1{margin:0 0 8px;font:800 27px/1.3 'Outfit','Noto Sans Thai',sans-serif;color:#2d6cad;letter-spacing:-.3px}
+.pg-head p{margin:0 0 6px;font-size:13.5px;line-height:1.85;color:#5b7590}
+.pg-head b{color:#2d6cad}
+code{background:#fff;border:1px solid #cfe0f2;border-radius:4px;padding:1px 5px;font-family:'Outfit',monospace;font-size:12px;color:#2d6cad}
+.rule-box{max-width:1240px;margin:0 auto 14px;padding:13px 17px;background:#eaf3fc;border:1px solid #b8d3ee;border-left:4px solid #4891db;border-radius:9px;font-size:13px;line-height:1.9;color:#2d5c8a}
+.rule-box b{color:#1e4b7a}
+.note-box{max-width:1240px;margin:0 auto 18px;padding:12px 16px;background:#fff8e9;border:1px solid #f0d9a8;border-left:4px solid #e8a33d;border-radius:9px;font-size:12.5px;line-height:1.85;color:#6b5525}
+.note-box b{color:#b57619}
+.ctrl{position:sticky;top:0;z-index:70;max-width:1240px;margin:0 auto 22px;padding:11px 16px;background:#fff;border:1px solid #cfe0f2;border-radius:11px;box-shadow:0 3px 14px rgba(45,108,173,.12);display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.ctrl .lab{font-size:12.5px;color:#2d5c8a;font-weight:600}
+.ctrl .sep{width:1px;height:22px;background:#e3e8ee}
+.ctrl button{font:600 12.5px 'Noto Sans Thai',sans-serif;padding:7px 13px;border-radius:8px;cursor:pointer;transition:all .18s ease;border:1px solid #b8d3ee;background:#fff;color:#2d6cad}
+.ctrl button:hover{background:#eaf3fc}
+.ctrl button.on{background:linear-gradient(135deg,#2d6cad,#4891db);border-color:#a9d0f5;color:#fff}
+.jump{display:flex;gap:4px;flex-wrap:wrap}
+.jump a{min-width:30px;height:30px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #cfe0f2;background:#fff;color:#2d6cad;font:700 12.5px 'Outfit',sans-serif;text-decoration:none;transition:all .15s}
+.jump a:hover{background:#2d6cad;color:#fff;border-color:#2d6cad}
+
+.gcard{max-width:1240px;margin:0 auto 30px;background:#fff;border:1px solid #e3e8ee;border-radius:18px;box-shadow:0 2px 14px rgba(0,0,0,.05);overflow:hidden;scroll-margin-top:72px}
+.gcard-head{padding:16px 20px 14px;display:grid;gap:7px}
+.gh-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gno{font:800 13px 'Outfit',sans-serif;color:#fff;background:#4891db;border-radius:7px;padding:3px 10px}
+.gh-top h2{margin:0;font:700 17px 'Outfit','Noto Sans Thai',sans-serif;color:#1e3a6e}
+.gtags{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.gtag{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px;background:#eaf3fc;color:#2d6cad;white-space:nowrap}
+.gtag.or{background:#fff1e0;color:#b14d00}
+.gdesc{margin:0;font-size:13px;line-height:1.75;color:#4a6178}
+.gpc{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12.5px;line-height:1.7}
+.gpc span{padding:6px 11px;border-radius:9px}
+.gpc .pro{background:#eef8f0;color:#2b6a3d}
+.gpc .con{background:#fff5ec;color:#8a4a12}
+@media (max-width:760px){.gpc{grid-template-columns:1fr}}
+.stage{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:26px;padding:26px 18px 30px;border-top:1px solid #cfe0f2;background:#faf8f5}
+.stage-cap{width:100%;text-align:center;font-size:11.5px;color:#8194a8;margin:-8px 0 -10px}
+
+.summary-box{max-width:1240px;margin:8px auto 0;padding:16px 18px;background:#fff;border:1px solid #e3e8ee;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.summary-title{font-size:14px;font-weight:700;color:#2d6cad;margin-bottom:10px}
+.summary-scroll{overflow-x:auto}
+#summary{border-collapse:collapse;font-size:12px;width:100%;min-width:760px}
+#summary th,#summary td{padding:7px 8px;border-bottom:1px solid #eef2f6;text-align:center;white-space:nowrap}
+#summary th{font-size:11px;color:#8194a8;font-weight:600;border-bottom:2px solid #e3e8ee}
+#summary td:nth-child(2),#summary th:nth-child(2){text-align:left;white-space:normal;min-width:240px}
+#summary td.g{color:#2b8a4a;font-weight:800}#summary td.w{color:#b57619;font-weight:800}#summary td.b{color:#c0392b;font-weight:800}
+
+/* ═════════ การ์ดข้อมูลจำลอง (ค่าเดียวกับ PromotionPage.css .promo-card--info) ═════════ */
+.pc{display:flex;flex-direction:column;overflow:hidden;width:var(--cw);max-width:100%;background:#fbfdff;border:1.5px dashed #cfe0f2;border-radius:22px;box-shadow:none;cursor:default}
+.pc-body{display:flex;flex-direction:column;gap:8px;padding:16px 20px 18px}
+.pc-name{margin:0;font:800 22px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:var(--nv);overflow-wrap:anywhere}
+.pc-kind{font:400 12px/1.5 'Noto Sans Thai',sans-serif;color:#7a8da3}
+.pc-cond{margin-top:-4px;font:600 12.5px/1.5 'Noto Sans Thai',sans-serif;color:#2d6cad}
+body.no-cond .pc-cond{display:none}
+.pc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:400 13px 'Noto Sans Thai',sans-serif;color:#4a6178}
+.pc-meta svg{width:16px;height:16px;flex:none}
+.pill{display:inline-block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 9px;border-radius:999px;background:#eaf3fc;color:#2d6cad;font:600 11px/1.6 'Noto Sans Thai',sans-serif}
+.pill--soon{background:var(--or-d);color:#fff}
+.pill--info{margin-left:auto;background:#f1f5f9;border:1px solid #cfe0f2;color:#5a7fa6;font-weight:600}
+.pc-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:10px;border-top:1px dashed #cfe0f2}
+.pc-count{font:400 12px 'Noto Sans Thai',sans-serif;color:#5a7fa6}
+.pc-count b{margin-right:4px;font:800 22px/1 'Outfit',sans-serif;color:#2d6cad}
+
+/* พื้นที่รูป (แทน .promo-card-fan--info) — สูงเท่าพัดป้ายของการ์ดปกติ (200px) */
+.img{position:relative;height:200px;overflow:hidden;background:var(--dots)}
+/* ของเดิม (อ้างอิง) */
+.old{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#5a7fa6;text-align:center;background:radial-gradient(circle,#dbe7f3 1.3px,transparent 1.7px) 0 0/16px 16px,#f3f7fb}
+.old svg{width:42px;height:42px;color:#8fb2d6}
+.old b{font:700 14px 'Noto Sans Thai',sans-serif;color:#2d6cad}
+.old span{font:400 12.5px 'Noto Sans Thai',sans-serif}
+
+/* ═════════ รูปสินค้า SVG + มาร์ก "+ FREE" ═════════ */
+.pk{display:block;flex:none;filter:drop-shadow(0 6px 6px rgba(15,37,71,.28))}
+.fr{font-family:'Lilita One','Outfit',sans-serif;font-weight:400;letter-spacing:.4px;white-space:nowrap}
+
+/* ───────── 1 · ป้ายจริงย่อ ───────── */
+.d1{display:flex;align-items:center;justify-content:center}
+.d1-tag{position:relative;width:204px;height:181px;background:var(--nv);color:#fff;overflow:hidden;box-shadow:0 8px 14px rgba(15,37,71,.32),inset 0 0 0 .6px rgba(255,255,255,.75)}
+.d1-saw{position:absolute;inset:0;width:100%;height:100%}
+.d1-head{position:absolute;left:8px;right:8px;top:7px;display:flex;align-items:center;justify-content:space-between}
+.d1-free{font-size:15px;line-height:1;background:var(--or);color:var(--nv-d);padding:4px 9px 2px;border-radius:4px}
+.d1-period{font:700 7.5px/1.1 'Inter','Sarabun',sans-serif;color:var(--or-l);white-space:nowrap}
+.d1-name{position:absolute;left:9px;top:36px;width:100px;font:800 11.5px/1.2 'Inter','Sarabun','Noto Sans Thai',sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.d1-prod{position:absolute;right:5px;top:34px;display:flex;align-items:flex-end}
+.d1-prod .pk.m{width:78px;height:94px}
+.d1-prod .pk.g{width:58px;height:70px;margin-left:-16px}
+.d1-cond{position:absolute;left:9px;bottom:9px;width:108px;font:800 12.5px/1.15 'Inter','Sarabun','Noto Sans Thai',sans-serif;color:var(--nv-d)}
+.d1-cond b{display:block;font:800 30px/1 'Inter','Outfit',sans-serif;letter-spacing:-.5px}
+
+/* ───────── 2 · ริบบิ้นเงื่อนไข + ป้ายวงกลม ───────── */
+.d2-prod{position:absolute;left:50%;bottom:10px;width:110px;height:134px;transform:translateX(-72%)}
+.d2-gift{position:absolute;left:50%;bottom:10px;width:78px;height:94px;transform:translateX(0)}
+.d2-ribbon{position:absolute;left:-6px;top:16px;max-width:calc(100% - 20px);padding:7px 16px 7px 22px;border-radius:0 8px 8px 0;background:linear-gradient(135deg,var(--or-d),var(--or));color:#fff;font:800 14px/1.2 'Noto Sans Thai',sans-serif;box-shadow:0 4px 8px rgba(232,93,0,.35);z-index:3}
+.d2-ribbon::before{content:"";position:absolute;left:0;top:100%;border-style:solid;border-width:0 6px 7px 0;border-color:transparent #9b3a00 transparent transparent}
+.d2-free{position:absolute;right:14px;bottom:12px;width:72px;height:72px;border-radius:50%;background:var(--nv);color:#fff;border:3px solid #fff;box-shadow:0 5px 10px rgba(15,37,71,.35);display:grid;place-content:center;text-align:center;z-index:3}
+.d2-free i{font:400 22px/.8 'Lilita One',sans-serif;font-style:normal;color:var(--or)}
+.d2-free b{font:400 19px/1 'Lilita One',sans-serif;letter-spacing:.5px}
+
+/* ───────── 3 · แบนเนอร์ขอบฟันปลาแนวตั้ง ───────── */
+.d3{background:var(--nv)}
+.d3-saw{position:absolute;inset:0;width:100%;height:100%}
+.d3-pic{position:absolute;left:0;top:0;bottom:0;width:46%;display:flex;align-items:center;justify-content:center}
+.d3-pic::before{content:"";position:absolute;width:128px;height:128px;border-radius:50%;background:radial-gradient(circle,#fff 0,#dcecfb 70%);box-shadow:0 0 0 6px rgba(255,255,255,.12)}
+.d3-pic .pk.m{position:relative;width:88px;height:106px}
+.d3-pic .pk.g{position:absolute;right:-6px;bottom:20px;width:54px;height:66px}
+.d3-txt{position:absolute;left:51%;right:12px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:7px;color:var(--nv-d)}
+.cnd{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;font-family:'Noto Sans Thai',sans-serif;font-weight:800;line-height:1.1}
+.cnd small{font-size:14px;font-weight:800}
+.cnd b{font:800 40px/1 'Outfit',sans-serif;letter-spacing:-1px}
+.d3-txt .fr{align-self:flex-start;background:var(--nv);color:var(--or);font-size:22px;line-height:1;padding:5px 12px 3px;border-radius:7px}
+.d3-period{position:absolute;right:12px;top:9px;font:700 9.5px 'Noto Sans Thai',sans-serif;color:var(--nv-d);opacity:.85}
+
+/* ───────── 4 · สมการ สินค้า + ของแถม ───────── */
+.d4{background:linear-gradient(#eaf3fc,#fff 70%)}
+.d4-row{position:absolute;left:0;right:0;top:12px;height:124px;display:flex;align-items:center;justify-content:center;gap:12px}
+.d4-row .pk.m{width:96px;height:116px}
+.d4-plus{width:40px;height:40px;border-radius:50%;background:var(--or);color:#fff;font:800 30px/1 'Outfit',sans-serif;display:grid;place-items:center;box-shadow:0 4px 8px rgba(232,93,0,.4);padding-bottom:3px}
+.d4-gift{position:relative}
+.d4-gift .pk.g{width:78px;height:94px}
+.d4-gift em{position:absolute;top:-6px;right:-22px;background:var(--or-d);color:#fff;font:400 16px/1 'Lilita One',sans-serif;font-style:normal;padding:5px 9px 3px;border-radius:6px;transform:rotate(9deg);box-shadow:0 3px 6px rgba(15,37,71,.3)}
+.d4-band{position:absolute;left:0;right:0;bottom:0;height:62px;background:var(--or);display:flex;align-items:center;justify-content:center;padding:0 12px;color:var(--nv-d)}
+.d4-band::before{content:"";position:absolute;left:0;right:0;top:-7px;height:8px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='17' height='8' viewBox='0 0 17 8'><polygon points='0,8 8.5,0 17,8' fill='%23ff7a00'/></svg>") repeat-x}
+.d4-band .cnd{justify-content:center}
+.d4-band .cnd small{font-size:15px}
+.d4-band .cnd b{font-size:32px}
+
+/* ───────── 5 · เงื่อนไขในช่องราคา ───────── */
+.d5{background:var(--or-bg)}
+.d5-head{position:absolute;left:0;right:0;top:0;height:30px;background:var(--nv);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font:700 11.5px 'Noto Sans Thai',sans-serif}
+.d5-head span:last-child{color:var(--or-l)}
+.d5-prod{position:absolute;left:16px;top:42px;display:flex;align-items:flex-end}
+.d5-prod .pk.m{width:94px;height:114px}
+.d5-prod .pk.g{width:50px;height:60px;margin-left:-14px}
+.d5-slot{position:absolute;left:46%;right:12px;top:40px;bottom:12px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right}
+.d5-slot .pre{font:800 15px/1.1 'Noto Sans Thai',sans-serif;color:var(--nv-d)}
+.d5-slot .amt{font:800 66px/.95 'Outfit',sans-serif;color:var(--or-d);letter-spacing:-2px}
+.d5-slot .post{font:800 15px/1.1 'Noto Sans Thai',sans-serif;color:var(--nv-d)}
+.d5-slot .fr{margin-top:7px;background:var(--nv);color:var(--or);font-size:20px;line-height:1;padding:5px 11px 3px;border-radius:6px}
+
+/* ───────── 6 · แสงกระจาย + ดาวระเบิด ───────── */
+.d6{background:repeating-conic-gradient(from -5deg at 50% 64%,#ffe3c7 0 10deg,#fff6ec 10deg 20deg)}
+.d6-prod{position:absolute;left:50%;bottom:50px;width:104px;height:126px;transform:translateX(-62%)}
+.d6-gift{position:absolute;left:50%;bottom:50px;width:70px;height:84px;transform:translateX(18%)}
+.d6-star{position:absolute;right:12px;top:8px;width:92px;height:92px;z-index:3;filter:drop-shadow(0 4px 5px rgba(15,37,71,.3))}
+.d6-star svg{position:absolute;inset:0;width:100%;height:100%}
+.d6-star span{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--nv-d);transform:rotate(-8deg)}
+.d6-star i{font:400 24px/.8 'Lilita One',sans-serif;font-style:normal}
+.d6-star b{font:400 21px/1 'Lilita One',sans-serif;letter-spacing:.4px}
+.d6-bar{position:absolute;left:0;right:0;bottom:0;height:42px;background:var(--nv);color:#fff;display:flex;align-items:center;justify-content:center;padding:0 10px;z-index:2}
+.d6-bar .cnd{align-items:center;gap:0 5px}
+.d6-bar .cnd small{font-size:14px}
+.d6-bar .cnd b{font-size:24px;color:var(--or)}
+
+/* ───────── 7 · รูปโพลารอยด์ + สติกเกอร์ ───────── */
+.d7-photo{position:absolute;left:24px;top:14px;width:148px;height:172px;margin:0;padding:8px 8px 0;background:#fff;box-shadow:0 9px 16px rgba(15,37,71,.28);transform:rotate(-4deg)}
+.d7-photo::before{content:"";position:absolute;top:-9px;left:50%;width:54px;height:18px;margin-left:-27px;background:rgba(255,214,140,.82);transform:rotate(3deg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.d7-pic{position:relative;height:128px;background:linear-gradient(160deg,#d3e6f8,#f6fbff);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.d7-pic .pk.m{width:82px;height:100px;margin-bottom:6px}
+.d7-pic .pk.g{width:50px;height:60px;margin:0 0 6px -12px}
+.d7-photo figcaption{padding:6px 2px 0;text-align:center;font:600 11px/1.2 'Outfit','Noto Sans Thai',sans-serif;color:var(--nv)}
+.d7-note{position:absolute;left:184px;right:14px;top:26px;padding:10px 12px;background:var(--or-l);border-left:5px solid var(--or);border-radius:3px 8px 8px 3px;color:var(--nv-d);box-shadow:0 5px 10px rgba(15,37,71,.2);transform:rotate(2.5deg)}
+.d7-note .cnd small{font-size:13px}
+.d7-note .cnd b{font-size:34px}
+.d7-stamp{position:absolute;right:22px;bottom:14px;width:88px;height:88px;border-radius:50%;border:3px double var(--or-d);color:var(--or-d);background:rgba(255,255,255,.7);display:grid;place-content:center;text-align:center;transform:rotate(-12deg)}
+.d7-stamp i{font:400 20px/.8 'Lilita One',sans-serif;font-style:normal}
+.d7-stamp b{font:400 26px/1 'Lilita One',sans-serif;letter-spacing:.5px}
+
+/* ───────── 8 · กล่องของขวัญ ───────── */
+.d8{background:radial-gradient(ellipse at 50% 42%,#fff 0,#eaf3fc 72%)}
+.d8-prod{position:absolute;left:50%;bottom:54px;width:92px;height:110px;transform:translateX(-122%)}
+.d8-gift{position:absolute;left:50%;bottom:54px;width:104px;height:124px;transform:translateX(-12%)}
+.d8-tag{position:absolute;left:50%;top:10px;transform:translateX(34%) rotate(9deg);background:#fff;border:2px solid var(--or-d);border-radius:3px 9px 9px 3px;padding:3px 10px 1px 14px;color:var(--or-d);font-size:19px;line-height:1.1;box-shadow:0 3px 6px rgba(15,37,71,.2);z-index:3}
+.d8-tag::before{content:"";position:absolute;left:4px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--or-d)}
+.d8-pill{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--nv);border-radius:999px;padding:6px 20px;color:#fff;box-shadow:0 4px 8px rgba(15,37,71,.3);z-index:3}
+.d8-pill .cnd{align-items:center;gap:0 5px;flex-wrap:nowrap;white-space:nowrap}
+.d8-pill .cnd small{font-size:13.5px}
+.d8-pill .cnd b{font-size:24px;color:var(--or)}
+.spark{position:absolute;color:var(--or)}
+
+/* ───────── 9 · ผ่าเฉียงสองสี ───────── */
+.d9{background:linear-gradient(112deg,var(--nv) 0 46%,var(--or) 46% 100%)}
+.d9-glow{position:absolute;left:5%;top:50%;width:132px;height:132px;margin-top:-62px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.34),rgba(255,255,255,0) 70%)}
+.d9-prod{position:absolute;left:10px;bottom:16px;display:flex;align-items:flex-end}
+.d9-prod .pk.m{width:84px;height:102px}
+.d9-prod .pk.g{width:44px;height:54px;margin-left:-12px}
+.d9-badge{position:absolute;left:45.5%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:var(--nv);border:3px solid #fff;box-shadow:0 5px 10px rgba(15,37,71,.4);display:grid;place-content:center;text-align:center;z-index:3}
+.d9-badge i{font:400 22px/.8 'Lilita One',sans-serif;font-style:normal;color:var(--or)}
+.d9-badge b{font:400 18px/1 'Lilita One',sans-serif;color:#fff;letter-spacing:.4px}
+.d9-txt{position:absolute;left:58%;right:12px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;color:var(--nv-d)}
+.d9-txt .cnd{flex-direction:column;align-items:flex-start;gap:2px}
+.d9-txt .cnd small{font-size:15px}
+.d9-txt .cnd b{font-size:46px}
+.d9-period{margin-top:8px;font:700 10.5px 'Noto Sans Thai',sans-serif;color:var(--nv-d);opacity:.85}
+
+/* ───────── 10 · คูปอง ───────── */
+.d10{display:flex;align-items:center;justify-content:center}
+.d10-wrap{width:calc(100% - 28px);filter:drop-shadow(0 6px 8px rgba(15,37,71,.22))}
+.d10-cp{position:relative;display:flex;height:160px;background:#fff;border-radius:12px;
+  -webkit-mask:radial-gradient(circle 9px at 78px 0,#0000 97%,#000) ,radial-gradient(circle 9px at 78px 100%,#0000 97%,#000);
+  -webkit-mask-composite:source-in;
+  mask:radial-gradient(circle 9px at 78px 0,#0000 97%,#000) ,radial-gradient(circle 9px at 78px 100%,#0000 97%,#000);
+  mask-composite:intersect}
+.d10-stub{flex:0 0 78px;background:var(--or);display:grid;place-items:center;color:var(--nv-d);border-radius:12px 0 0 12px}
+.d10-stub span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:32px;line-height:1}
+.d10-perf{position:absolute;left:78px;top:11px;bottom:11px;border-left:2px dashed #ffb066}
+.d10-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 14px 10px 16px}
+.d10-main .pk.m{width:74px;height:90px}
+.d10-info{min-width:0;display:flex;flex-direction:column;gap:3px;color:var(--nv-d)}
+.d10-info .k{font:600 10.5px 'Noto Sans Thai',sans-serif;color:#7a8da3}
+.d10-info .cnd small{font-size:13px}
+.d10-info .cnd b{font-size:34px}
+.d10-info .p{margin-top:2px;font:700 10px 'Noto Sans Thai',sans-serif;color:#5a7fa6}
+
+/* ═════════ หมายเหตุท้ายหน้า ═════════ */
+.impl{max-width:1240px;margin:18px auto 0;padding:16px 20px;background:#fff;border:1px solid #e3e8ee;border-radius:14px;font-size:12.5px;line-height:1.9;color:#4a6178}
+.impl h3{margin:0 0 6px;font:700 14px 'Outfit','Noto Sans Thai',sans-serif;color:#2d6cad}
+.impl ul{margin:0;padding-left:20px}
+</style>
+</head>
+<body>
+
+<!-- ═════════ ชุดรูปสินค้าทั่วไป (SVG symbol — ใช้ซ้ำทุกแบบ) ═════════ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+  <!-- กล่อง -->
+  <symbol id="pk-box" viewBox="0 0 100 120">
+    <ellipse cx="50" cy="114" rx="40" ry="4.5" fill="#0f2547" opacity=".16"/>
+    <path d="M12 34h56v78H12z" fill="#fff"/>
+    <path d="M68 34l22-12v78l-22 12z" fill="#cfe0f2"/>
+    <path d="M12 34l22-12h56L68 34z" fill="#eaf3fc"/>
+    <path d="M12 56h56v26H12z" fill="#4891db"/>
+    <path d="M68 56l22-12v26L68 82z" fill="#2d6cad"/>
+    <circle cx="40" cy="69" r="9" fill="#fff"/>
+    <path d="M36 69h8M40 65v8" stroke="#ff7a00" stroke-width="3" stroke-linecap="round"/>
+    <rect x="20" y="92" width="32" height="4" rx="2" fill="#b8d3ee"/>
+    <rect x="20" y="100" width="22" height="4" rx="2" fill="#b8d3ee"/>
+    <g fill="none" stroke="#1e3a6e" stroke-width="3" stroke-linejoin="round">
+      <path d="M12 34h56v78H12z"/><path d="M68 34l22-12v78l-22 12z"/><path d="M12 34l22-12h56L68 34z"/>
+    </g>
+  </symbol>
+  <!-- ขวด -->
+  <symbol id="pk-bottle" viewBox="0 0 100 120">
+    <ellipse cx="50" cy="115" rx="30" ry="4" fill="#0f2547" opacity=".16"/>
+    <rect x="42" y="20" width="16" height="10" fill="#eaf3fc"/>
+    <path d="M30 36q0-8 8-8h24q8 0 8 8v72q0 6-8 6H38q-8 0-8-6z" fill="#fff"/>
+    <rect x="30" y="54" width="40" height="40" fill="#4891db"/>
+    <circle cx="50" cy="74" r="10" fill="#fff"/>
+    <path d="M45.5 74h9M50 69.5v9" stroke="#ff7a00" stroke-width="3" stroke-linecap="round"/>
+    <rect x="36" y="38" width="10" height="4" rx="2" fill="#fff" opacity=".8"/>
+    <rect x="37" y="5" width="26" height="17" rx="4" fill="#ff7a00"/>
+    <g fill="none" stroke="#1e3a6e" stroke-width="3" stroke-linejoin="round">
+      <rect x="37" y="5" width="26" height="17" rx="4"/><path d="M42 22v6M58 22v6"/>
+      <path d="M30 36q0-8 8-8h24q8 0 8 8v72q0 6-8 6H38q-8 0-8-6z"/>
+    </g>
+  </symbol>
+  <!-- กระปุก -->
+  <symbol id="pk-jar" viewBox="0 0 100 120">
+    <ellipse cx="50" cy="115" rx="38" ry="4.5" fill="#0f2547" opacity=".16"/>
+    <path d="M14 42q0-10 10-10h52q10 0 10 10v64q0 8-8 8H22q-8 0-8-8z" fill="#fff"/>
+    <rect x="14" y="52" width="72" height="42" fill="#ff7a00"/>
+    <circle cx="50" cy="73" r="12" fill="#fff"/>
+    <path d="M44 73h12M50 67v12" stroke="#2d6cad" stroke-width="3.2" stroke-linecap="round"/>
+    <rect x="20" y="36" width="12" height="4" rx="2" fill="#fff" opacity=".8"/>
+    <rect x="20" y="12" width="60" height="21" rx="6" fill="#1e3a6e"/>
+    <path d="M28 18v10M38 18v10M48 18v10M58 18v10M68 18v10" stroke="#2d6cad" stroke-width="2.5" stroke-linecap="round"/>
+    <g fill="none" stroke="#1e3a6e" stroke-width="3" stroke-linejoin="round">
+      <rect x="20" y="12" width="60" height="21" rx="6"/>
+      <path d="M14 42q0-10 10-10h52q10 0 10 10v64q0 8-8 8H22q-8 0-8-8z"/>
+    </g>
+  </symbol>
+  <!-- ซอง -->
+  <symbol id="pk-pouch" viewBox="0 0 100 120">
+    <ellipse cx="50" cy="115" rx="36" ry="4" fill="#0f2547" opacity=".16"/>
+    <path d="M18 12h64l5 100H13z" fill="#fff"/>
+    <path d="M18 12h64v14H18z" fill="#eaf3fc"/>
+    <path d="M16.4 54h67.2l1.3 32H15.1z" fill="#4891db"/>
+    <circle cx="50" cy="70" r="10" fill="#fff"/>
+    <path d="M45.5 70h9M50 65.5v9" stroke="#ff7a00" stroke-width="3" stroke-linecap="round"/>
+    <path d="M22 16h56M22 20h56M22 24h56M14.5 100h71M14 105h72" stroke="#8fb2d6" stroke-width="1.6" stroke-linecap="round"/>
+    <g fill="none" stroke="#1e3a6e" stroke-width="3" stroke-linejoin="round"><path d="M18 12h64l5 100H13z"/></g>
+  </symbol>
+  <!-- กล่องของขวัญ -->
+  <symbol id="pk-gift" viewBox="0 0 100 120">
+    <ellipse cx="50" cy="115" rx="40" ry="4.5" fill="#0f2547" opacity=".18"/>
+    <rect x="14" y="54" width="72" height="58" rx="4" fill="#ff7a00"/>
+    <rect x="8" y="40" width="84" height="20" rx="4" fill="#e85d00"/>
+    <rect x="43" y="40" width="14" height="72" fill="#fff"/>
+    <path d="M50 40C32 40 20 32 24 21C28 11 46 20 50 40z" fill="#fff"/>
+    <path d="M50 40C68 40 80 32 76 21C72 11 54 20 50 40z" fill="#fff"/>
+    <circle cx="50" cy="40" r="6" fill="#ffe3c7"/>
+    <g fill="none" stroke="#1e3a6e" stroke-width="3" stroke-linejoin="round">
+      <rect x="14" y="54" width="72" height="58" rx="4"/><rect x="8" y="40" width="84" height="20" rx="4"/>
+      <path d="M43 60v52M57 60v52"/>
+      <path d="M50 40C32 40 20 32 24 21C28 11 46 20 50 40z"/><path d="M50 40C68 40 80 32 76 21C72 11 54 20 50 40z"/>
+      <circle cx="50" cy="40" r="6"/>
+    </g>
+  </symbol>
+</defs>
+</svg>
+
+<div class="pg-head">
+  <h1>การ์ดข้อมูลโปรโมชั่น — รูปภาพแทน "ข้อมูลโปรโมชั่น · ไม่พิมพ์ป้าย" (10 แบบ)</h1>
+  <p>การ์ดข้อมูลในหน้า Promotion (โปร <b>200776 MYBACIN</b> และ <b>BMSs 490 free S00159</b>) ตอนนี้ด้านบนการ์ดเป็นไอคอน ⓘ กับข้อความ "ข้อมูลโปรโมชั่น / ไม่พิมพ์ป้าย" — หน้านี้ลองเปลี่ยนส่วนนั้นเป็น <b>รูปภาพ</b>: รูปสินค้าทั่วไป + เงื่อนไขของโปรในสไตล์ป้ายจริง + เครื่องหมาย <b>+ FREE</b> เพราะโปรชุดนี้เป็นของแถม</p>
+  <p>กดเลขด้านบนเพื่อกระโดดไปแต่ละแบบ · ปรับ<b>ชนิดสินค้า</b> / <b>ความกว้างการ์ด</b> / <b>บรรทัดเงื่อนไขใต้ชื่อ</b> ได้จากแถบควบคุม · ตอบเป็น "แบบที่ N" ได้เลยครับ</p>
+</div>
+
+<div class="rule-box">
+  <b>สิ่งที่ยังเหมือนเดิมทุกแบบ:</b> การ์ดยัง <b>กดเข้าไปพิมพ์ป้ายไม่ได้</b> (ไม่มีปุ่ม ไม่มีเมาส์ชี้ ไม่มีป้าย NEW) · ป้ายสถานะ <b>"ข้อมูลเท่านั้น · ไม่พิมพ์ป้าย"</b> ท้ายการ์ดยังอยู่ จึงยังบอกชัดว่าพิมพ์ป้ายไม่ได้ แม้รูปด้านบนหน้าตาเหมือนป้าย
+</div>
+<div class="note-box">
+  <b>หมายเหตุ:</b> ชื่อโปร/ชนิดโปร/เงื่อนไข ("ลดเฉพาะ 65 บาทแรก" · "ซื้อครบ 490 บาท") เป็นข้อมูลจริงในระบบ · <b>วันที่ของ BMSs 490</b> และ "เหลือ N วัน" เป็นข้อมูลจำลองเพื่อดูหน้าตา · รูปสินค้าเป็นภาพวาดทั่วไป ไม่ใช่รูปสินค้าจริง/แบรนด์จริง
+</div>
+
+<div class="ctrl">
+  <span class="lab">ไปที่แบบ</span>
+  <div class="jump" id="jump"></div>
+  <span class="sep"></span>
+  <span class="lab">ชนิดสินค้า</span>
+  <button type="button" data-prod="box" class="on">กล่อง</button>
+  <button type="button" data-prod="bottle">ขวด</button>
+  <button type="button" data-prod="jar">กระปุก</button>
+  <button type="button" data-prod="pouch">ซอง</button>
+  <span class="sep"></span>
+  <span class="lab">กว้างการ์ด</span>
+  <button type="button" data-w="340">340 (มือถือ)</button>
+  <button type="button" data-w="380" class="on">380</button>
+  <button type="button" data-w="520">520 (กว้าง)</button>
+  <span class="sep"></span>
+  <button type="button" id="tgl-cond" class="on">บรรทัดเงื่อนไขใต้ชื่อ: แสดง</button>
+</div>
+
+<div class="gcard" id="g0">
+  <div class="gcard-head">
+    <div class="gh-top"><span class="gno" style="background:#8194a8">เดิม</span><h2>ของปัจจุบัน — ไอคอน ⓘ + ข้อความ</h2><span class="gtags"><span class="gtag">อ้างอิง</span></span></div>
+    <p class="gdesc">หน้าตาปัจจุบันของการ์ดข้อมูล (<code>PromotionInfoCard</code>) — ไว้เทียบกับ 10 แบบด้านล่าง</p>
+  </div>
+  <div class="stage" id="stage0"></div>
+</div>
+
+<div id="gallery"></div>
+
+<div class="summary-box">
+  <div class="summary-title">เปรียบเทียบสั้น ๆ (◎ ดีมาก · ○ ดี · △ พอใช้)</div>
+  <div class="summary-scroll"><table id="summary"></table></div>
+</div>
+
+<div class="impl">
+  <h3>ถ้าเลือกแบบไหนแล้ว จะแก้อะไรบ้าง</h3>
+  <ul>
+    <li>แก้เฉพาะส่วนแสดงผล: <code>PromotionInfoCard</code> ใน <code>PromotionCards.tsx</code> (แทนกล่อง <code>.promo-card-fan--info</code>) + CSS ใน <code>PromotionPage.css</code> — <b>ไม่แตะ SQL / Agent / Supabase</b> ไม่เพิ่มคำขอข้อมูลใหม่</li>
+    <li>รูปสินค้าทั่วไปเป็น SVG ฝังในโค้ด (ไม่ต้องมีรูปจริง ไม่ต้องดึงรูปจากฐานข้อมูล) — ถ้าอนาคตอยากใช้รูปสินค้าจริงของแต่ละโปร ต้องมีแหล่งรูปก่อน (ตอนนี้ระบบไม่มีรูปสินค้า)</li>
+    <li>ทุกแบบยกเว้นแบบที่ 2 แสดงตัวเลขเงื่อนไขแยกขนาด จึงต้องแยกเงื่อนไขเป็น "ข้อความหน้า / ตัวเลข / ข้อความหลัง" — ทำได้จากค่าเดิม (<code>CONDITION_RULES</code> + จำนวน <code>condition_amount</code>) ไม่ต้องรู้ข้อมูลเพิ่ม · ชุดเงื่อนไขที่ยังไม่ได้ยืนยันข้อความจะยังไม่แสดงรูปแบบนี้ เหมือนบรรทัด "เงื่อนไข" ปัจจุบัน (ไม่มีจำนวน/ไม่มีข้อความ = ไม่แสดงเงื่อนไขบนรูป)</li>
+    <li>รูปเป็นภาพประกอบ (<code>aria-hidden</code> หรือ <code>role="img"</code> พร้อมคำอธิบาย) ไม่ใช่ปุ่ม — การ์ดต้องยังกดไม่ได้จริงและเทสสัญญาไฟล์ใน <code>promotionPage.test.mjs</code> ยังผ่าน</li>
+    <li>เครื่องหมาย <b>+ FREE</b> ใช้ฟอนต์ Lilita One เดียวกับป้าย NEW อยู่แล้ว (โหลดอยู่ในแอป) · ตอนนี้ถือว่า<b>การ์ดข้อมูลทุกใบ</b> (ชุด 11/1/1 และ 11/2/1) เป็นโปรของแถม ตามที่ผู้ใช้แจ้ง จึงใส่ "+ FREE" ทุกใบ — ถ้าวันหน้ามีโปรแบบการ์ดข้อมูลที่ไม่มีของแถม ต้องมีข้อมูลบอกก่อนว่าใบไหนแถมจริง ไม่งั้นจะแสดง FREE ผิด</li>
+  </ul>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const PROMOS = [
+  { id: 305, name: '200776 MYBACIN', kind: 'ซื้อสินค้า ครบมูลค่า', pre: 'ลดเฉพาะ', amt: '65', post: 'บาทแรก',
+    range: '15 พ.ย. – 15 ธ.ค. 69', short: '15 พ.ย.–15 ธ.ค. 69', left: 'เหลือ 12 วัน', count: 9 },
+  { id: 306, name: 'BMSs 490 free S00159', kind: 'ซื้อสินค้า ครบมูลค่า', pre: 'ซื้อครบ', amt: '490', post: 'บาท',
+    range: '1–31 ธ.ค. 69', short: '1–31 ธ.ค. 69', left: 'เหลือ 28 วัน', count: 51 },
+];
+const condText = p => `${p.pre} ${p.amt} ${p.post}`;
+const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+
+/* รูปสินค้า: role = main (สินค้าที่ซื้อ) / gift (ของแถม) — เปลี่ยนชนิดได้จากแถบควบคุม */
+const PRESETS = { box: ['box', 'pouch'], bottle: ['bottle', 'box'], jar: ['jar', 'bottle'], pouch: ['pouch', 'jar'] };
+let preset = 'box';
+const pk = (role, cls) => `<svg class="pk ${cls}" aria-hidden="true"><use data-role="${role}" href="#pk-${PRESETS[preset][role === 'main' ? 0 : 1]}"/></svg>`;
+const M = cls => pk('main', 'm ' + cls);
+const G = cls => pk('gift', 'g ' + cls);
+/* ของแถมแบบ "กล่องของขวัญ" ตายตัว (แบบที่ 8) */
+const GIFTBOX = cls => `<svg class="pk gb ${cls}" aria-hidden="true"><use href="#pk-gift"/></svg>`;
+
+/* เงื่อนไขแยกส่วน: ข้อความหน้า / ตัวเลขใหญ่ / ข้อความหลัง */
+const cnd = p => `<span class="cnd"><small>${p.pre}</small><b>${p.amt}</b><small>${p.post}</small></span>`;
+
+/* ลายฟันปลา: แนวนอน (ป้ายจริง — ตรงกับ SAW_POINTS ใน promotionLabel.ts) / แนวตั้ง */
+const sawH = (() => { const pts = ['0,66']; for (let x = 0; x <= 170; x += 8.5) pts.push(`${x},${(x / 8.5) % 2 ? 58 : 66}`); pts.push('170,151', '0,151'); return pts.join(' '); })();
+const sawV = (() => { const pts = ['150,0']; for (let y = 0; y <= 200; y += 12.5) pts.push(`${(y / 12.5) % 2 ? 140 : 150},${y}`); pts.push('340,200', '340,0'); return pts.join(' '); })();
+const star = (() => { const pts = []; for (let i = 0; i < 32; i++) { const r = i % 2 ? 40 : 49, a = (i / 32) * Math.PI * 2; pts.push(`${(50 + r * Math.sin(a)).toFixed(1)},${(50 - r * Math.cos(a)).toFixed(1)}`); } return pts.join(' '); })();
+const sparkle = (style) => `<svg class="spark" style="${style}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" fill="currentColor"/></svg>`;
+
+const designs = [
+  { n: 1, name: 'ป้ายจริงย่อ · Real Tag', tags: ['ตรงป้ายจริงที่สุด', 'โครงเดียวกับ NEW/ราคา'],
+    desc: 'ย่อป้าย 4.5×4 ซม. จริงมาวางเป็นรูป — ครึ่งบนน้ำเงิน ครึ่งล่างส้มขอบฟันปลา เหมือนป้ายที่พนักงานคุ้นตา · มาร์ก <b>+ FREE</b> วางแทนตำแหน่งป้าย NEW · เงื่อนไขอยู่ตรงช่องที่ปกติเป็นราคา · รูปสินค้า + ของแถมวางคาบรอยต่อสองสี',
+    pro: 'พนักงานเห็นแล้วรู้ทันทีว่า "นี่คือป้ายของโปรนี้" ใช้สี/ฟอนต์/ขอบฟันปลาชุดเดียวกับป้ายจริง',
+    con: 'ใบป้ายเล็ก (≈ 204×181px) ข้อความเล็กกว่าแบบอื่น · อาจทำให้เข้าใจผิดว่าพิมพ์ป้ายนี้ได้ ต้องพึ่งป้ายสถานะท้ายการ์ด',
+    cmp: ['ย่อป้ายจริงทั้งใบ', '○', '○', '◎', 'ง่าย'],
+    img: p => `<div class="img d1"><div class="d1-tag">
+      <svg class="d1-saw" viewBox="0 0 170 151" preserveAspectRatio="none" aria-hidden="true"><polygon fill="#ff7a00" points="${sawH}"/></svg>
+      <div class="d1-head"><span class="d1-free fr">+ FREE</span><span class="d1-period">${p.short}</span></div>
+      <div class="d1-name">${p.name}</div>
+      <div class="d1-prod">${M('')}${G('')}</div>
+      <div class="d1-cond">${p.pre}<b>${p.amt}</b>${p.post}</div></div></div>` },
+
+  { n: 2, name: 'ริบบิ้นเงื่อนไข + ป้ายวงกลม', tags: ['รูปสินค้าใหญ่', 'ริบบิ้นส้ม'],
+    desc: 'สินค้าเป็นพระเอกตรงกลาง มี<b>ริบบิ้นส้มพับมุม</b>มุมซ้ายบนบอกเงื่อนไข และ<b>ป้ายวงกลมน้ำเงิน "+ FREE"</b> มุมขวาล่างทับของแถม — อ่านเหมือนสติกเกอร์บนบรรจุภัณฑ์',
+    pro: 'สินค้าใหญ่ เห็นชัด · เงื่อนไขอ่านเป็นประโยคเดียวไม่ต้องแยกตัวเลข',
+    con: 'ริบบิ้นอาจบังรูปสินค้าบางส่วนเมื่อเงื่อนไขยาว (เช่น "ลดเฉพาะ 65 บาทแรก")',
+    cmp: ['ริบบิ้นข้อความ + ป้ายวงกลม', '○', '◎', '△', 'ง่าย'],
+    img: p => `<div class="img d2">
+      <div class="d2-ribbon">${condText(p)}</div>
+      ${M('d2-prod')}${G('d2-gift')}
+      <div class="d2-free"><i>+</i><b>FREE</b></div></div>` },
+
+  { n: 3, name: 'แบนเนอร์ขอบฟันปลาแนวตั้ง', tags: ['เงื่อนไขตัวเลขใหญ่', 'สีน้ำเงิน-ส้มของป้าย'],
+    desc: 'แบ่งสองซีก: ซ้ายน้ำเงินมีสินค้าบนวงกลมสว่าง · ขวาส้มขอบฟันปลาแนวตั้ง (หยิบลายฟันปลาของป้ายมาหมุน) แสดงเงื่อนไขตัวเลขใหญ่ + แผ่น <b>+ FREE</b> สีน้ำเงิน-ส้ม',
+    pro: 'ตัวเลขใหญ่อ่านง่ายจากไกล · โทนเดียวกับป้ายจริง ใช้พื้นที่การ์ดเต็มกว้าง',
+    con: 'พื้นสีเข้มเต็มซีกซ้าย การ์ดดูหนักกว่าแบบอื่น',
+    cmp: ['ผ่าสองซีก ขอบฟันปลาแนวตั้ง', '◎', '○', '◎', 'ปานกลาง'],
+    img: p => `<div class="img d3">
+      <svg class="d3-saw" viewBox="0 0 340 200" preserveAspectRatio="none" aria-hidden="true"><polygon fill="#ff7a00" points="${sawV}"/></svg>
+      <div class="d3-pic">${M('')}${G('')}</div>
+      <div class="d3-period">${p.short}</div>
+      <div class="d3-txt">${cnd(p)}<span class="fr">+ FREE</span></div></div>` },
+
+  { n: 4, name: 'สมการ สินค้า + ของแถม', tags: ['อ่านเข้าใจทันที', 'เห็นของแถม'],
+    desc: 'วาดเป็นสมการ <b>[สินค้า] ＋ [ของแถม FREE]</b> แล้วมีแถบส้มขอบฟันปลาด้านล่างบอกเงื่อนไข — ตีความ "โปรแถม" ได้ตรงตัวที่สุด',
+    pro: 'สื่อความหมายของแถมชัดเจนที่สุด แม้ไม่อ่านตัวหนังสือก็เข้าใจ · แถบส้มล่างเลียนแบบพื้นส้มของป้าย',
+    con: 'รูปของแถมเป็นภาพสมมติ (ไม่ใช่ของแถมจริงของโปร) — ถ้าไม่อยากให้เข้าใจผิดว่าแถมสินค้าชนิดนี้ ควรใช้กล่องของขวัญ (แบบที่ 8)',
+    cmp: ['สมการสินค้า + ของแถม', '○', '◎', '△', 'ง่าย'],
+    img: p => `<div class="img d4">
+      <div class="d4-row">${M('')}<span class="d4-plus">+</span><span class="d4-gift">${G('')}<em>FREE</em></span></div>
+      <div class="d4-band">${cnd(p)}</div></div>` },
+
+  { n: 5, name: 'เงื่อนไขในช่องราคา', tags: ['ตัวเลขเป็นพระเอก', 'เหมือนป้ายราคา'],
+    desc: 'เอาตำแหน่งที่ป้ายจริงใช้แสดง <b>ราคาโปร</b> มาแสดงตัวเลขของเงื่อนไขแทน (65 / 490) ใหญ่สีส้มเข้ม ใต้ตัวเลขมีแผ่น <b>+ FREE</b> · แถบน้ำเงินหัวรูปบอกวันที่',
+    pro: 'พนักงานคุ้นกับการมองหาตัวเลขใหญ่บนป้าย → อ่านเงื่อนไขได้ในพริบตา',
+    con: 'ตัวเลขใหญ่เหมือนราคา อาจเข้าใจผิดว่า "65 บาท" คือราคาสินค้า ต้องมีคำนำ ("ลดเฉพาะ"/"ซื้อครบ") ที่อ่านชัด',
+    cmp: ['ตัวเลขใหญ่แทนราคาโปร', '◎', '○', '◎', 'ง่าย'],
+    img: p => `<div class="img d5">
+      <div class="d5-head"><span>โปรโมชั่น</span><span>${p.short}</span></div>
+      <div class="d5-prod">${M('')}${G('')}</div>
+      <div class="d5-slot"><span class="pre">${p.pre}</span><span class="amt">${p.amt}</span><span class="post">${p.post}</span><span class="fr">+ FREE</span></div></div>` },
+
+  { n: 6, name: 'แสงกระจาย + ดาวระเบิด', tags: ['สะดุดตา', 'สไตล์ป้ายลดราคา'],
+    desc: 'พื้นหลังแสงส้มกระจายออกจากสินค้า · <b>ดาวระเบิด "+ FREE"</b> มุมขวาบน · แถบน้ำเงินล่างบอกเงื่อนไข — บรรยากาศแบบป้ายโปรหน้าร้าน',
+    pro: 'ดึงสายตาที่สุด เห็น "FREE" ก่อนอย่างอื่น',
+    con: 'ลวดลายเยอะ ถ้าหน้าเว็บมีการ์ดข้อมูลหลายใบติดกัน จะดูรกกว่าแบบเรียบ',
+    cmp: ['แสงกระจาย + ดาว FREE', '○', '◎', '△', 'ปานกลาง'],
+    img: p => `<div class="img d6">
+      ${M('d6-prod')}${G('d6-gift')}
+      <div class="d6-star"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${star}" fill="#ff7a00" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg><span><i>+</i><b>FREE</b></span></div>
+      <div class="d6-bar">${cnd(p)}</div></div>` },
+
+  { n: 7, name: 'รูปโพลารอยด์ + สติกเกอร์', tags: ['เป็นกันเอง', 'มีมิติ'],
+    desc: 'สินค้าอยู่ในกรอบรูปโพลารอยด์ติดเทป เอียงเล็กน้อย · ข้างกรอบมี<b>สติกเกอร์โน้ตสีส้ม</b>เขียนเงื่อนไข และ<b>ตราประทับวงกลม "+ FREE"</b> เอียงทับมุม',
+    pro: 'ดูเป็นมิตร ต่างจากหน้าอื่นของระบบ จดจำง่าย',
+    con: 'องค์ประกอบเอียงหลายชิ้นอ่านยากกว่าแบบตรง ๆ · ใช้พื้นที่แนวนอนมาก ที่ความกว้าง 340px จะแน่น',
+    cmp: ['กรอบรูป + โน้ต + ตราประทับ', '○', '○', '△', 'ปานกลาง'],
+    img: p => `<div class="img d7">
+      <figure class="d7-photo"><div class="d7-pic">${M('')}${G('')}</div><figcaption>${p.name}</figcaption></figure>
+      <div class="d7-note">${cnd(p)}</div>
+      <div class="d7-stamp"><i>+</i><b>FREE</b></div></div>` },
+
+  { n: 8, name: 'กล่องของขวัญ', tags: ['สื่อ "ของแถม" ตรงตัว', 'ไม่ผูกกับสินค้า'],
+    desc: 'ใช้<b>กล่องของขวัญสีส้ม</b>เป็นสัญลักษณ์ของแถม (ไม่ต้องเดาว่าแถมสินค้าอะไร) วางคู่สินค้า มี<b>ป้ายห้อยโบ "+ FREE"</b> และแคปซูลน้ำเงินด้านล่างบอกเงื่อนไข',
+    pro: 'ไม่ทำให้เข้าใจผิดว่าแถมสินค้าชนิดเดียวกัน (ของแถมจริงของโปรไม่มีในข้อมูล) · ดูสะอาด',
+    con: 'แคปซูลเงื่อนไขอยู่ล่างและค่อนข้างเล็ก ตัวเลขไม่เด่นเท่าแบบ 3 / 5 / 9',
+    cmp: ['กล่องของขวัญ + ป้ายห้อย', '○', '◎', '○', 'ง่าย'],
+    img: p => `<div class="img d8">
+      ${sparkle('left:18px;top:20px;width:16px;height:16px')}${sparkle('right:22px;bottom:62px;width:13px;height:13px')}${sparkle('left:34%;top:12px;width:10px;height:10px')}
+      ${M('d8-prod')}${GIFTBOX('d8-gift')}
+      <div class="d8-tag fr">+ FREE</div>
+      <div class="d8-pill">${cnd(p)}</div></div>` },
+
+  { n: 9, name: 'ผ่าเฉียงสองสี', tags: ['ตัวเลขใหญ่', 'ทันสมัย'],
+    desc: 'พื้นหลังผ่าเฉียงน้ำเงิน/ส้ม — ซ้ายเป็นสินค้า ขวาเป็นเงื่อนไขตัวเลขใหญ่ · <b>วงกลม "+ FREE"</b> วางทับรอยต่อสองสีตรงกลาง เหมือนปุ่มเชื่อม "สินค้า" กับ "ของแถม"',
+    pro: 'ตัวเลขเงื่อนไขใหญ่ที่สุดในทุกแบบ · มีรอยต่อสีเน้นจุด FREE',
+    con: 'ต้องระวังไม่ให้รูปสินค้าล้ำรอยเฉียง · พื้นสีเต็มสองซีก',
+    cmp: ['ผ่าเฉียงสองสี + ปุ่ม FREE', '◎', '◎', '◎', 'ปานกลาง'],
+    img: p => `<div class="img d9">
+      <div class="d9-glow"></div>
+      <div class="d9-prod">${M('')}${G('')}</div>
+      <div class="d9-badge"><i>+</i><b>FREE</b></div>
+      <div class="d9-txt">${cnd(p)}<div class="d9-period">${p.short}</div></div></div>` },
+
+  { n: 10, name: 'คูปอง', tags: ['เห็นเป็นสิทธิ์', 'ขอบเว้า + เส้นปรุ'],
+    desc: 'ทำเป็น<b>คูปอง</b>ขอบเว้ามีเส้นปรุ — ตอนซ้ายสีส้มเขียน <b>"+ FREE"</b> แนวตั้ง ส่วนหลักมีสินค้า เงื่อนไขตัวเลขใหญ่ และช่วงวัน',
+    pro: 'สื่อว่า "โปรนี้เป็นสิทธิ์ที่ได้ของแถม" ตรงกับธรรมชาติของโปรซื้อครบ · ทุกข้อมูลอยู่ในกรอบเดียวอ่านง่าย',
+    con: 'ใช้พื้นที่ใบเล็กกว่าเต็มกว้าง สินค้ากับตัวเลขจึงเล็กลง · ขอบเว้าใช้ CSS mask (เบราว์เซอร์รุ่นเก่าอาจไม่เห็นรอยเว้า)',
+    cmp: ['คูปองขอบเว้า ตอนซ้าย FREE', '○', '○', '△', 'ปานกลาง'],
+    img: p => `<div class="img d10"><div class="d10-wrap"><div class="d10-cp">
+      <div class="d10-stub"><span class="fr">+ FREE</span></div><div class="d10-perf"></div>
+      <div class="d10-main">${M('')}<div class="d10-info"><span class="k">${p.kind}</span>${cnd(p)}<span class="p">${p.short}</span></div></div></div></div></div>` },
+];
+
+/* ───── ประกอบการ์ดเต็มใบ ───── */
+const OLD_IMG = '<div class="img old"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><b>ข้อมูลโปรโมชั่น</b><span>ไม่พิมพ์ป้าย</span></div>';
+const card = (p, imgHtml) => `<article class="pc">${imgHtml}
+  <div class="pc-body">
+    <h3 class="pc-name">${p.name}</h3>
+    <div class="pc-kind">${p.kind}</div>
+    <div class="pc-cond">${condText(p)}</div>
+    <div class="pc-meta">${CAL}<span>${p.range}</span><span class="pill">${p.left}</span></div>
+    <div class="pc-foot"><span class="pc-count"><b>${p.count}</b>สินค้าร่วมรายการ</span><span class="pill pill--info" title="โปรครบมูลค่ากลุ่มนี้ปกติเป็นโปรซื้อครบเงื่อนไข/แถม ไม่ใช่ป้ายราคาลดต่อชิ้น — แสดงเป็นข้อมูลให้ดูเท่านั้น ไม่มีป้ายให้พิมพ์">ข้อมูลเท่านั้น · ไม่พิมพ์ป้าย</span></div>
+  </div></article>`;
+
+function render() {
+  $('stage0').innerHTML = PROMOS.map(p => card(p, OLD_IMG)).join('');
+  $('gallery').innerHTML = designs.map(d => `<section class="gcard" id="g${d.n}"><div class="gcard-head">
+    <div class="gh-top"><span class="gno">${d.n}</span><h2>${d.name}</h2><span class="gtags">${d.tags.map((t, i) => `<span class="gtag${i === 0 ? ' or' : ''}">${t}</span>`).join('')}</span></div>
+    <p class="gdesc">${d.desc}</p>
+    <div class="gpc"><span class="pro">👍 <b>ข้อดี:</b> ${d.pro}</span><span class="con">⚠️ <b>ข้อเสีย:</b> ${d.con}</span></div></div>
+    <div class="stage">${PROMOS.map(p => card(p, d.img(p))).join('')}</div></section>`).join('');
+}
+render();
+
+$('jump').innerHTML = designs.map(d => `<a href="#g${d.n}" title="แบบที่ ${d.n}">${d.n}</a>`).join('');
+const grade = v => (v === '◎' || v === '○' ? 'g' : v === '△' ? 'w' : '');
+$('summary').innerHTML = `<thead><tr><th>#</th><th>แนวคิด</th><th>เงื่อนไขอ่านง่าย</th><th>"+ FREE" เด่น</th><th>เหมือนป้ายจริง</th><th>ความยากทำ</th></tr></thead><tbody>${designs.map(d => `<tr><td>${d.n}</td><td>${d.cmp[0]}</td><td class="${grade(d.cmp[1])}">${d.cmp[1]}</td><td class="${grade(d.cmp[2])}">${d.cmp[2]}</td><td class="${grade(d.cmp[3])}">${d.cmp[3]}</td><td>${d.cmp[4]}</td></tr>`).join('')}</tbody>`;
+
+/* ───── แถบควบคุม ───── */
+document.querySelectorAll('.ctrl [data-prod]').forEach(b => b.addEventListener('click', () => {
+  preset = b.dataset.prod;
+  document.querySelectorAll('.ctrl [data-prod]').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('use[data-role]').forEach(u => u.setAttribute('href', '#pk-' + PRESETS[preset][u.dataset.role === 'main' ? 0 : 1]));
+}));
+document.querySelectorAll('.ctrl [data-w]').forEach(b => b.addEventListener('click', () => {
+  document.documentElement.style.setProperty('--cw', b.dataset.w + 'px');
+  document.querySelectorAll('.ctrl [data-w]').forEach(x => x.classList.toggle('on', x === b));
+}));
+$('tgl-cond').addEventListener('click', e => {
+  const hide = document.body.classList.toggle('no-cond');
+  e.currentTarget.classList.toggle('on', !hide);
+  e.currentTarget.textContent = 'บรรทัดเงื่อนไขใต้ชื่อ: ' + (hide ? 'ซ่อน' : 'แสดง');
+});
+</script>
+</body>
+</html>
