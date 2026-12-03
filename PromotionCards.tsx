@@ -23,6 +23,7 @@ const Svg = ({ children }: { children: ReactNode }) => (
   <svg className="promo-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 export const CalendarIcon = () => <Svg><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></Svg>;
+const InfoIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>;
 export const ArrowIcon = () => <Svg><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const BackIcon = () => <Svg><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
 const CheckIcon = () => <Svg><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>;
@@ -107,6 +108,62 @@ export function PromotionCard({ group, today, matchCount, selection, generateBar
             <span className="promo-pill promo-pill--sel">เลือกแล้ว {selection.items.toLocaleString()} · {selection.labels.toLocaleString()} ป้าย</span>
           )}
           <span className="promo-card-go">เลือกจากภาพป้าย <ArrowIcon /></span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// ───────────────────────── การ์ดข้อมูลอย่างเดียว (ชั้น 1) ─────────────────────────
+
+/** คำอธิบายบนป้าย "ข้อมูลเท่านั้น" — บอกว่าทำไมกดเข้าไปพิมพ์ป้ายไม่ได้ */
+export const INFO_ONLY_EXPLAIN = 'โปร “ทุกๆ x บาท” ปกติเป็นโปรซื้อครบมูลค่าแล้วแถม ไม่ใช่ป้ายราคาลดต่อชิ้น — แสดงเป็นข้อมูลให้ดูเท่านั้น ไม่มีป้ายให้พิมพ์';
+
+interface InfoCardProps {
+  /** กลุ่มที่ group.infoOnly เป็นจริง (isInfoOnly ทุกแถว) */
+  group: PromotionGroup;
+  today: string;
+  /** จำนวนแถวที่ตรงคำค้นของโปรนี้ (null = ไม่ได้ค้นอยู่) */
+  matchCount: number | null;
+}
+
+/**
+ * การ์ดของโปรที่เป็น "ข้อมูลอย่างเดียว" (isInfoOnly — ตอนนี้ = โปร "ทุกๆ x บาท") — ผู้ใช้สั่ง 2026-12-03:
+ * ให้การ์ดยังโชว์เป็นข้อมูล แต่กดเข้าไปพิมพ์ป้ายไม่ได้
+ * ⚠️ ห้ามมี role="button" / tabIndex / onClick / onKeyDown / onOpen และห้ามวาดพัดป้าย (labelHtmlFor) ในการ์ดนี้ —
+ *    การ์ดต้องกดไม่ได้จริง (ไม่ใช่แค่ดูจาง) และการวาดป้ายจริงจะชวนให้เข้าใจว่าพิมพ์ได้ · มีเทสสัญญาไฟล์ใน promotionPage.test.mjs กันไว้
+ */
+export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
+  const title = groupTitle(group);
+  const kind = group.wizardId != null ? wizardName(group.wizardId) : '';
+  const remaining = daysLeft(group.endDate, today);
+  const left = describeDaysLeft(remaining);
+  const soon = remaining !== null && remaining <= 2;
+
+  return (
+    <article className="promo-card promo-card--info" data-promo-card={group.id}>
+      <div className="promo-card-fan promo-card-fan--info" aria-hidden="true">
+        <InfoIcon />
+        <b>ข้อมูลโปรโมชั่น</b>
+        <span>ไม่พิมพ์ป้าย</span>
+      </div>
+      <div className="promo-card-body">
+        <div className="promo-card-head">
+          <h3 className="promo-card-name">{title}</h3>
+        </div>
+        {kind && <div className="promo-card-kind">{kind}</div>}
+        {group.condition && <div className="promo-card-cond">{group.condition}</div>}
+        {group.code && group.name && group.code !== group.name && <div className="promo-card-code">{group.code}</div>}
+        <div className="promo-card-meta">
+          <CalendarIcon />
+          <span>{formatPromoRange(group.begDate, group.endDate)}</span>
+          {left && <span className={`promo-pill${soon ? ' promo-pill--soon' : ''}`}>{left}</span>}
+        </div>
+        <div className="promo-card-foot">
+          <span className="promo-card-count">
+            <b>{(matchCount ?? group.rows.length).toLocaleString()}</b>{matchCount !== null ? 'สินค้าที่ตรงคำค้น' : 'สินค้าร่วมรายการ'}
+          </span>
+          <span className="promo-pill promo-pill--info" title={INFO_ONLY_EXPLAIN}>ข้อมูลเท่านั้น · ไม่พิมพ์ป้าย</span>
         </div>
       </div>
     </article>

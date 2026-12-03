@@ -80,3 +80,42 @@ test('การ์ดโปร: บรรทัดเงื่อนไข (grou
   assert.match(cardsSource, /\{kind && <div className="promo-card-kind">\{kind\}<\/div>\}\s*\{group\.condition && <div className="promo-card-cond">\{group\.condition\}<\/div>\}/);
   assert.match(css, /\.promo-page \.promo-card-cond\s*\{/);
 });
+
+// ── การ์ดข้อมูลอย่างเดียว (โปร "ทุกๆ x บาท" — ผู้ใช้สั่ง 2026-12-03: โชว์เป็นข้อมูล กดเข้าไปพิมพ์ป้ายไม่ได้) ──
+const stripComments = source => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+test('การ์ดข้อมูล (PromotionInfoCard): กดไม่ได้จริง — ไม่มี role/tabIndex/onClick/onKeyDown/onOpen/ปุ่ม และไม่วาดป้ายจริง (labelHtmlFor/LabelThumb)', () => {
+  const match = cardsSource.match(/export function PromotionInfoCard[\s\S]*?\n}\n/);
+  assert.ok(match, 'ต้องมี PromotionInfoCard');
+  const code = stripComments(match[0]);
+  assert.doesNotMatch(code, /role=|tabIndex|onClick|onKeyDown|onOpen|activateOnKey|labelHtmlFor|LabelThumb|<button|<a /);
+  assert.match(code, /className="promo-card promo-card--info"/);
+  assert.match(code, /data-promo-card=\{group\.id\}/);
+  assert.match(code, /ไม่พิมพ์ป้าย/, 'ต้องบอกผู้ใช้ว่าไม่มีป้ายให้พิมพ์');
+  // การ์ดปกติยังเป็นปุ่ม (ไม่ถูกกระทบ)
+  assert.match(cardsSource, /className="promo-card" role="button" tabIndex=\{0\}/);
+});
+
+test('หน้า Promotion: โปรชุดการ์ดข้อมูลใช้ PromotionInfoCard (ไม่ส่ง onOpen) · เปิดเข้าไปไม่ได้ (openGroup ตัด infoOnly) · ตัดแถวชุดนี้ออกจากตะกร้าเก่า', () => {
+  const code = stripComments(pageSource);
+  assert.match(code, /group\.infoOnly \? \(\s*<PromotionInfoCard/);
+  const use = code.match(/<PromotionInfoCard[\s\S]*?\/>/);
+  assert.ok(use, 'ต้องใช้ PromotionInfoCard');
+  assert.doesNotMatch(use[0], /onOpen|openPromotion|selection|generateBarcode/);
+  assert.match(code, /group\.id === openId && !group\.infoOnly/);
+  assert.match(code, /isInRange\(item, today\) && !isInfoOnly\(item\)/);
+});
+
+test('CSS การ์ดข้อมูล: ไม่เป็นปุ่ม (cursor: default) · ไม่ยกตัว/เปลี่ยนสีตอนชี้ · ใช้ความจำเพาะที่ชนะกฎ :only-child / media ของการ์ดปกติ', () => {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = selector => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = code.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+    assert.ok(match, `ไม่พบกฎ ${selector}`);
+    return match[1];
+  };
+  assert.match(rule('.promo-page .promo-card.promo-card--info'), /cursor:\s*default/);
+  assert.match(rule('.promo-page .promo-card.promo-card--info:hover'), /transform:\s*none/);
+  assert.match(rule('.promo-page .promo-card.promo-card--info:only-child'), /flex-direction:\s*column/);
+  assert.match(rule('.promo-page .promo-card-fan--info'), /display:\s*flex/);
+});

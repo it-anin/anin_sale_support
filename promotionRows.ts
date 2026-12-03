@@ -128,13 +128,13 @@ export function wizardName(id: number | null | undefined): string {
 }
 
 /**
- * ข้อความ "เงื่อนไข" ของโปร — บรรทัดใต้ชื่อรูปแบบโปรบนการ์ด (ผู้ใช้ขอ 2026-12-02 ให้ตรงกับที่ ProMaxx แสดง เช่น "ได้ส่วนลดทุกชิ้น" · ครบมูลค่าแสดงเป็น "ซื้อครบ x บาท")
+ * ข้อความ "เงื่อนไข" ของโปร — บรรทัดใต้ชื่อรูปแบบโปรบนการ์ด (ผู้ใช้ขอ 2026-12-02 ให้ตรงกับที่ ProMaxx แสดง เช่น "ได้ส่วนลดทุกชิ้น" · "ลดเฉพาะ x บาทแรก")
  *
  * ฐานข้อมูลเก็บเป็นเลขตัวเลือก (PROMOTION.OPTCONDITIONVALUE / OPTPRODISCITEM) ไม่ใช่ข้อความ จึงต้องมีตารางแปลง
  * ⚠️ ตารางนี้มีเฉพาะ "ชุดค่า" ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว — จับคู่รูปแบบโปร + ตัวเลือกทั้งสองค่าพร้อมกัน
  *    ไม่เดาความหมายของเลขแต่ละตัวแยกกัน (ยังไม่รู้ว่าเลขไหนคุมข้อความไหน) · ชุดที่ยังไม่อยู่ในตาราง = ไม่แสดงบรรทัดนี้
  *    (ไม่แสดงเลขดิบ ไม่เดา — ข้อความผิดบนการ์ดแย่กว่าไม่มีข้อความ)
- * ข้อความที่มี {amount} = ต้องมีจำนวนที่เงื่อนไขกำหนด (condition_amount ← PROCONDITIONVALUE.VALUEA) · ไม่มีจำนวน = ไม่แสดงเลย ไม่แสดง "ทุกๆ  บาท"
+ * ข้อความที่มี {amount} = ต้องมีจำนวนที่เงื่อนไขกำหนด (condition_amount ← PROCONDITIONVALUE.VALUEA) · ไม่มีจำนวน = ไม่แสดงเลย ไม่แสดง "ลดเฉพาะ  บาทแรก"
  * เพิ่มข้อความ: เพิ่มแถวในตารางนี้ + บันทึกที่มา/วันที่ใน docs/promotion.md · ดูชุดค่าที่มีในร้านจริงด้วย node promotion-agent.mjs --dry-run
  */
 interface ConditionRule { wizard: number; condition: number; discount: number; text: string }
@@ -142,16 +142,36 @@ const CONDITION_AMOUNT_SLOT = '{amount}';
 const CONDITION_RULES: readonly ConditionRule[] = [
   // โปร "1-31 DEC 2026" (รูปแบบ 21 ซื้อสินค้า หลายชิ้น ครบจำนวนรวม) — ผู้ใช้ยืนยัน 2026-12-02 · ชุดค่าของโปรนี้ = 21/3/4 (ผล SSMS ใน docs/promotion.md) · โปรรายเดือนทั้ง 7 โปรใช้ชุดนี้ร่วมกัน
   { wizard: 21, condition: 3, discount: 4, text: 'ได้ส่วนลดทุกชิ้น' },
-  // โปรรูปแบบ 11 "ซื้อสินค้า ครบมูลค่า" ตัวเลือก 2/1 — ProMaxx เรียกเงื่อนไขนี้ว่า "ทุกๆ x บาท" (ผู้ใช้ยืนยัน 2026-12-02 จากโปร `BMSs 490 free S00159`)
-  // ข้อความบนการ์ดใช้ "ซื้อครบ x บาท" ตามตัวอย่างที่ผู้ใช้สั่ง (2026-12-02 เย็น: "แสดงมูลค่าเช่น ซื้อครบ 490 บาท") — อยากได้ตรงกับ ProMaxx เป๊ะให้เปลี่ยนเป็น `ทุกๆ ${CONDITION_AMOUNT_SLOT} บาท` (แก้ที่นี่ที่เดียว + เทส)
-  // x = PROCONDITIONVALUE.VALUEA ของโปรนั้น: 306 = 490 · 294 = 890 · 285 = 1490 · 296 = 999 (ตรงกับตัวเลขในชื่อโปรทุกตัว — ผล SSMS 6.6)
-  // โปรแถมชุดนี้ Agent ไม่ตัดแล้ว (ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — promotion-agent.mjs isShownGiftPromotion) จึงมีการ์ดขึ้นหน้านี้ด้วย
+  // ชุด 11/2/1 "ทุกๆ x บาท" (เช่น `BMSs 490 free S00159`) — ข้อความ "ซื้อครบ x บาท" ตามที่ผู้ใช้ขอ (2026-12-02: 'แสดงมูลค่าเช่น "ซื้อครบ 490 บาท"')
+  // (คำของ ProMaxx เองคือ "ทุกๆ x บาท" — เปลี่ยนคำได้ที่บรรทัดนี้บรรทัดเดียว) · ⚠️ โปรชุดนี้เป็น "การ์ดข้อมูลอย่างเดียว" กดเข้าไปพิมพ์ป้ายไม่ได้ (ผู้ใช้สั่ง 2026-12-03:
+  // "ไม่ต้องเข้าหน้าปริ้น เพราะปกติเป็นโปรซื้อครบมูลค่าแล้วแถม" แต่ให้การ์ดยังโชว์เป็นข้อมูล) — เรื่องพิมพ์ไม่ได้คุมที่ INFO_ONLY_COMBOS ด้านล่างโดยเจตนาแยกจากตารางข้อความนี้
+  // (ลบ/แก้ข้อความที่นี่ต้องไม่ทำให้โปรชุดนี้กลับมาพิมพ์ได้)
   { wizard: 11, condition: 2, discount: 1, text: `ซื้อครบ ${CONDITION_AMOUNT_SLOT} บาท` },
   // โปรรูปแบบ 11 "ซื้อสินค้า ครบมูลค่า" ตัวเลือก 1/1 — ข้อความจริงใน ProMaxx = "ลดเฉพาะ X บาทแรก" (ผู้ใช้ส่งภาพหน้าจอโปร `200776 MYBACIN` 2026-12-02 ค่ำ:
   // ช่อง "เงื่อนไข" = ลดเฉพาะ X บาทแรก · ช่อง "มูลค่า" = 65.00 บาท = PROCONDITIONVALUE.VALUEA) — ใช้คำของ ProMaxx ตรง ๆ
   // (เคยเดาว่าชุดนี้ = "ครบ x บาท" แต่เดาผิด — ห้ามเดาข้อความของชุดที่ผู้ใช้ยังไม่ยืนยัน) · โปรแถมชุดนี้ Agent ไม่ตัดแล้วเช่นกัน (SHOWN_GIFT_COMBOS)
   { wizard: 11, condition: 1, discount: 1, text: `ลดเฉพาะ ${CONDITION_AMOUNT_SLOT} บาทแรก` },
 ];
+
+/**
+ * ชุดตัวเลือกโปรที่เป็น "การ์ดข้อมูลอย่างเดียว" — โชว์การ์ดให้เห็นแต่กดเข้าไปเลือก/พิมพ์ป้ายไม่ได้ (ผู้ใช้สั่ง 2026-12-03)
+ *   ตอนนี้ = 11/2/1 "ทุกๆ x บาท" (ปกติเป็นโปรซื้อครบมูลค่าแล้วแถม ไม่ใช่ป้ายราคาลดต่อชิ้น) ไม่ว่ามีของแถมหรือไม่
+ * ⚠️ ต้องตรงกับ INFO_ONLY_PROMOTION_COMBOS ใน promotion-agent.mjs เป๊ะ — Agent ส่งแถวชุดนี้ขึ้นมาโดยไม่มีราคา/ข้อความโปร (จุดแดงกับ NEW ที่นับใน SQL จึงไม่ติด)
+ *   มีเทสไล่ทุกชุดค่าเทียบสองฝั่ง · เว็บตัดสินจากชุดค่าเองด้วย ไม่พึ่งแค่ "ไม่มีราคา" — เพื่อให้ถูกต้องแม้ข้อมูลที่ Supabase ยังเป็นของ Agent รุ่นเก่าที่ส่งราคามาให้
+ * ❗ ตั้งใจแยกจาก CONDITION_RULES (ข้อความ): การแก้/ลบข้อความต้องไม่ทำให้โปรกลับมาพิมพ์ได้ · เพิ่มชุดใหม่ต้องถามผู้ใช้ก่อน ห้ามเดา
+ */
+const INFO_ONLY_COMBOS: readonly { wizard: number; condition: number; discount: number }[] = [
+  { wizard: 11, condition: 2, discount: 1 },
+];
+
+/** ฟิลด์ที่ใช้ตัดสินว่าแถวนี้เป็นของการ์ดข้อมูลหรือไม่ — Partial เพื่อให้เรียกกับอ็อบเจ็กต์ที่มีไม่ครบได้ (ไม่มีค่า = ไม่ใช่) */
+type InfoOnlyFields = Partial<Pick<PromotionItem, 'wizard_id' | 'opt_condition_value' | 'opt_discount_item'>>;
+
+/** แถวนี้อยู่ในโปรชุด "การ์ดข้อมูลอย่างเดียว" หรือไม่ — จริง = ไม่มีป้ายให้พิมพ์ ไม่นับในจำนวนรายการ/ป้าย ไม่ถูกซ่อนด้วยปุ่ม "รายการที่ไม่มีราคา" */
+export function isInfoOnly(item: InfoOnlyFields): boolean {
+  return INFO_ONLY_COMBOS.some(combo =>
+    combo.wizard === item.wizard_id && combo.condition === item.opt_condition_value && combo.discount === item.opt_discount_item);
+}
 
 export function describeCondition(
   wizardId: number | null | undefined,
@@ -203,7 +223,9 @@ export function promoValue(item: Pick<PromotionItem, 'promo_price' | 'promo_text
   return text ? { kind: 'text', text } : { kind: 'none' };
 }
 
-export const canPrint = (item: Pick<PromotionItem, 'promo_price' | 'promo_text'>): boolean => promoValue(item).kind !== 'none';
+/** พิมพ์ป้ายได้ = ไม่ใช่การ์ดข้อมูล (isInfoOnly) และมีราคาโปรหรือข้อความโปร — ทุกที่ที่นับ/เลือก/พิมพ์ป้ายต้องผ่านฟังก์ชันนี้ */
+export const canPrint = (item: Pick<PromotionItem, 'promo_price' | 'promo_text'> & InfoOnlyFields): boolean =>
+  !isInfoOnly(item) && promoValue(item).kind !== 'none';
 
 export interface PromotionWarning {
   code: 'price-not-lower' | 'no-barcode' | 'no-price' | 'no-unit' | 'not-all-branch' | 'not-every-day' | 'not-all-member';
@@ -257,8 +279,10 @@ export interface PromotionGroup {
   priority: number | null;
   rows: PromotionItem[];
   newCount: number;
-  /** แถวของโปรนี้ที่อยู่ในช่วงวัน+ตรงคำค้น แต่ถูกซ่อนเพราะไม่มีราคาโปร/ข้อความโปร (เมื่อ includeUnpriced = false) */
+  /** แถวของโปรนี้ที่อยู่ในช่วงวัน+ตรงคำค้น แต่ถูกซ่อนเพราะไม่มีราคาโปร/ข้อความโปร (เมื่อ includeUnpriced = false) · การ์ดข้อมูลไม่มีแถวที่ถูกซ่อน (เป็น 0 เสมอ) */
   hiddenCount: number;
+  /** การ์ดข้อมูลอย่างเดียว (isInfoOnly ทุกแถว) — แสดงการ์ดได้ แต่กดเข้าไปพิมพ์ป้ายไม่ได้ */
+  infoOnly: boolean;
 }
 
 export interface GroupOptions {
@@ -283,7 +307,9 @@ export function groupItems(items: PromotionItem[], today: string, query: string,
   const hidden = new Map<number, number>();
   for (const item of items) {
     if (!isInRange(item, today) || !matchesQuery(item, query)) continue;
-    if (!includeUnpriced && !canPrint(item)) {
+    const infoOnly = isInfoOnly(item);
+    // การ์ดข้อมูลไม่มีราคา "โดยตั้งใจ" ไม่ใช่ข้อมูลหาย — ห้ามซ่อนด้วยปุ่ม "รายการที่ไม่มีราคา" ไม่งั้นการ์ดหายไปเมื่อปุ่มปิดอยู่ (ค่าเริ่มต้น)
+    if (!includeUnpriced && !infoOnly && !canPrint(item)) {
       hidden.set(item.sys_promotion_id, (hidden.get(item.sys_promotion_id) ?? 0) + 1);
       continue;
     }
@@ -292,9 +318,11 @@ export function groupItems(items: PromotionItem[], today: string, query: string,
       group = {
         id: item.sys_promotion_id, code: item.promo_code, name: item.promo_name, wizardId: item.wizard_id,
         condition: describeCondition(item.wizard_id, item.opt_condition_value, item.opt_discount_item, item.condition_amount),
-        begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0, hiddenCount: 0,
+        begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0, hiddenCount: 0, infoOnly,
       };
       byPromotion.set(item.sys_promotion_id, group);
+    } else if (!infoOnly) {
+      group.infoOnly = false; // ปนกัน (ในทางปฏิบัติไม่เกิด: ทุกแถวของโปรเดียวกันมีตัวเลือกชุดเดียวกัน) — ให้ปฏิบัติเป็นโปรปกติ ไม่ซ่อนแถวที่พิมพ์ได้
     }
     group.rows.push(item);
     // "ใหม่" นับเฉพาะแถวที่ปริ้นได้ — ตรงกับ promotion_unread_count ฝั่ง SQL (จุดแดง / "(N ใหม่)" / ป้าย NEW ต้องเล่าเรื่องเดียวกัน)
@@ -312,13 +340,14 @@ export interface UnpricedCount { rows: number; promotions: number }
 
 /**
  * แถวที่อยู่ในช่วงวันนี้ + ตรงคำค้น แต่ปริ้นไม่ได้ (ไม่มีราคาโปรและข้อความโปร) — ใช้บอกจำนวนที่ซ่อน/แสดงที่แถบเครื่องมือ
- * นับรวมโปรที่ไม่เหลือแถวให้เห็นเลยด้วย (groupItems ไม่สร้างกลุ่มให้โปรเหล่านั้น)
+ * นับรวมโปรที่ไม่เหลือแถวให้เห็นเลยด้วย (groupItems ไม่สร้างกลุ่มให้โปรเหล่านั้น) · ไม่นับแถวของการ์ดข้อมูล (isInfoOnly)
  */
 export function countUnpriced(items: PromotionItem[], today: string, query: string): UnpricedCount {
   const promotions = new Set<number>();
   let rows = 0;
   for (const item of items) {
-    if (!isInRange(item, today) || !matchesQuery(item, query) || canPrint(item)) continue;
+    // การ์ดข้อมูลไม่นับ: ไม่มีราคาโดยตั้งใจ ไม่ใช่ "รายการที่ยังไม่มีราคา" ที่เปิดสวิตช์ดูได้
+    if (!isInRange(item, today) || !matchesQuery(item, query) || canPrint(item) || isInfoOnly(item)) continue;
     rows++;
     promotions.add(item.sys_promotion_id);
   }
@@ -327,9 +356,11 @@ export function countUnpriced(items: PromotionItem[], today: string, query: stri
 
 export interface PromotionSummary { promotions: number; rows: number; printable: number; fresh: number }
 
+/** promotions = จำนวนการ์ดที่เห็น (รวมการ์ดข้อมูล) · rows/printable/fresh = เฉพาะโปรที่มีป้ายให้พิมพ์ — การ์ดข้อมูลไม่ใช่ "รายการที่ไม่มีราคา" จึงไม่ปนในตัวเลขเหล่านี้ */
 export function summarize(groups: PromotionGroup[]): PromotionSummary {
   let rows = 0, printable = 0, fresh = 0;
   for (const group of groups) {
+    if (group.infoOnly) continue;
     rows += group.rows.length;
     fresh += group.newCount;
     for (const row of group.rows) if (canPrint(row)) printable++;
