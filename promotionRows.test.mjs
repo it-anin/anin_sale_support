@@ -95,15 +95,16 @@ test('wizardName: 6 แบบที่ R17 ถอดรหัสได้ · อ
   assert.equal(wizardName(undefined), '');
 });
 
-test('describeCondition: ข้อความเงื่อนไขของโปรที่ผู้ใช้ยืนยันแล้ว (21/3/4 = "ได้ส่วนลดทุกชิ้น" · 11/2/1 = "ซื้อครบ x บาท" · 11/1/1 = "ลดเฉพาะ x บาทแรก") · ชุดค่าอื่น/ข้อมูลไม่ครบ = ว่าง ไม่เดา ไม่แสดงเลขดิบ', () => {
+test('describeCondition: ข้อความเงื่อนไขของโปรที่ผู้ใช้ยืนยันและขึ้นหน้าเว็บ (21/3/4 = "ได้ส่วนลดทุกชิ้น" · 11/1/1 = "ลดเฉพาะ x บาทแรก") · ชุดค่าอื่น/ข้อมูลไม่ครบ = ว่าง ไม่เดา ไม่แสดงเลขดิบ', () => {
   assert.equal(describeCondition(21, 3, 4), 'ได้ส่วนลดทุกชิ้น', 'โปร 1-31 DEC 2026');
   assert.equal(describeCondition(21, 3, 4, 1), 'ได้ส่วนลดทุกชิ้น', 'จำนวนที่เงื่อนไขกำหนด (1 ชิ้น) ไม่ปนในข้อความนี้');
   // จับคู่ทั้งสามค่าพร้อมกัน — เปลี่ยนค่าใดค่าหนึ่งแล้วต้องไม่ได้ข้อความ (ยังไม่รู้ว่าเลขตัวไหนคุมข้อความไหน)
   for (const [wizard, condition, discount] of [[11, 3, 4], [22, 3, 4], [23, 3, 4], [21, 1, 4], [21, 2, 4], [21, 4, 4], [21, 3, 1], [21, 3, 3], [21, 3, 5], [99, 9, 9]]) {
     assert.equal(describeCondition(wizard, condition, discount, 490), '', `${wizard}/${condition}/${discount} ยังไม่มีข้อความที่ยืนยัน`);
   }
-  // ชุดค่าที่ผู้ใช้ยังไม่ยืนยันข้อความ แม้จะมีจำนวนเงิน: 21/3/2 · 21/3/1 · 21/2/1 และชุดรูปแบบ 11 ที่เลขตัวเลือกต่างจากสองชุดที่ยืนยัน (ห้ามเดาว่าเป็นข้อความไหน)
-  for (const args of [[21, 3, 2, 100], [21, 3, 1, 30], [21, 2, 1, 1], [11, 1, 2, 65], [11, 2, 2, 490], [11, 3, 1, 490], [11, 3, 4, 490], [12, 1, 1, 65], [12, 2, 1, 490]]) {
+  // ชุดค่าที่ไม่มีข้อความ แม้จะมีจำนวนเงิน: 21/3/2 · 21/3/1 · 21/2/1 และชุดรูปแบบ 11 ที่เลขตัวเลือกต่างจากชุดที่ยืนยัน (ห้ามเดาว่าเป็นข้อความไหน)
+  // รวม 11/2/1 "ทุกๆ x บาท" — ไม่ขึ้นหน้าเว็บเลย (ผู้ใช้สั่ง 2026-12-03) จึงไม่มีข้อความให้แสดง
+  for (const args of [[21, 3, 2, 100], [21, 3, 1, 30], [21, 2, 1, 1], [11, 2, 1, 490], [11, 1, 2, 65], [11, 2, 2, 490], [11, 3, 1, 490], [11, 3, 4, 490], [12, 1, 1, 65], [12, 2, 1, 490]]) {
     assert.equal(describeCondition(...args), '', args.join('/'));
   }
   // ข้อมูลไม่ครบ (ยังไม่ซิงค์ค่า / view รุ่นเก่า) = ว่าง
@@ -113,35 +114,25 @@ test('describeCondition: ข้อความเงื่อนไขของ�
   assert.doesNotMatch(describeCondition(21, 3, 4), /\d/, 'ข้อความต้องไม่มีเลขดิบของตัวเลือก');
 });
 
-test('describeCondition 11/2/1 "ซื้อครบ x บาท": x มาจากจำนวนที่เงื่อนไขกำหนด (PROCONDITIONVALUE.VALUEA) · คั่นหลักพัน · ทศนิยมเฉพาะที่มี · ไม่มี/ไม่ใช่ตัวเลข/ไม่เกิน 0 = ไม่แสดงเลย', () => {
-  assert.equal(describeCondition(11, 2, 1, 490), 'ซื้อครบ 490 บาท', 'BMSs 490 free S00159');
-  assert.equal(describeCondition(11, 2, 1, 890), 'ซื้อครบ 890 บาท', 'NU890FREEGIFT');
-  assert.equal(describeCondition(11, 2, 1, 999), 'ซื้อครบ 999 บาท', 'VISTRA AUG2026');
-  assert.equal(describeCondition(11, 2, 1, 1490), 'ซื้อครบ 1,490 บาท', 'ABBOTT G0016 FREE@1490');
-  assert.equal(describeCondition(11, 2, 1, 65.5), 'ซื้อครบ 65.50 บาท');
-  assert.equal(describeCondition(11, 2, 1, 490.0), 'ซื้อครบ 490 บาท', '490.0 ไม่ขึ้นทศนิยม');
-  // ไม่มีจำนวน = ไม่เดา และไม่ปล่อย "ซื้อครบ  บาท" / "ซื้อครบ NaN บาท"
-  for (const bad of [null, undefined, 0, -5, NaN, Infinity, '490', {}]) assert.equal(describeCondition(11, 2, 1, bad), '', `amount = ${String(bad)}`);
-  assert.equal(describeCondition(11, 2, 1), '');
-  for (const text of [describeCondition(11, 2, 1, 490), describeCondition(11, 2, 1, 1490)]) assert.doesNotMatch(text, /\{amount\}|undefined|NaN/);
+test('describeCondition 11/2/1 "ทุกๆ x บาท": ไม่มีข้อความ — โปรชุดนี้ไม่ขึ้นหน้าเว็บเลย (ผู้ใช้สั่ง 2026-12-03 · Agent ตัดที่ต้นทาง) ไม่ว่าจะมีจำนวนเงินเท่าไร', () => {
+  for (const amount of [490, 890, 999, 1490, 65.5, 1, undefined, null]) assert.equal(describeCondition(11, 2, 1, amount), '', `amount = ${String(amount)}`);
 });
 
-test('describeCondition 11/1/1 "ลดเฉพาะ x บาทแรก": ข้อความจริงใน ProMaxx ของโปร 200776 MYBACIN (ผู้ใช้ส่งภาพหน้าจอ 2026-12-02) · x = มูลค่า 65.00 บาท (PROCONDITIONVALUE.VALUEA) · กติกาจำนวนเงินเดียวกับ 11/2/1', () => {
+test('describeCondition 11/1/1 "ลดเฉพาะ x บาทแรก": ข้อความจริงใน ProMaxx ของโปร 200776 MYBACIN (ผู้ใช้ส่งภาพหน้าจอ 2026-12-02) · x = มูลค่า 65.00 บาท (PROCONDITIONVALUE.VALUEA) · ไม่มีจำนวน/ไม่ใช่ตัวเลข/ไม่เกิน 0 = ไม่แสดงเลย', () => {
   assert.equal(describeCondition(11, 1, 1, 65), 'ลดเฉพาะ 65 บาทแรก', '200776 MYBACIN');
   assert.equal(describeCondition(11, 1, 1, 1490), 'ลดเฉพาะ 1,490 บาทแรก', 'คั่นหลักพัน');
   assert.equal(describeCondition(11, 1, 1, 65.5), 'ลดเฉพาะ 65.50 บาทแรก');
   assert.equal(describeCondition(11, 1, 1, 65.0), 'ลดเฉพาะ 65 บาทแรก', '65.0 ไม่ขึ้นทศนิยม');
   for (const bad of [null, undefined, 0, -5, NaN, Infinity, '65', {}]) assert.equal(describeCondition(11, 1, 1, bad), '', `amount = ${String(bad)}`);
   assert.equal(describeCondition(11, 1, 1), '', 'ไม่มีจำนวน = ไม่แสดงเลย ไม่ปล่อย "ลดเฉพาะ  บาทแรก"');
-  // สองชุดของรูปแบบ 11 ที่ยืนยันแล้วต้องไม่ปนกัน (ต่างกันที่ตัวเลือกที่ 1)
-  assert.notEqual(describeCondition(11, 1, 1, 65), describeCondition(11, 2, 1, 65));
-  assert.doesNotMatch(describeCondition(11, 1, 1, 65), /ซื้อครบ|ทุกๆ/, 'ไม่เอาคำของชุดอื่นมาใช้');
+  assert.doesNotMatch(describeCondition(11, 1, 1, 65), /ซื้อครบ|ทุกๆ/, 'ไม่เอาคำของชุดอื่น (11/2/1 ที่ถูกตัด) มาใช้');
 });
 
-// ทุกชุดที่ Agent ยอมให้ "โปรแถม" ขึ้นหน้าเว็บ (SHOWN_GIFT_COMBOS) ต้องมีข้อความเงื่อนไขที่เว็บแสดงได้ — ไม่งั้นการ์ดขึ้นโดยไม่มีบรรทัดเงื่อนไข (สองรายการนี้ต้องแก้คู่กันเสมอ)
-test('ชุดค่าที่ Agent ปล่อยโปรแถมขึ้นหน้าเว็บ (SHOWN_GIFT_COMBOS) มีข้อความเงื่อนไขครบทุกชุดที่เว็บ และเป็นข้อความที่มีจำนวนเงิน', async () => {
-  const { SHOWN_GIFT_COMBOS } = await import('./promotion-agent.mjs');
-  assert.ok(SHOWN_GIFT_COMBOS.length >= 2);
+// ทุกชุดที่ Agent ยอมให้ "โปรแถม" ขึ้นหน้าเว็บ (SHOWN_GIFT_COMBOS) ต้องมีข้อความเงื่อนไขที่เว็บแสดงได้ — ไม่งั้นการ์ดขึ้นโดยไม่มีบรรทัดเงื่อนไข
+// และทุกชุดที่ Agent ตัดไม่ให้ขึ้นเลย (EXCLUDED_PROMOTION_COMBOS) ต้องไม่มีข้อความในเว็บ — กันเว็บอ้างว่าแสดงโปรที่ผู้ใช้สั่งไม่ให้ขึ้น (สองฝั่งต้องแก้คู่กันเสมอ)
+test('ชุดค่าที่ Agent ปล่อยโปรแถมขึ้นหน้าเว็บ (SHOWN_GIFT_COMBOS) มีข้อความเงื่อนไขครบ และชุดที่ Agent ตัด (EXCLUDED_PROMOTION_COMBOS) ไม่มีข้อความในเว็บ', async () => {
+  const { SHOWN_GIFT_COMBOS, EXCLUDED_PROMOTION_COMBOS } = await import('./promotion-agent.mjs');
+  assert.ok(SHOWN_GIFT_COMBOS.length >= 1 && EXCLUDED_PROMOTION_COMBOS.length >= 1);
   const seen = new Set();
   for (const { wizard, condition, discount } of SHOWN_GIFT_COMBOS) {
     const key = [wizard, condition, discount].join('/');
@@ -151,22 +142,30 @@ test('ชุดค่าที่ Agent ปล่อยโปรแถมขึ�
     assert.ok(text.includes('123'), `${key}: เว็บต้องมีข้อความเงื่อนไขที่แสดงจำนวนเงิน (ได้ "${text}")`);
     assert.equal(describeCondition(wizard, condition, discount), '', `${key}: ไม่มีจำนวนเงิน = ไม่แสดงบรรทัด (Agent ก็ไม่ปล่อยโปรที่อ่านจำนวนเงินไม่ได้)`);
   }
-  assert.deepEqual([...seen].sort(), ['11/1/1', '11/2/1']);
+  assert.deepEqual([...seen].sort(), ['11/1/1']);
+  const excluded = new Set();
+  for (const { wizard, condition, discount } of EXCLUDED_PROMOTION_COMBOS) {
+    const key = [wizard, condition, discount].join('/');
+    assert.ok(!seen.has(key), `${key}: อยู่ทั้งรายการที่ปล่อยและรายการที่ตัด`);
+    excluded.add(key);
+    assert.equal(describeCondition(wizard, condition, discount, 123), '', `${key}: โปรชุดนี้ไม่ขึ้นหน้าเว็บ — เว็บต้องไม่มีข้อความของมัน`);
+  }
+  assert.deepEqual([...excluded].sort(), ['11/2/1']);
 });
 
 test('groupItems: กลุ่มโปรมี condition ตามชุดตัวเลือกของโปร (+ จำนวนที่เงื่อนไขกำหนด) · ชุดที่ไม่รู้ข้อความ = ว่าง · ไม่ขึ้นกับแถวที่ซ่อน/คำค้น', () => {
   const dec = extra => item({ sys_promotion_id: 307, promo_name: '1-31 DEC 2026', wizard_id: 21, opt_condition_value: 3, opt_discount_item: 4, condition_amount: 1, priority_no: 205, ...extra });
-  const vistra = extra => item({ sys_promotion_id: 296, promo_name: 'ครบมูลค่า', wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1, condition_amount: 999, priority_no: 204, ...extra });
+  const mybacin = extra => item({ sys_promotion_id: 305, promo_name: 'ครบมูลค่า', wizard_id: 11, opt_condition_value: 1, opt_discount_item: 1, condition_amount: 65, priority_no: 204, ...extra });
   const items = [
     dec({ sys_item_id: 1, sku: 'A1', promo_price: null, promo_text: null }), // แถวแรกตาม SKU ไม่มีราคา (ซ่อน) — เงื่อนไขต้องยังถูก
     dec({ sys_item_id: 2, sku: 'B2', item_name: 'Tiger Balm' }),
-    vistra({ sys_item_id: 5, sku: 'E5' }),
-    vistra({ sys_item_id: 6, sku: 'E6', condition_amount: null, sys_promotion_id: 297, promo_name: 'ครบมูลค่า ไม่มีจำนวน', priority_no: 205.5 }),
+    mybacin({ sys_item_id: 5, sku: 'E5' }),
+    mybacin({ sys_item_id: 6, sku: 'E6', condition_amount: null, sys_promotion_id: 297, promo_name: 'ครบมูลค่า ไม่มีจำนวน', priority_no: 205.5 }),
     item({ sys_promotion_id: 308, promo_name: 'โปรอื่น', wizard_id: 21, opt_condition_value: 1, opt_discount_item: 4, priority_no: 206, sys_item_id: 3, sku: 'C3' }),
     item({ sys_promotion_id: 309, promo_name: 'ยังไม่ซิงค์ตัวเลือก', wizard_id: 21, priority_no: 207, sys_item_id: 4, sku: 'D4' }), // opt_* เป็น null
   ];
   const conditions = groups => groups.map(group => [group.id, group.condition]);
-  const expected = [[296, 'ซื้อครบ 999 บาท'], [307, 'ได้ส่วนลดทุกชิ้น'], [297, ''], [308, ''], [309, '']];
+  const expected = [[305, 'ลดเฉพาะ 65 บาทแรก'], [307, 'ได้ส่วนลดทุกชิ้น'], [297, ''], [308, ''], [309, '']];
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', '', 0, { includeUnpriced: false })), expected);
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', '', 0)), expected, 'แสดงแถวไร้ราคาด้วยก็เหมือนกัน');
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', 'Tiger', 0)), [[307, 'ได้ส่วนลดทุกชิ้น']], 'คำค้นไม่ทำให้ข้อความเปลี่ยน');
