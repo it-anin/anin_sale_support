@@ -170,4 +170,7 @@ test('PromotionPage.tsx + PromotionCards.tsx: เชื่อมอนิเม�
   assert.match(stripComments(animSource), /prefers-reduced-motion:\s*reduce/);
   assert.match(stripComments(cardsSource), /className="promo-tile-sheen"/);
   assert.match(stripComments(cardsSource), /className="promo-tile-meta"/);
+  // กดการ์ดต้องไม่เลื่อนตัด hero-header ออก (เลื่อนกลับ top: 0 เฉพาะเมื่อเลยหัวเนื้อหาไปแล้ว)
+  assert.doesNotMatch(pageCode, /window\.scrollTo\(\{\s*top:\s*Math\.max\(0,\s*top\s*-\s*8\)/);
+  assert.match(pageCode, /if\s*\(window\.scrollY\s*>\s*containerTop\)\s*\{\s*window\.scrollTo\(\{\s*top:\s*0\s*\}\)/);
 });

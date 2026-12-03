@@ -232,9 +232,11 @@ export function playPromotionCardOpen(
   const T = CARD_OPEN_TIMING;
   const containerRect = container.getBoundingClientRect();
 
-  // ถ้าบนมือถือผู้ใช้เลื่อนลงมาไกลแล้วกดการ์ดใบล่าง พอหน้าเลื่อนกลับขึ้นด้านบนให้ดึง Ghost เข้ามาอยู่ในระยะสายตา
-  const maxVisibleTop = Math.max(80, window.innerHeight * 0.42);
-  const clampedCardTop = origin.cardTop > maxVisibleTop ? Math.min(origin.cardTop, 110) : origin.cardTop;
+  // ถ้าบนมือถือผู้ใช้เลื่อนลงมาไกลแล้วกดการ์ดใบล่าง พอหน้าเลื่อนกลับ top: 0 ให้ดึง Ghost เข้ามาอยู่ในระยะสายตา
+  // ส่วนกรณีการ์ดอยู่ในกรอบจออยู่แล้ว (เช่น เดสก์ท็อปที่ hero-header ยังอยู่บนจอ) คง yAdjust = 0 ไม่ให้การ์ดกระโดด
+  const cardViewportTop = containerRect.top + origin.cardTop;
+  const maxVisibleViewportTop = Math.max(260, window.innerHeight * 0.68);
+  const clampedCardTop = cardViewportTop > maxVisibleViewportTop ? Math.min(origin.cardTop, 90) : origin.cardTop;
   const yAdjust = clampedCardTop - origin.cardTop;
 
   // 1) การ์ดข้างเคียงค่อย ๆ จางลงระหว่างช่วง 0 → launchMs เพื่อให้โฟกัสอยู่ที่การ์ดที่กด
