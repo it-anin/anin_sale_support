@@ -23,7 +23,6 @@ const Svg = ({ children }: { children: ReactNode }) => (
   <svg className="promo-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 export const CalendarIcon = () => <Svg><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></Svg>;
-const InfoIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>;
 export const ArrowIcon = () => <Svg><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const BackIcon = () => <Svg><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
 const CheckIcon = () => <Svg><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>;
@@ -127,9 +126,62 @@ interface InfoCardProps {
   matchCount: number | null;
 }
 
+/** ภาพสินค้าทั่วไปในร้านยา (กล่องอาหารเสริม + ขวดวิตามิน) สำหรับการ์ดข้อมูลโปรโมชั่นแบบที่ 5 */
+function InfoProductsArt() {
+  return (
+    <svg className="promo-info-art-prod" viewBox="0 0 104 82" fill="none" aria-hidden="true">
+      <ellipse cx="52" cy="76" rx="40" ry="4.5" fill="#1e3a6e" fillOpacity="0.12" />
+      <g transform="translate(6,16)">
+        <rect x="0" y="4" width="42" height="54" rx="5" fill="#ffffff" stroke="#2d6cad" strokeWidth="2" />
+        <rect x="0" y="4" width="42" height="11" rx="4" fill="#4891db" />
+        <rect x="7" y="22" width="28" height="16" rx="3" fill="#eaf3fc" />
+        <path d="M21 26v8M17 30h8" stroke="#2d6cad" strokeWidth="2.2" strokeLinecap="round" />
+        <rect x="9" y="44" width="24" height="3" rx="1.5" fill="#b8d3ee" />
+      </g>
+      <g transform="translate(46,4)">
+        <rect x="12" y="0" width="24" height="10" rx="3" fill="#1e3a6e" />
+        <rect x="14" y="10" width="20" height="5" fill="#2d6cad" />
+        <path d="M7 20c0-3.5 3-5.5 7-5.5h20c4 0 7 2 7 5.5v44c0 4.5-3.5 7-7.5 7h-19c-4 0-7.5-2.5-7.5-7V20z" fill="#3a84cf" stroke="#1e3a6e" strokeWidth="2" />
+        <rect x="9" y="28" width="30" height="30" rx="3" fill="#fff" />
+        <rect x="9" y="28" width="30" height="8" fill="#ff7a00" />
+        <rect x="14" y="42" width="20" height="3.2" rx="1.6" fill="#4891db" />
+        <rect x="17" y="49" width="14" height="2.6" rx="1.3" fill="#b8d3ee" />
+      </g>
+    </svg>
+  );
+}
+
+/** ภาพกล่องของแถมผูกริบบิ้น สำหรับการ์ดข้อมูลโปรโมชั่นแบบที่ 5 */
+function InfoGiftArt() {
+  return (
+    <svg className="promo-info-art-gift" viewBox="0 0 92 92" fill="none" aria-hidden="true">
+      <ellipse cx="46" cy="84" rx="30" ry="5" fill="#e85d00" fillOpacity="0.18" />
+      <path d="M14 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#ff9c3a" />
+      <path d="M79 25l1.5 3.5 3.5 1.5-3.5 1.5L79 35l-1.5-3.5L74 30l3.5-1.5L79 25z" fill="#4891db" />
+      <path d="M46 28c-9-11-22-9-20 0 1.5 6 12 6 20 0z" fill="#ff9c3a" stroke="#c94900" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M46 28c9-11 22-9 20 0-1.5 6-12 6-20 0z" fill="#ff7a00" stroke="#c94900" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="46" cy="28" r="5" fill="#ffe3c7" stroke="#c94900" strokeWidth="2" />
+      <rect x="16" y="39" width="60" height="42" rx="6" fill="#fff7ee" stroke="#e85d00" strokeWidth="2.2" />
+      <rect x="12" y="29" width="68" height="14" rx="4.5" fill="#ff7a00" stroke="#c94900" strokeWidth="2.2" />
+      <rect x="40" y="29" width="12" height="52" fill="#1e3a6e" />
+      <rect x="40" y="29" width="12" height="14" fill="#2d6cad" />
+      <path d="M21 48v24" stroke="#ffd2a6" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** เน้นเฉพาะตัวเลขในข้อความเงื่อนไขจริง (เช่น 490 / 65 / 1,490) โดยไม่เปลี่ยนข้อความจริง · ไม่มีเงื่อนไข = "โปรโมชั่นของแถม" */
+function renderInfoCondition(condition: string): ReactNode {
+  const text = condition.trim() || 'โปรโมชั่นของแถม';
+  return text.split(/(\d[\d,]*(?:\.\d+)?)/g).map((part, index) => (
+    index % 2 === 1 ? <span key={index} className="promo-info-num">{part}</span> : part
+  ));
+}
+
 /**
  * การ์ดของโปรที่เป็น "ข้อมูลอย่างเดียว" (isInfoOnly — ตอนนี้ = ชุด 11/1/1 "ลดเฉพาะ x บาทแรก" และ 11/2/1 "ทุกๆ x บาท") — ผู้ใช้สั่ง 2026-12-03:
- * ให้การ์ดยังโชว์เป็นข้อมูล แต่กดเข้าไปพิมพ์ป้ายไม่ได้
+ * ให้การ์ดยังโชว์เป็นข้อมูล แต่กดเข้าไปพิมพ์ป้ายไม่ได้ · ภาพหัวการ์ดใช้ดีไซน์ "แบบที่ 5 · Ticket Stub & Gift Coupon" (ผู้ใช้เลือก 2026-12-03):
+ * คูปองฉีกครึ่งแสดงภาพสินค้าทั่วไป + เงื่อนไขจริงจาก group.condition | ของแถม + ตรา "+ FREE"
  * ⚠️ ห้ามมี role="button" / tabIndex / onClick / onKeyDown / onOpen และห้ามวาดพัดป้าย (labelHtmlFor) ในการ์ดนี้ —
  *    การ์ดต้องกดไม่ได้จริง (ไม่ใช่แค่ดูจาง) และการวาดป้ายจริงจะชวนให้เข้าใจว่าพิมพ์ได้ · มีเทสสัญญาไฟล์ใน promotionPage.test.mjs กันไว้
  */
@@ -143,9 +195,25 @@ export function PromotionInfoCard({ group, today, matchCount }: InfoCardProps) {
   return (
     <article className="promo-card promo-card--info" data-promo-card={group.id}>
       <div className="promo-card-fan promo-card-fan--info" aria-hidden="true">
-        <InfoIcon />
-        <b>ข้อมูลโปรโมชั่น</b>
-        <span>ไม่พิมพ์ป้าย</span>
+        <div className="promo-info-ticket">
+          <span className="promo-info-notch promo-info-notch--t" />
+          <span className="promo-info-notch promo-info-notch--b" />
+          <div className="promo-info-left">
+            <div className="promo-info-toprow">
+              <InfoProductsArt />
+              <div className="promo-info-copy">
+                <div className="promo-info-sub">เงื่อนไขรับสิทธิ์</div>
+                <div className="promo-info-cond">{renderInfoCondition(group.condition)}</div>
+              </div>
+            </div>
+            <div className="promo-info-sub">โปรของแถมประจำช่วง · ไม่ต้องพิมพ์ป้าย</div>
+          </div>
+          <div className="promo-info-right">
+            <InfoGiftArt />
+            <span className="promo-info-stamp">+ FREE</span>
+            <span className="promo-info-giftcap">รับของแถม</span>
+          </div>
+        </div>
       </div>
       <div className="promo-card-body">
         <div className="promo-card-head">

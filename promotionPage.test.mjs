@@ -130,6 +130,21 @@ test('CSS การ์ดข้อมูล: ไม่เป็นปุ่ม (
   assert.match(rule('.promo-page .promo-card-fan--info'), /display:\s*flex/);
 });
 
+test('ภาพหัวการ์ดข้อมูล (แบบที่ 5 · Ticket Stub & Gift Coupon): แสดงภาพสินค้าทั่วไป + เงื่อนไขจริง + ตรา "+ FREE" โดยไม่ใช้ dangerouslySetInnerHTML', () => {
+  const match = cardsSource.match(/export function PromotionInfoCard[\s\S]*?\n}\n/);
+  assert.ok(match, 'ต้องมี PromotionInfoCard');
+  const code = stripComments(match[0]);
+  assert.match(code, /className="promo-info-ticket"/);
+  assert.match(code, /<InfoProductsArt\s*\/>/);
+  assert.match(code, /<InfoGiftArt\s*\/>/);
+  assert.match(code, /renderInfoCondition\(group\.condition\)/);
+  assert.match(code, /className="promo-info-stamp">\+ FREE<\/span>/);
+  assert.doesNotMatch(code, /dangerouslySetInnerHTML/);
+  assert.match(stripComments(cardsSource), /condition\.trim\(\) \|\| 'โปรโมชั่นของแถม'/);
+  assert.match(css, /\.promo-page \.promo-info-ticket\s*\{/);
+  assert.match(css, /\.promo-page \.promo-info-stamp\s*\{/);
+});
+
 // ── อนิเมชั่นกดเข้าการ์ดที่พิมพ์ป้ายได้ (แบบที่ 13 — ลอยขึ้นเหนือการ์ด → ซ้อนรวม 1 ป้าย ค้าง 0.1 วิ → พลิก 3 มิติกระจายทีละใบ) ──
 test('promotionCardAnim.ts: ไม่มี setInterval/setTimeout และไม่แตะ Supabase/เครือข่าย', () => {
   const code = stripComments(animSource);
