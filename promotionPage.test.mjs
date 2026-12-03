@@ -81,7 +81,7 @@ test('การ์ดโปร: บรรทัดเงื่อนไข (grou
   assert.match(css, /\.promo-page \.promo-card-cond\s*\{/);
 });
 
-// ── การ์ดข้อมูลอย่างเดียว (โปร "ทุกๆ x บาท" — ผู้ใช้สั่ง 2026-12-03: โชว์เป็นข้อมูล กดเข้าไปพิมพ์ป้ายไม่ได้) ──
+// ── การ์ดข้อมูลอย่างเดียว (ชุด 11/1/1 · 11/2/1 — ผู้ใช้สั่ง 2026-12-03: โชว์เป็นข้อมูล กดเข้าไปพิมพ์ป้ายไม่ได้) ──
 const stripComments = source => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
 test('การ์ดข้อมูล (PromotionInfoCard): กดไม่ได้จริง — ไม่มี role/tabIndex/onClick/onKeyDown/onOpen/ปุ่ม และไม่วาดป้ายจริง (labelHtmlFor/LabelThumb)', () => {
@@ -92,6 +92,10 @@ test('การ์ดข้อมูล (PromotionInfoCard): กดไม่ไ�
   assert.match(code, /className="promo-card promo-card--info"/);
   assert.match(code, /data-promo-card=\{group\.id\}/);
   assert.match(code, /ไม่พิมพ์ป้าย/, 'ต้องบอกผู้ใช้ว่าไม่มีป้ายให้พิมพ์');
+  // tooltip ใช้ร่วมกันทั้งชุด 11/1/1 ("ลดเฉพาะ x บาทแรก") และ 11/2/1 ("ทุกๆ x บาท") — ห้ามเจาะจงแค่ชื่อชุดเดียว
+  const explain = cardsSource.match(/export const INFO_ONLY_EXPLAIN = '([^']+)'/);
+  assert.ok(explain, 'ต้องมี INFO_ONLY_EXPLAIN');
+  assert.doesNotMatch(explain[1], /ทุกๆ x บาท/, 'tooltip ใช้ร่วมกับ 11/1/1 MYBACIN ด้วย ห้ามเจาะจงแค่ "ทุกๆ x บาท"');
   // การ์ดปกติยังเป็นปุ่ม (ไม่ถูกกระทบ)
   assert.match(cardsSource, /className="promo-card" role="button" tabIndex=\{0\}/);
 });

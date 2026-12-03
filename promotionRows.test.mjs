@@ -133,12 +133,13 @@ test('describeCondition 11/1/1 "ลดเฉพาะ x บาทแรก": ข
 });
 
 // สองฝั่งต้องแก้คู่กันเสมอ (promotion-agent.mjs ↔ promotionRows.ts):
-//   · ชุดที่ Agent ปล่อยโปรแถมให้ขึ้นแบบพิมพ์ได้ (SHOWN_GIFT_COMBOS) → เว็บต้องมีข้อความเงื่อนไขที่แสดงจำนวนเงิน และต้องไม่เป็นการ์ดข้อมูล
-//   · ชุดที่ Agent ส่งขึ้นเป็นการ์ดข้อมูล (INFO_ONLY_PROMOTION_COMBOS) → เว็บต้องตัดสิน isInfoOnly ตรงกันทุกชุดค่า (ไล่ทุกชุดที่เป็นไปได้ ไม่ใช่แค่ชุดที่รู้จัก)
+//   · ชุดที่ Agent ปล่อยโปรแถมให้ขึ้นแบบพิมพ์ได้ (SHOWN_GIFT_COMBOS — ปัจจุบันว่าง) → เว็บต้องมีข้อความเงื่อนไขที่แสดงจำนวนเงิน และต้องไม่เป็นการ์ดข้อมูล
+//   · ชุดที่ Agent ส่งขึ้นเป็นการ์ดข้อมูล (INFO_ONLY_PROMOTION_COMBOS: 11/1/1 · 11/2/1) → เว็บต้องตัดสิน isInfoOnly ตรงกันทุกชุดค่า (ไล่ทุกชุดที่เป็นไปได้ ไม่ใช่แค่ชุดที่รู้จัก)
 //     ไม่งั้นการ์ดจะเปิดเข้าไปพิมพ์ได้ (เว็บไม่รู้ว่าเป็นการ์ดข้อมูล) หรือโปรที่ควรพิมพ์ได้กลับกดไม่ได้ (เว็บเข้าใจกว้างเกิน)
-test('Agent ↔ เว็บตรงกัน: ชุดโปรแถมที่ขึ้นแบบพิมพ์ได้ (SHOWN_GIFT_COMBOS) มีข้อความจำนวนเงินและไม่เป็นการ์ดข้อมูล · ชุดการ์ดข้อมูล (INFO_ONLY_PROMOTION_COMBOS) ตัดสิน isInfoOnly ตรงกันทุกชุดค่า และมีข้อความ "ซื้อครบ x บาท"', async () => {
+test('Agent ↔ เว็บตรงกัน: SHOWN_GIFT_COMBOS ว่าง · ชุดการ์ดข้อมูล (INFO_ONLY_PROMOTION_COMBOS: 11/1/1 · 11/2/1) ตัดสิน isInfoOnly ตรงกันทุกชุดค่า และมีข้อความเงื่อนไขครบ', async () => {
   const { SHOWN_GIFT_COMBOS, INFO_ONLY_PROMOTION_COMBOS, isInfoOnlyPromotion } = await import('./promotion-agent.mjs');
-  assert.ok(SHOWN_GIFT_COMBOS.length >= 1 && INFO_ONLY_PROMOTION_COMBOS.length >= 1);
+  assert.equal(SHOWN_GIFT_COMBOS.length, 0);
+  assert.ok(INFO_ONLY_PROMOTION_COMBOS.length >= 2);
   const keyOf = ({ wizard, condition, discount }) => [wizard, condition, discount].join('/');
   const asRow = ({ wizard, condition, discount }) => ({ wizard_id: wizard, opt_condition_value: condition, opt_discount_item: discount });
   const shown = new Set();
@@ -148,19 +149,21 @@ test('Agent ↔ เว็บตรงกัน: ชุดโปรแถมท�
     shown.add(key);
     const text = describeCondition(combo.wizard, combo.condition, combo.discount, 123);
     assert.ok(text.includes('123'), `${key}: เว็บต้องมีข้อความเงื่อนไขที่แสดงจำนวนเงิน (ได้ "${text}")`);
-    assert.equal(describeCondition(combo.wizard, combo.condition, combo.discount), '', `${key}: ไม่มีจำนวนเงิน = ไม่แสดงบรรทัด (Agent ก็ไม่ปล่อยโปรที่อ่านจำนวนเงินไม่ได้)`);
+    assert.equal(describeCondition(combo.wizard, combo.condition, combo.discount), '', `${key}: ไม่มีจำนวนเงิน = ไม่แสดงบรรทัด`);
     assert.equal(isInfoOnly(asRow(combo)), false, `${key}: โปรแถมที่ปล่อยให้พิมพ์ได้ต้องไม่เป็นการ์ดข้อมูล`);
   }
-  assert.deepEqual([...shown].sort(), ['11/1/1']);
+  const expectedCondition = { '11/1/1': 'ลดเฉพาะ 123 บาทแรก', '11/2/1': 'ซื้อครบ 123 บาท' };
   const info = new Set();
   for (const combo of INFO_ONLY_PROMOTION_COMBOS) {
     const key = keyOf(combo);
     assert.ok(!shown.has(key), `${key}: อยู่ทั้งรายการที่พิมพ์ได้และรายการการ์ดข้อมูล`);
+    assert.ok(!info.has(key), `${key}: ซ้ำ`);
     info.add(key);
     assert.equal(isInfoOnly(asRow(combo)), true, `${key}: เว็บต้องรู้ว่าเป็นการ์ดข้อมูล`);
-    assert.equal(describeCondition(combo.wizard, combo.condition, combo.discount, 123), 'ซื้อครบ 123 บาท', `${key}: การ์ดข้อมูลต้องแสดงบรรทัด "ซื้อครบ x บาท" (ผู้ใช้ขอ 2026-12-02)`);
+    assert.equal(describeCondition(combo.wizard, combo.condition, combo.discount, 123), expectedCondition[key], `${key}: การ์ดข้อมูลต้องแสดงบรรทัดเงื่อนไขตามที่ผู้ใช้ยืนยัน`);
+    assert.equal(describeCondition(combo.wizard, combo.condition, combo.discount), '', `${key}: ไม่มีจำนวนเงิน = ไม่แสดงบรรทัดเงื่อนไข`);
   }
-  assert.deepEqual([...info].sort(), ['11/2/1']);
+  assert.deepEqual([...info].sort(), ['11/1/1', '11/2/1']);
   // ไล่ทุกชุดค่าที่เป็นไปได้ (Agent รับตัวเลือกเป็นข้อความจาก CAST varchar · เว็บรับเป็นตัวเลขจาก view)
   let infoCount = 0;
   for (let wizard = 0; wizard <= 30; wizard++) {
@@ -178,7 +181,7 @@ test('Agent ↔ เว็บตรงกัน: ชุดโปรแถมท�
 
 test('groupItems: กลุ่มโปรมี condition ตามชุดตัวเลือกของโปร (+ จำนวนที่เงื่อนไขกำหนด) · ชุดที่ไม่รู้ข้อความ = ว่าง · ไม่ขึ้นกับแถวที่ซ่อน/คำค้น', () => {
   const dec = extra => item({ sys_promotion_id: 307, promo_name: '1-31 DEC 2026', wizard_id: 21, opt_condition_value: 3, opt_discount_item: 4, condition_amount: 1, priority_no: 205, ...extra });
-  const mybacin = extra => item({ sys_promotion_id: 305, promo_name: 'ครบมูลค่า', wizard_id: 11, opt_condition_value: 1, opt_discount_item: 1, condition_amount: 65, priority_no: 204, ...extra });
+  const mybacin = extra => item({ sys_promotion_id: 305, promo_name: '200776 MYBACIN', wizard_id: 11, opt_condition_value: 1, opt_discount_item: 1, condition_amount: 65, priority_no: 204, promo_price: null, promo_text: null, ...extra });
   const items = [
     dec({ sys_item_id: 1, sku: 'A1', promo_price: null, promo_text: null }), // แถวแรกตาม SKU ไม่มีราคา (ซ่อน) — เงื่อนไขต้องยังถูก
     dec({ sys_item_id: 2, sku: 'B2', item_name: 'Tiger Balm' }),
@@ -194,36 +197,46 @@ test('groupItems: กลุ่มโปรมี condition ตามชุดต
   assert.deepEqual(conditions(groupItems(items, '2026-12-10', 'Tiger', 0)), [[307, 'ได้ส่วนลดทุกชิ้น']], 'คำค้นไม่ทำให้ข้อความเปลี่ยน');
 });
 
-// ───── การ์ดข้อมูลอย่างเดียว (โปร "ทุกๆ x บาท" ชุด 11/2/1 — ผู้ใช้สั่ง 2026-12-03: โชว์การ์ดเป็นข้อมูล แต่กดเข้าไปพิมพ์ป้ายไม่ได้) ─────
-// bmss = โปร `BMSs 490 free S00159` (ไม่มีราคา/ข้อความโปรเพราะ Agent ส่งชุดนี้ขึ้นมาแบบไม่มีราคา)
+// ───── การ์ดข้อมูลอย่างเดียว (ชุด 11/1/1 `200776 MYBACIN` และชุด 11/2/1 `BMSs 490 free S00159` — ผู้ใช้สั่ง 2026-12-03: โชว์การ์ดเป็นข้อมูล แต่กดเข้าไปพิมพ์ป้ายไม่ได้) ─────
 const bmss = extra => item({
   sys_promotion_id: 306, promo_name: 'BMSs 490 free S00159', wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1,
-  condition_amount: 490, priority_no: 203, promo_price: null, promo_text: null, ...extra,
+  condition_amount: 490, priority_no: 204, promo_price: null, promo_text: null, ...extra,
+});
+const mybacin = extra => item({
+  sys_promotion_id: 305, promo_name: '200776 MYBACIN', wizard_id: 11, opt_condition_value: 1, opt_discount_item: 1,
+  condition_amount: 65, priority_no: 203, promo_price: null, promo_text: null, ...extra,
 });
 
-test('isInfoOnly: เฉพาะชุด 11/2/1 · ข้อมูลไม่ครบ/ชุดอื่น = ไม่ใช่ · ไม่ดูราคา (แถวที่ Agent รุ่นเก่าส่งราคามาก็ยังเป็นการ์ดข้อมูล)', () => {
+test('isInfoOnly: เฉพาะชุด 11/1/1 และ 11/2/1 · ข้อมูลไม่ครบ/ชุดอื่น = ไม่ใช่ · ไม่ดูราคา (แถวที่ Agent รุ่นเก่าส่งราคามาก็ยังเป็นการ์ดข้อมูล)', () => {
+  assert.equal(isInfoOnly(mybacin()), true);
+  assert.equal(isInfoOnly(mybacin({ promo_price: 50, promo_text: 'ลดเฉพาะ 65 บาทแรก' })), true, '11/1/1: ราคาที่ค้างจาก Agent รุ่นก่อนต้องไม่ทำให้พิมพ์ได้');
   assert.equal(isInfoOnly(bmss()), true);
-  assert.equal(isInfoOnly(bmss({ promo_price: 490, promo_text: 'ซื้อครบ 490' })), true, 'ราคาที่ค้างจาก Agent รุ่นก่อนต้องไม่ทำให้พิมพ์ได้');
-  for (const extra of [{ opt_condition_value: 1 }, { opt_discount_item: 4 }, { wizard_id: 21 }, { wizard_id: 12 }, { wizard_id: null }, { opt_condition_value: null }, { opt_discount_item: null }]) {
+  assert.equal(isInfoOnly(bmss({ promo_price: 490, promo_text: 'ซื้อครบ 490' })), true, '11/2/1: ราคาที่ค้างจาก Agent รุ่นก่อนต้องไม่ทำให้พิมพ์ได้');
+  for (const extra of [{ opt_condition_value: 3 }, { opt_discount_item: 4 }, { opt_discount_item: 2 }, { wizard_id: 21 }, { wizard_id: 12 }, { wizard_id: null }, { opt_condition_value: null }, { opt_discount_item: null }]) {
     assert.equal(isInfoOnly(bmss(extra)), false, JSON.stringify(extra));
   }
   assert.equal(isInfoOnly({}), false, 'ไม่มีฟิลด์ตัวเลือก (อ็อบเจ็กต์ที่ไม่ใช่แถวเต็ม) ไม่ใช่การ์ดข้อมูล');
   assert.equal(isInfoOnly(item()), false);
 });
 
-test('canPrint: การ์ดข้อมูลพิมพ์ป้ายไม่ได้แม้มีราคา/ข้อความโปร (ข้อมูลเก่าของ Agent รุ่นก่อน) · โปร 11/1/1 ยังพิมพ์ได้ · ตัวเลือกยังไม่ซิงค์ = ใช้เกณฑ์ราคา/ข้อความตามเดิม', () => {
-  assert.equal(canPrint(bmss({ promo_price: 490 })), false);
+test('canPrint: การ์ดข้อมูล (11/1/1 · 11/2/1) พิมพ์ป้ายไม่ได้แม้มีราคา/ข้อความโปร (ข้อมูลเก่าของ Agent รุ่นก่อน) · โปร 21/3/4 ยังพิมพ์ได้ · ตัวเลือกยังไม่ซิงค์ = ใช้เกณฑ์ราคา/ข้อความตามเดิม', () => {
+  assert.equal(canPrint(mybacin({ promo_price: 50 })), false, '11/1/1 MYBACIN');
+  assert.equal(canPrint(mybacin({ promo_price: 0 })), false);
+  assert.equal(canPrint(mybacin({ promo_text: 'ลดเฉพาะ 65 บาทแรก' })), false);
+  assert.equal(canPrint(bmss({ promo_price: 490 })), false, '11/2/1 BMSs 490');
   assert.equal(canPrint(bmss({ promo_price: 0 })), false);
   assert.equal(canPrint(bmss({ promo_text: 'ลด 10%' })), false);
-  assert.equal(canPrint(bmss({ opt_condition_value: 1, promo_price: 50 })), true, '11/1/1 MYBACIN');
+  assert.equal(canPrint(bmss({ wizard_id: 21, opt_condition_value: 3, opt_discount_item: 4, promo_price: 50 })), true, '21/3/4 โปรลดราคารายเดือน');
   assert.equal(canPrint(bmss({ wizard_id: null, opt_condition_value: null, opt_discount_item: null, promo_price: 12 })), true, 'ยังไม่ซิงค์ตัวเลือก');
   assert.equal(canPrint({ promo_price: 12, promo_text: null }), true, 'อ็อบเจ็กต์ที่มีแค่ราคา/ข้อความ (ไม่มีฟิลด์ตัวเลือก)');
   assert.equal(canPrint({ promo_price: null, promo_text: null }), false);
 });
 
-test('groupItems: การ์ดข้อมูลแสดงเสมอ (ไม่ถูกซ่อนด้วยสวิตช์รายการไม่มีราคา) · infoOnly = true · ไม่มีแถวซ่อน/ไม่ใหม่ · เรียงตามความสำคัญเหมือนโปรอื่น · ค้นหาได้ · ข้อความเงื่อนไขขึ้นครบ', () => {
+test('groupItems: การ์ดข้อมูล (11/1/1 · 11/2/1) แสดงเสมอ (ไม่ถูกซ่อนด้วยสวิตช์รายการไม่มีราคา) · infoOnly = true · ไม่มีแถวซ่อน/ไม่ใหม่ · เรียงตามความสำคัญเหมือนโปรอื่น · ค้นหาได้ · ข้อความเงื่อนไขขึ้นครบ', () => {
   const items = [
     item({ sys_promotion_id: 7, sys_item_id: 1, sku: 'A1', priority_no: 2 }),
+    mybacin({ sys_item_id: 20, sku: '200776', promo_price: 50, notify_at: '2026-12-09T00:00:00+07:00' }), // ราคาค้างจาก Agent รุ่นเก่า
+    mybacin({ sys_item_id: 21, sku: '200777', notify_at: '2026-12-09T00:00:00+07:00' }),
     bmss({ sys_item_id: 10, sku: 'B10', notify_at: '2026-12-09T00:00:00+07:00' }),
     bmss({ sys_item_id: 11, sku: 'B11', promo_price: 490, notify_at: '2026-12-09T00:00:00+07:00' }), // ราคาค้างจาก Agent รุ่นเก่า
     item({ sys_promotion_id: 8, sys_item_id: 2, sku: 'C2', priority_no: 400, promo_price: null }),
@@ -232,20 +245,25 @@ test('groupItems: การ์ดข้อมูลแสดงเสมอ (ไ
     const groups = groupItems(items, '2026-12-10', '', 0, { includeUnpriced });
     assert.deepEqual(
       groups.map(group => [group.id, group.infoOnly, group.rows.length, group.hiddenCount, group.newCount]),
-      includeUnpriced ? [[7, false, 1, 0, 1], [306, true, 2, 0, 0], [8, false, 1, 0, 0]] : [[7, false, 1, 0, 1], [306, true, 2, 0, 0]],
+      includeUnpriced ? [[7, false, 1, 0, 1], [305, true, 2, 0, 0], [306, true, 2, 0, 0], [8, false, 1, 0, 0]] : [[7, false, 1, 0, 1], [305, true, 2, 0, 0], [306, true, 2, 0, 0]],
       `includeUnpriced = ${includeUnpriced}`,
     );
   }
-  assert.deepEqual(groupItems(items, '2026-12-10', 'BMSs', 0, { includeUnpriced: false }).map(group => group.id), [306], 'ค้นจากชื่อโปร');
-  assert.deepEqual(groupItems(items, '2026-12-10', 'B11', 0, { includeUnpriced: false }).map(group => [group.id, group.rows.length]), [[306, 1]], 'ค้นจาก SKU');
-  assert.equal(groupItems(items, '2026-12-10', '', 0).find(group => group.id === 306).condition, 'ซื้อครบ 490 บาท');
-  assert.equal(groupItems([bmss({ condition_amount: null })], '2026-12-10', '', 0)[0].condition, '', 'ไม่มีจำนวนเงิน = การ์ดยังขึ้น แต่ไม่มีบรรทัดเงื่อนไข');
+  assert.deepEqual(groupItems(items, '2026-12-10', 'MYBACIN', 0, { includeUnpriced: false }).map(group => group.id), [305], 'ค้นจากชื่อโปร MYBACIN');
+  assert.deepEqual(groupItems(items, '2026-12-10', '200777', 0, { includeUnpriced: false }).map(group => [group.id, group.rows.length]), [[305, 1]], 'ค้นจาก SKU ใน MYBACIN');
+  assert.deepEqual(groupItems(items, '2026-12-10', 'BMSs', 0, { includeUnpriced: false }).map(group => group.id), [306], 'ค้นจากชื่อโปร BMSs');
+  assert.deepEqual(groupItems(items, '2026-12-10', 'B11', 0, { includeUnpriced: false }).map(group => [group.id, group.rows.length]), [[306, 1]], 'ค้นจาก SKU ใน BMSs');
+  const all = groupItems(items, '2026-12-10', '', 0);
+  assert.equal(all.find(group => group.id === 305).condition, 'ลดเฉพาะ 65 บาทแรก');
+  assert.equal(all.find(group => group.id === 306).condition, 'ซื้อครบ 490 บาท');
+  assert.equal(groupItems([mybacin({ condition_amount: null })], '2026-12-10', '', 0)[0].condition, '', '11/1/1 ไม่มีจำนวนเงิน = การ์ดยังขึ้น แต่ไม่มีบรรทัดเงื่อนไข');
+  assert.equal(groupItems([bmss({ condition_amount: null })], '2026-12-10', '', 0)[0].condition, '', '11/2/1 ไม่มีจำนวนเงิน = การ์ดยังขึ้น แต่ไม่มีบรรทัดเงื่อนไข');
   assert.deepEqual(groupItems(items, '2027-01-01', '', 0), [], 'หมดช่วงโปร (สิ้นสุด 31 ธ.ค.) = การ์ดข้อมูลก็หายไปเหมือนโปรอื่น');
 });
 
 test('groupItems: โปรเดียวกันที่ (ในทางทฤษฎี) มีทั้งแถวชุดการ์ดข้อมูลและแถวชุดอื่นปนกัน = ปฏิบัติเป็นโปรปกติ ไม่ซ่อนแถวที่พิมพ์ได้ (ไม่ว่าแถวไหนมาก่อน)', () => {
   const infoRow = bmss({ sys_item_id: 20, sku: 'M1' });
-  const normalRow = bmss({ sys_item_id: 21, sku: 'M2', opt_condition_value: 1, promo_price: 50 });
+  const normalRow = bmss({ sys_item_id: 21, sku: 'M2', wizard_id: 21, opt_condition_value: 3, opt_discount_item: 4, promo_price: 50 });
   for (const order of [[infoRow, normalRow], [normalRow, infoRow]]) {
     const groups = groupItems(order, '2026-12-10', '', 0, { includeUnpriced: false });
     assert.equal(groups.length, 1);
@@ -254,30 +272,36 @@ test('groupItems: โปรเดียวกันที่ (ในทางท
   }
 });
 
-test('countUnpriced: ไม่นับแถวของการ์ดข้อมูล (ไม่มีราคาโดยตั้งใจ — ไม่ใช่ "รายการที่ยังไม่มีราคา" ที่เปิดสวิตช์ดูได้)', () => {
-  const items = [item({ sku: 'A1', promo_price: null }), bmss({ sys_item_id: 10 }), bmss({ sys_item_id: 11, sku: 'B11' })];
+test('countUnpriced: ไม่นับแถวของการ์ดข้อมูล (11/1/1 · 11/2/1 — ไม่มีราคาโดยตั้งใจ ไม่ใช่ "รายการที่ยังไม่มีราคา" ที่เปิดสวิตช์ดูได้)', () => {
+  const items = [item({ sku: 'A1', promo_price: null }), mybacin({ sys_item_id: 20 }), bmss({ sys_item_id: 10 }), bmss({ sys_item_id: 11, sku: 'B11' })];
   assert.deepEqual(countUnpriced(items, '2026-12-10', ''), { rows: 1, promotions: 1 });
-  assert.deepEqual(countUnpriced([bmss()], '2026-12-10', ''), { rows: 0, promotions: 0 });
-  assert.deepEqual(countUnpriced([bmss({ promo_price: 490 })], '2026-12-10', ''), { rows: 0, promotions: 0 }, 'มีราคาค้างจาก Agent รุ่นเก่าก็ไม่นับ');
+  assert.deepEqual(countUnpriced([mybacin(), bmss()], '2026-12-10', ''), { rows: 0, promotions: 0 });
+  assert.deepEqual(countUnpriced([mybacin({ promo_price: 50 }), bmss({ promo_price: 490 })], '2026-12-10', ''), { rows: 0, promotions: 0 }, 'มีราคาค้างจาก Agent รุ่นเก่าก็ไม่นับ');
 });
 
-test('summarize: การ์ดข้อมูลนับเป็นโปรโมชั่นที่เห็น แต่ไม่นับเป็นรายการ/พิมพ์ได้/ใหม่ (ไม่ปนเป็น "ไม่มีราคาโปร")', () => {
+test('summarize: การ์ดข้อมูล (11/1/1 · 11/2/1) นับเป็นโปรโมชั่นที่เห็น แต่ไม่นับเป็นรายการ/พิมพ์ได้/ใหม่ (ไม่ปนเป็น "ไม่มีราคาโปร")', () => {
   const groups = groupItems([
     item({ sku: 'A1' }), item({ sys_item_id: 2, sku: 'A2', promo_price: null }),
+    mybacin({ sys_item_id: 20 }), mybacin({ sys_item_id: 21, sku: '200777', promo_price: 50 }),
     bmss({ sys_item_id: 10 }), bmss({ sys_item_id: 11, sku: 'B11', promo_price: 490 }),
   ], '2026-12-10', '', 0);
-  assert.equal(groups.length, 2);
-  assert.deepEqual(summarize(groups), { promotions: 2, rows: 2, printable: 1, fresh: 1 });
+  assert.equal(groups.length, 3);
+  assert.deepEqual(summarize(groups), { promotions: 3, rows: 2, printable: 1, fresh: 1 });
 });
 
-test('ตะกร้า: แถวของการ์ดข้อมูลที่ค้างอยู่ในตะกร้าเก่า (เลือกไว้ตอนที่ยังพิมพ์ได้) ไม่ถูกนับเป็นป้าย/รายการ/แผ่น', () => {
+test('ตะกร้า: แถวของการ์ดข้อมูล (11/1/1 · 11/2/1) ที่ค้างอยู่ในตะกร้าเก่า (เลือกไว้ตอนที่ยังพิมพ์ได้) ไม่ถูกนับเป็นป้าย/รายการ/แผ่น', () => {
   const printable = item({ sku: 'A1' });
-  const stale = bmss({ sys_item_id: 10, promo_price: 490 }); // เลือกไว้ตอนที่โปรชุดนี้ยังพิมพ์ได้
-  const map = new Map([[promotionKey(printable), printable], [promotionKey(stale), stale]]);
-  const cart = { selected: [promotionKey(printable), promotionKey(stale)], qty: { [promotionKey(stale)]: 40 } };
+  const staleMybacin = mybacin({ sys_item_id: 20, promo_price: 50 }); // เลือกไว้ตอนที่ MYBACIN ยังพิมพ์ได้
+  const staleBmss = bmss({ sys_item_id: 10, promo_price: 490 }); // เลือกไว้ตอนที่ BMSs ยังพิมพ์ได้
+  const map = new Map([printable, staleMybacin, staleBmss].map(row => [promotionKey(row), row]));
+  const cart = {
+    selected: [promotionKey(printable), promotionKey(staleMybacin), promotionKey(staleBmss)],
+    qty: { [promotionKey(staleMybacin)]: 25, [promotionKey(staleBmss)]: 40 },
+  };
   assert.equal(countLabels(cart, map), 1);
   assert.deepEqual(summarizeCart(cart, map), { items: 1, labels: 1, promotions: 1, sheets: 1 });
-  assert.deepEqual(groupSelection([stale], new Set(cart.selected), cart.qty), { items: 0, labels: 0 });
+  assert.deepEqual(groupSelection([staleMybacin], new Set(cart.selected), cart.qty), { items: 0, labels: 0 });
+  assert.deepEqual(groupSelection([staleBmss], new Set(cart.selected), cart.qty), { items: 0, labels: 0 });
 });
 
 test('promoValue/canPrint: ราคามาก่อนข้อความ · ราคา 0 ใช้ได้ · ไม่มีทั้งคู่ปริ้นไม่ได้', () => {

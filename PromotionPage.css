@@ -121,7 +121,7 @@
   font: 700 13px 'Noto Sans Thai', sans-serif; color: var(--promo-or-d);
 }
 
-/* การ์ดข้อมูลอย่างเดียว (โปร "ทุกๆ x บาท" — PromotionInfoCard): ไม่ใช่ปุ่ม กดเข้าไปไม่ได้ จึงไม่มีเมาส์ชี้/ยกตัว/เงาเมื่อชี้ และไม่มีพัดป้าย
+/* การ์ดข้อมูลอย่างเดียว (PromotionInfoCard — ชุด 11/1/1 · 11/2/1): ไม่ใช่ปุ่ม กดเข้าไปไม่ได้ จึงไม่มีเมาส์ชี้/ยกตัว/เงาเมื่อชี้ และไม่มีพัดป้าย
    ใช้ .promo-card.promo-card--info (ความจำเพาะสูงกว่า .promo-card) ให้ชนะกฎ :hover / :only-child / media ด้านล่างโดยไม่ต้องสนใจลำดับ */
 .promo-page .promo-card.promo-card--info { cursor: default; border-style: dashed; background: #fbfdff; box-shadow: none; }
 .promo-page .promo-card.promo-card--info:hover { transform: none; border-color: #cfe0f2; box-shadow: none; }
