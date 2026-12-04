@@ -373,6 +373,9 @@ test('หน้า Customer และ useCustomerSync ผูกกับ custome
   assert.match(pageSrc, /useCustomerSync\(\)/);
   assert.match(pageSrc, /\[search,\s*sync\.dataVersion,\s*searchVersion\]/);
   assert.match(pageSrc, /sync\.refresh\(\)/);
+  assert.match(pageSrc, /search_customer_history/);
+  assert.match(pageSrc, /\.abortSignal\(controller\.signal\)/);
+  assert.match(pageSrc, /setShowSkeleton\(!backgroundSyncOnly\)/);
   assert.match(hookSrc, /request_customer_history_refresh/);
   assert.match(hookSrc, /table:\s*'customer_history_sync'/);
   assert.doesNotMatch(hookSrc, /table:\s*'customer_history'\b/);

@@ -32,6 +32,7 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
   const [results,       setResults]       = useState<CustomerRecord[]>([]);
   const [search,        setSearch]        = useState('');
   const [searching,     setSearching]     = useState(false);
+  const [showSkeleton,  setShowSkeleton]  = useState(false);
   const [searched,      setSearched]      = useState(false);
   const [lastUploaded,  setLastUploaded]  = useState<number | null>(null);
   const [productSearch, setProductSearch] = useState('');
@@ -40,6 +41,10 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
   const [searchVersion, setSearchVersion] = useState(0);
   const searchSeqRef = useRef(0);
   const prevSearchRef = useRef('');
+  const prevManualRef = useRef(0);
+  const loadedQueryRef = useRef('');
+  const loadedCountRef = useRef(0);
+  const hasSearchRpcRef = useRef(true);
   const sync = useCustomerSync();
   const [refreshComplete, setRefreshComplete] = useState(false);
   const wasSyncBusy = useRef(false);
@@ -90,36 +95,77 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
     const q = search.trim();
     const termChanged = q !== prevSearchRef.current;
     prevSearchRef.current = q;
+    const manualTrigger = searchVersion !== prevManualRef.current;
+    prevManualRef.current = searchVersion;
 
     if (!q) {
+      loadedQueryRef.current = '';
+      loadedCountRef.current = 0;
       setResults([]);
       setSearched(false);
       setSearching(false);
+      setShowSkeleton(false);
       setTruncated(false);
       setLoadError('');
       return;
     }
 
+    const hasLoadedRowsForTerm = loadedQueryRef.current === q && loadedCountRef.current > 0;
+    const backgroundSyncOnly = !termChanged && !manualTrigger && hasLoadedRowsForTerm;
+
     setSearched(true);
     setLoadError('');
-    if (termChanged) setSearching(true);
+    setSearching(true);
+    setShowSkeleton(!backgroundSyncOnly);
 
-    const delay = termChanged ? 200 : 0;
+    const controller = new AbortController();
+    const delay = termChanged ? 250 : 0;
     const timer = window.setTimeout(async () => {
       try {
         const parts = q.split(/\s+/).filter(Boolean);
-        let query = supabase
-          .from('customer_history')
-          .select('purchase_date, phone, first_name, last_name, sku, product_name')
-          .order('purchase_date', { ascending: false })
-          .limit(ROW_LIMIT);
-        if (parts.length >= 2) {
-          query = query.ilike('first_name', `%${parts[0]}%`).ilike('last_name', `%${parts[1]}%`);
-        } else {
-          query = query.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,phone.ilike.%${q}%`);
+        const runTableQuery = (phoneOnly: boolean) => {
+          let query = supabase
+            .from('customer_history')
+            .select('purchase_date, phone, first_name, last_name, sku, product_name')
+            .order('purchase_date', { ascending: false })
+            .limit(ROW_LIMIT);
+          if (parts.length >= 2) {
+            query = query.ilike('first_name', `%${parts[0]}%`).ilike('last_name', `%${parts[1]}%`);
+          } else if (phoneOnly) {
+            query = query.ilike('phone', `%${q}%`);
+          } else {
+            query = query.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,phone.ilike.%${q}%`);
+          }
+          return query.abortSignal(controller.signal);
+        };
+        const isMissingRpc = (err: { code?: string; message?: string; status?: number } | null) =>
+          Boolean(err && (err.code === '42883' || err.code === 'PGRST202' || err.status === 404
+            || /search_customer_history/i.test(err.message ?? '')));
+
+        const executeSearch = async (phoneOnly: boolean) => {
+          if (hasSearchRpcRef.current && !phoneOnly) {
+            const rpcRes = await supabase
+              .rpc('search_customer_history', { p_query: q })
+              .abortSignal(controller.signal);
+            if (!rpcRes.error) return rpcRes;
+            if (!isMissingRpc(rpcRes.error)) return rpcRes;
+            hasSearchRpcRef.current = false;
+          }
+          return runTableQuery(phoneOnly);
+        };
+
+        let { data, error } = await executeSearch(false);
+        if (controller.signal.aborted || seq !== searchSeqRef.current) return;
+        if (error) {
+          // ถ้าช้าหรือ timeout (เช่น ช่วงตารางกำลังเปิด/ยังไม่มีดัชนีครบ) ลองใหม่อีก 1 ครั้งอัตโนมัติ
+          await new Promise<void>(resolve => {
+            const retryTimer = window.setTimeout(resolve, 150);
+            controller.signal.addEventListener('abort', () => { window.clearTimeout(retryTimer); resolve(); }, { once: true });
+          });
+          if (controller.signal.aborted || seq !== searchSeqRef.current) return;
+          ({ data, error } = await executeSearch(parts.length === 1 && /^\d{4,}$/.test(q)));
+          if (controller.signal.aborted || seq !== searchSeqRef.current) return;
         }
-        const { data, error } = await query;
-        if (seq !== searchSeqRef.current) return;
         if (error) throw error;
         setTruncated((data ?? []).length === ROW_LIMIT);
         // ลูกค้าคนเดียวกันซื้อสินค้าเดิมซ้ำ → เหลือแถวเดียว เอาวันที่ล่าสุด
@@ -137,17 +183,24 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
           const prev = latest.get(key);
           if (!prev || (rec.purchase_date ?? '') > (prev.purchase_date ?? '')) latest.set(key, rec);
         }
-        setResults([...latest.values()]);
+        const deduped = [...latest.values()];
+        loadedQueryRef.current = q;
+        loadedCountRef.current = deduped.length;
+        setResults(deduped);
       } catch {
-        if (seq !== searchSeqRef.current) return;
+        if (controller.signal.aborted || seq !== searchSeqRef.current) return;
         setLoadError('ค้นหาประวัติลูกค้าไม่สำเร็จ กรุณาลองอีกครั้ง');
       } finally {
-        if (seq === searchSeqRef.current) setSearching(false);
+        if (seq === searchSeqRef.current) {
+          setSearching(false);
+          setShowSkeleton(false);
+        }
       }
     }, delay);
 
     return () => {
       window.clearTimeout(timer);
+      controller.abort();
       ++searchSeqRef.current;
     };
   }, [search, sync.dataVersion, searchVersion]);
@@ -216,7 +269,7 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
               placeholder="ค้นหาชื่อ นามสกุล หรือเบอร์โทร..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') setSearchVersion(value => value + 1); }}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) setSearchVersion(value => value + 1); }}
             />
             <button className="search-btn-premium" type="button" aria-label="ค้นหา" onClick={() => setSearchVersion(value => value + 1)}>
               {searching ? '⏳' : <SearchIcon />}
@@ -229,7 +282,7 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
         {searched && (
           <div className="product-table-wrap stock-table-wrap">
             <div className="selected-table-header">
-              <span>{searching ? 'กำลังค้นหา…' : `${visible.length} รายการ ${truncated ? `(จากข้อมูล ${ROW_LIMIT.toLocaleString()} แถวล่าสุด)` : ''}`}</span>
+              <span>{showSkeleton ? 'กำลังค้นหา…' : `${visible.length} รายการ ${truncated ? `(จากข้อมูล ${ROW_LIMIT.toLocaleString()} แถวล่าสุด)` : ''}${searching ? ' (กำลังอัปเดต…)' : ''}`}</span>
               <input
                 type="text"
                 placeholder="ค้นหาชื่อยา..."
@@ -249,7 +302,7 @@ export function CustomerHistoryPage({ onGoPriceTag, onGoDrugLabel, onGoStockChec
                   <th className="cust-col-product">ชื่อสินค้า</th>
                 </tr>
               </thead>
-              {searching ? (
+              {showSkeleton ? (
                 <tbody className="ch-skeleton">
                   {Array.from({ length: 6 }, (_, i) => (
                     <tr key={i}>

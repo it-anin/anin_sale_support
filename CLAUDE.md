@@ -278,10 +278,10 @@ query builder ของ supabase-js เป็น **thenable ไม่ใช่ P
 
 ## Customer History — Search Behavior
 
-- Debounce 200ms (0ms เมื่อรีเฟรชผลเดิมจาก `sync.dataVersion` หรือกดค้นหา/Enter) · ค้นหาแบบ search-first (ไม่โหลดตอน mount)
-- `useCustomerSync` ขอซิงค์แบบ on-demand ตอนเปิดหน้า / กลับมาที่แท็บ (> 2 นาที) / กดปุ่มดึงข้อมูลล่าสุด และเมื่อ `last_success_at` เปลี่ยนจะเพิ่ม `dataVersion` → หน้าเว็บรีเฟรชผลค้นหาที่เปิดอยู่อัตโนมัติโดยคงแถวเดิมไว้ระหว่างโหลด (มี race guard `searchSeqRef`)
+- Debounce 250ms (0ms เมื่อรีเฟรชผลเดิมจาก `sync.dataVersion` หรือกดค้นหา/Enter) · ค้นหาแบบ search-first (ไม่โหลดตอน mount) · ยกเลิกคำขอก่อนหน้าด้วย `.abortSignal()` และลองใหม่อัตโนมัติ 1 ครั้งเมื่อเกิด timeout/error ชั่วคราว
+- `useCustomerSync` ขอซิงค์แบบ on-demand ตอนเปิดหน้า / กลับมาที่แท็บ (> 2 นาที) / กดปุ่มดึงข้อมูลล่าสุด และเมื่อ `last_success_at` เปลี่ยนจะเพิ่ม `dataVersion` → หน้าเว็บรีเฟรชผลค้นหาที่เปิดอยู่อัตโนมัติโดยคงแถวเดิมไว้เฉพาะกรณีมีผลเดิมของคำค้นนั้นแล้ว (มี `searchSeqRef` + `AbortController`)
 - 2 คำขึ้นไป → `first_name ILIKE %คำแรก%` **AND** `last_name ILIKE %คำที่สอง%`
-- คำเดียว → `.or(first_name / last_name / phone ILIKE %q%)`
+- คำเดียว → `.or(first_name / last_name / phone ILIKE %q%)` (เรียก RPC `search_customer_history(p_query)` ที่มี materialized CTE + `pg_trgm` GIN indexes + `phone` pattern index ก่อน และ fallback เป็น query ตรง + retry `phone ILIKE %q%` เมื่อยังไม่ได้รัน SQL เพื่อกัน `statement_timeout` 3 วิ)
 - เรียง `purchase_date` จากใหม่ไปเก่า · ดึงดิบสูงสุด `ROW_LIMIT = 1000` แถว
 - **ยุบแถวซ้ำฝั่งเว็บ** — key = `phone|first_name|last_name|sku|product_name` เก็บแถวที่ `purchase_date` ล่าสุด
   - ต้องมี phone/ชื่อ ใน key ด้วย ไม่งั้นลูกค้าคนละคนที่ซื้อสินค้าเดียวกันจะถูกยุบรวมกัน

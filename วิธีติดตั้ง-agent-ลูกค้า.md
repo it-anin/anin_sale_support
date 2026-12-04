@@ -22,7 +22,7 @@ GRANT SELECT ON dbo.PERSON TO web_readonly;
 ## ขั้นที่ 2 — ติดตั้งใน Supabase
 
 1. เปิด **Supabase SQL Editor** ของโปรเจกต์เดิม (ไม่ใช่ SSMS)
-2. วางไฟล์ **[customer-history-sync-setup.sql](customer-history-sync-setup.sql)** ทั้งไฟล์แล้วกด **Run** (รันซ้ำได้ ไม่ลบข้อมูล `customer_history` เดิม และตั้ง `latest_purchase_date` จากข้อมูลล่าสุดให้อัตโนมัติ)
+2. วางไฟล์ **[customer-history-sync-setup.sql](customer-history-sync-setup.sql)** ทั้งไฟล์แล้วกด **Run** (รันซ้ำได้ ไม่ลบข้อมูล `customer_history` เดิม · สร้างดัชนีค้นหา `pg_trgm` บนเบอร์โทร/ชื่อ-สกุลเพื่อไม่ให้ค้นหาช้าเกิน 3 วิ และตั้ง `latest_purchase_date` จากข้อมูลล่าสุดให้อัตโนมัติ)
 3. หลังทดสอบ Agent ผ่านแล้ว ให้ **Disable/หยุด Task Upload Customer History CSV เดิม** (`run-upload-customer-history.bat` / `Bot-Customer`) เพื่อไม่ให้มี 2 ตัวเขียนแข่งกัน
 
 ## ขั้นที่ 3 — วางไฟล์ที่เครื่อง Agent และทดสอบอ่านอย่างเดียว

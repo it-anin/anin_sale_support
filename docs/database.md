@@ -245,7 +245,8 @@ Branch mapping (case-insensitive): `Warehouse`→คลังสินค้า,
 - รันแยก Task และแยกไฟล์ `.bat` อิสระผ่าน `run-customer-agent.bat` (CRLF) ไม่รวมกับ Promotion หรือ Agent ตัวอื่น
 - ดึงแบบ incremental ย้อนหลัง 7 วันจาก `latest_purchase_date` (`OVERLAP_DAYS = 7` — ถ้าช่วงห่างเกิน 14 วันแบ่งหน้าต่าง 7 วัน) ด้วย 8 เงื่อนไขเดียวกับ `R06.158.REP` (`VOUCHERINOUT = 'O'`, `FTaxInvoiceReplacement = 0`, `FVoidTaxInvoice = 0`, `ITEMS.FShowOnReport = 1`, `TRANDETAILITEM.FPROCESS = 1`, `TRANS.FCANCEL = 0`, `VOUCHER.FSALE <> 0`, `TRANS.FAPPROVE = 1`) จาก `TRANS`, `TRANDETAILITEM`, `VOUCHER`, `PERSON`, `ITEMS` (ต้อง `GRANT SELECT ON dbo.PERSON TO web_readonly;` ใน SSMS)
 - ใช้ `dedupe_key` เดียวกับ `upload-customer-history.mjs` · hash เหมือนเดิมเรียก `mark_customer_history_unchanged` (ไม่เขียนแถว) · ต่างกันส่งทีละ 500 แถวผ่าน `sync_customer_history_batch` (อัปเดตเฉพาะแถวใหม่หรือวันที่ใหม่กว่า/ข้อมูลวันเดียวกันที่เปลี่ยน โดยไม่ลบแถวประวัติเดิม) และปิดท้ายด้วย `complete_customer_history_sync`
-- Realtime publish เฉพาะ `customer_history_sync` (1 แถว — ไม่ publish `customer_history`) · `useCustomerSync` ติดตามสถานะและเพิ่ม `dataVersion` เมื่อ `last_success_at` ขยับ → `CustomerHistoryPage.tsx` รีเฟรชผลค้นหาที่เปิดอยู่ให้อัตโนมัติ (fallback ไปอ่าน `customer_history.uploaded_at` หากยังไม่ได้รัน `customer-history-sync-setup.sql`)
+- Realtime publish เฉพาะ `customer_history_sync` (1 แถว — ไม่ publish `customer_history`) · `useCustomerSync` ติดตามสถานะและเพิ่ม `dataVersion` เมื่อ `last_success_at` ขยับ → `CustomerHistoryPage.tsx` รีเฟรชผลค้นหาที่เปิดอยู่ให้อัตโนมัติ (ใช้ `.abortSignal()` + retry อัตโนมัติ 1 ครั้ง และ fallback ไปอ่าน `customer_history.uploaded_at` หากยังไม่ได้รัน `customer-history-sync-setup.sql`)
+- ดัชนีค้นหา: `customer-history-sync-setup.sql` สร้าง `customer_history_phone_pattern_idx` (`text_pattern_ops`), `pg_trgm` GIN indexes (`phone`, `first_name`, `last_name`), `analyze` และ RPC `search_customer_history(p_query)` (ใช้ `MATERIALIZED CTE` บังคับใช้ GIN index ไม่ให้ชน `statement_timeout` 3 วินาทีของ `anon`; หน้าเว็บ fallback เป็น query ตรงอัตโนมัติถ้ายังไม่ได้รัน SQL)
 - ติดตั้ง: `customer-history-sync-setup.sql` + คู่มือ [`วิธีติดตั้ง-agent-ลูกค้า.md`](../วิธีติดตั้ง-agent-ลูกค้า.md) · หลังเปิดใช้จริงให้หยุด Task Upload Customer History CSV เดิม
 
 **Table: `customer_history`** (id, purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key, uploaded_at)
@@ -273,5 +274,6 @@ Parser: custom `parseCSV()` — `"` เริ่ม quoted mode เฉพาะ�
 
 ### Customer History — Recent Changes
 
+- **2026-12-04 (แก้ค้นหาช้า/timeout):** เพิ่ม `pg_trgm` GIN indexes + `phone` pattern index + RPC `search_customer_history` (materialized CTE) ใน `customer-history-sync-setup.sql` และเพิ่ม `.abortSignal()` + retry + skeleton feedback ตอนกด Enter ใน `CustomerHistoryPage.tsx`
 - **2026-12-04:** เพิ่ม `customer-agent.mjs` + `run-customer-agent.bat` (แยก Task อิสระจาก Promotion) + `customer-history-sync-setup.sql` + `useCustomerSync.ts` ดึง R06.158 จาก ProMaxx MSSQL แบบ on-demand และรีเฟรชผลค้นหาหน้า Customer อัตโนมัติเมื่อข้อมูลเปลี่ยน
 - **2026-07-27 ถึง 2026-07-28:** เปลี่ยน CSV uploader เป็น incremental/idempotent, `dedupe_key`, 7-day cutoff, strict validation, tests และ badge เวลาล่าสุด
