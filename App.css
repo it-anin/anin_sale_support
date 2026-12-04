@@ -108,8 +108,15 @@ body {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  /* Blur-in แบบเดียวกับ .logo-premium (เริ่มตามหลังเล็กน้อยให้ชื่อหน้านำก่อน)
+     ⚠️ ใช้ backwards ไม่ใช่ forwards/both เพื่อให้หลังจบอนิเมชั่น filter กลับเป็น none
+        ไม่สร้าง Backdrop Root ค้างทับ backdrop-filter ของ .pd-glass-stamp / .pd-glass-refresh */
+  animation: logoLetterBlurIn 0.3s ease-out 0.12s backwards;
 }
 .tagline-row::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tagline-row { animation: none; }
+}
 
 
 .updated-badge {
