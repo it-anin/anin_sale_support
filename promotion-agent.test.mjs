@@ -1180,7 +1180,7 @@ test('ตารางที่ SQL ของ Agent อ่าน ต้องอ�
     assert.match(doc, new RegExp(`\\('${table}','[^']*Promotion`), `${table}: ไม่อยู่ใน query ตรวจสิทธิ์ (ติดป้าย Promotion)`);
     assert.match(doc, new RegExp(`GRANT SELECT ON dbo\\.${table}\\s+TO web_readonly;`), `${table}: ไม่มีบรรทัด GRANT`);
   }
-  assert.match(doc, /ไม่ซ้ำกัน \*\*19 ตาราง\*\*/);
+  assert.match(doc, /ไม่ซ้ำกัน \*\*20 ตาราง\*\*/);
 });
 
 test('ไฟล์ .bat เป็น CRLF ตาม .gitattributes และเรียก Agent ถูกตัว', async () => {

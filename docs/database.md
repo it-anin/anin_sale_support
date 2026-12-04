@@ -237,27 +237,28 @@ Columns (zero-indexed): D=Branch(3), E=SKU(4), F=Name(5), G=จำนวน(6), 
 Branch mapping (case-insensitive): `Warehouse`→คลังสินค้า, `Front Store`→SRC, `Main KKL`→KKL, `Main SSS`→SSS
 ชื่อไฟล์: `All_stock.csv` — `CSV_CANDIDATES` ใน `upload-stock.mjs` เช็คหลาย path ใช้ path แรกที่เจอ (เครื่อง Server `C:\Users\AninMainPC\Desktop\run-upload-stock\` ก่อน → Arm → BigYa-spare)
 
-## customer_history (`customer_history` table)
+## customer_history (`customer_history` + `customer_history_sync` tables)
+
+### Customer History MSSQL Agent (`customer-agent.mjs`, 2026-12-04)
+
+- `customer-agent.mjs` อ่านข้อมูลยอดขายจาก ProMaxx MSSQL (รายงาน **R06.158.REP** `d_06158_h25671122`) แบบ **on-demand** เฉพาะตอนเปิดหน้า Customer / กลับมาที่แท็บ (เก่ากว่า 2 นาที) / กดปุ่ม **ดึงข้อมูลล่าสุด** (ไม่มีรอบถาม MSSQL ตามเวลา — ไม่เปิดหน้า = 0 query)
+- รันแยก Task และแยกไฟล์ `.bat` อิสระผ่าน `run-customer-agent.bat` (CRLF) ไม่รวมกับ Promotion หรือ Agent ตัวอื่น
+- ดึงแบบ incremental ย้อนหลัง 7 วันจาก `latest_purchase_date` (`OVERLAP_DAYS = 7` — ถ้าช่วงห่างเกิน 14 วันแบ่งหน้าต่าง 7 วัน) ด้วย 8 เงื่อนไขเดียวกับ `R06.158.REP` (`VOUCHERINOUT = 'O'`, `FTaxInvoiceReplacement = 0`, `FVoidTaxInvoice = 0`, `ITEMS.FShowOnReport = 1`, `TRANDETAILITEM.FPROCESS = 1`, `TRANS.FCANCEL = 0`, `VOUCHER.FSALE <> 0`, `TRANS.FAPPROVE = 1`) จาก `TRANS`, `TRANDETAILITEM`, `VOUCHER`, `PERSON`, `ITEMS` (ต้อง `GRANT SELECT ON dbo.PERSON TO web_readonly;` ใน SSMS)
+- ใช้ `dedupe_key` เดียวกับ `upload-customer-history.mjs` · hash เหมือนเดิมเรียก `mark_customer_history_unchanged` (ไม่เขียนแถว) · ต่างกันส่งทีละ 500 แถวผ่าน `sync_customer_history_batch` (อัปเดตเฉพาะแถวใหม่หรือวันที่ใหม่กว่า/ข้อมูลวันเดียวกันที่เปลี่ยน โดยไม่ลบแถวประวัติเดิม) และปิดท้ายด้วย `complete_customer_history_sync`
+- Realtime publish เฉพาะ `customer_history_sync` (1 แถว — ไม่ publish `customer_history`) · `useCustomerSync` ติดตามสถานะและเพิ่ม `dataVersion` เมื่อ `last_success_at` ขยับ → `CustomerHistoryPage.tsx` รีเฟรชผลค้นหาที่เปิดอยู่ให้อัตโนมัติ (fallback ไปอ่าน `customer_history.uploaded_at` หากยังไม่ได้รัน `customer-history-sync-setup.sql`)
+- ติดตั้ง: `customer-history-sync-setup.sql` + คู่มือ [`วิธีติดตั้ง-agent-ลูกค้า.md`](../วิธีติดตั้ง-agent-ลูกค้า.md) · หลังเปิดใช้จริงให้หยุด Task Upload Customer History CSV เดิม
 
 **Table: `customer_history`** (id, purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key, uploaded_at)
 - RLS: `public read customer_history` (SELECT) เท่านั้น — **ไม่มี public write** (มี PII: เบอร์โทร/ชื่อลูกค้า)
-- สร้างด้วย `customer-history-setup.sql` · ตัด write policy ด้วย `lock-rls-readonly.sql`
-- Upload: ผ่าน `upload-customer-history.mjs` (Node.js script) — รันมือหรือ Task Scheduler — ใช้ **service_role key** (env `SUPABASE_SERVICE_KEY` หรือ `.env`)
-- Upload เป็น incremental เสมอ: เก็บเฉพาะรายการล่าสุดต่อ ลูกค้า+SKU และไม่ลบข้อมูลเก่าทั้งตาราง
-- `node upload-customer-history.mjs` ตรวจช่วงย้อนหลัง 7 วัน; `--full-scan` ตรวจทั้งไฟล์; `--append` เป็น alias ของโหมดปกติ
-- ก่อนใช้ uploader รุ่น incremental กับตารางเดิม ต้องรัน `customer-history-incremental-migration.sql` หนึ่งครั้ง
-- uploader บันทึกสถิติการรันลง `customer_history_sync_status`; ต้องรัน `customer-history-sync-status.sql` หนึ่งครั้ง
-- badge หน้า Customer History อ่าน `uploaded_at` ล่าสุดจาก `customer_history` โดยตรง ไม่อ่านจาก sync status
-- badge แสดงเฉพาะ `Last Updated : วันเวลา` และโหลดใหม่ทุก 60 วินาที รวมถึงเมื่อ window กลับมา focus/visible
-- script เหลือเฉพาะตัวเลขในเบอร์โทร และเติม 0 เมื่อมี 8 หรือ 9 หลักแต่ยังไม่มี 0 นำหน้า
-- `dedupe_key` มี unique index; uploader ยุบ CSV และ upsert เฉพาะแถวใหม่/ใหม่กว่าเป็นชุดละ 500
-- **Multi-machine CSV path** — `CSV_CANDIDATES` array เช็คหลาย path ตามลำดับ ใช้ path แรกที่เจอ (รองรับเครื่อง Arm + BigYa-spare)
+- สร้างด้วย `customer-history-setup.sql` / `customer-history-sync-setup.sql` · ตัด write policy ด้วย `lock-rls-readonly.sql`
+- Upload เดิม (CSV): `upload-customer-history.mjs` (`node upload-customer-history.mjs [--full-scan]`) — ใช้ `service_role` key และ `dedupe_key` เดียวกัน
+- `dedupe_key` มี unique index; เหลือเฉพาะตัวเลขในเบอร์โทร (เติม 0 เมื่อมี 8 หรือ 9 หลัก) · เก็บเฉพาะรายการล่าสุดต่อ ลูกค้า+SKU
 
-### Customer History CSV — รูปแบบไฟล์ R06.158
+### Customer History CSV — รูปแบบไฟล์ R06.158 (CSV uploader รุ่นเดิม)
 
 **Customer History CSV** (export รายงาน **R06.158** จาก Promax → `upload-customer-history.mjs`):
 Columns (zero-indexed): B=วันที่ซื้อ(1, format D/M/YYYY H:MM:SS), X=SKU(23), Y=ชื่อสินค้า(24), AJ=เบอร์โทร(35), AK=ชื่อ(36), AL=นามสกุล(37). Row 0 = header.
-> ⚠️ column layout ผูกกับรูปแบบรายงาน R06.158 — ถ้า Promax เปลี่ยนคอลัมน์ในรายงานนี้ ต้องแก้ index ใน `upload-customer-history.mjs` ตาม
+> ⚠️ column layout ผูกกับรูปแบบรายงาน R06.158 — ตรงกับ `TRANS.TRANDATE`, `ITEMS.ITEMID`, `ITEMS.ITEMNAME`, `PERSON.PERSONID`, `PERSON.FNAME`, `PERSON.LNAME` ใน `R06.158.REP`
 ชื่อไฟล์: `customer_history.csv` — script เช็คหลาย path ตามลำดับ ใช้ path แรกที่เจอ:
 1. `C:\Users\AninMainPC\Desktop\run-upload-stock\customer_history.csv` (เครื่อง Server — ตัวหลักปัจจุบัน)
 2. `C:\Users\AninMainPC\Desktop\run-upload-stock\customer_history.CSV` (เครื่อง Server, ตัวพิมพ์ใหญ่)
@@ -270,13 +271,7 @@ Columns (zero-indexed): B=วันที่ซื้อ(1, format D/M/YYYY H:MM
 Phone: เหลือเฉพาะตัวเลข และเติม 0 อัตโนมัติเมื่อมี 8 หรือ 9 หลักแต่ยังไม่มี 0 นำหน้า
 Parser: custom `parseCSV()` — `"` เริ่ม quoted mode เฉพาะตอน `field === ''` เพื่อรองรับ inch symbol `2"` กลางชื่อสินค้า
 
-### Customer History — Recent Changes (2026-07-27 ถึง 2026-07-28)
+### Customer History — Recent Changes
 
-- เปลี่ยน uploader จาก delete-all/insert-all เป็น incremental และ idempotent
-- ยุบข้อมูลให้เหลือรายการซื้อล่าสุดต่อ ลูกค้า+SKU; ใช้เบอร์โทรเป็น customer identity และ fallback เป็นชื่อ+นามสกุล
-- เพิ่ม strict date validation, phone normalization, fallback product key และสรุปจำนวนแถวทุกสถานะ
-- เพิ่มช่วงตรวจย้อนหลัง 7 วัน, `--full-scan`, batch read/write และ unique `dedupe_key`
-- เพิ่ม SQL migration แบบไม่ drop table พร้อม SQL สำหรับ sync status
-- เพิ่ม unit tests และ npm script `test:customer-upload`
-- เปลี่ยน badge จาก sync status มาอ่าน `customer_history.uploaded_at` โดยตรง เพื่อรองรับข้อมูลที่มาจาก uploader หลายโปรแกรม
-- ตัดข้อความจำนวน "เพิ่ม/อัปเดต" ออกจาก badge เหลือเฉพาะเวลาล่าสุด
+- **2026-12-04:** เพิ่ม `customer-agent.mjs` + `run-customer-agent.bat` (แยก Task อิสระจาก Promotion) + `customer-history-sync-setup.sql` + `useCustomerSync.ts` ดึง R06.158 จาก ProMaxx MSSQL แบบ on-demand และรีเฟรชผลค้นหาหน้า Customer อัตโนมัติเมื่อข้อมูลเปลี่ยน
+- **2026-07-27 ถึง 2026-07-28:** เปลี่ยน CSV uploader เป็น incremental/idempotent, `dedupe_key`, 7-day cutoff, strict validation, tests และ badge เวลาล่าสุด
