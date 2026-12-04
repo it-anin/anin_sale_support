@@ -16,7 +16,7 @@ import { PROMOTION_LABEL_CSS } from './promotionLabel';
 import { labelHtmlFor, printPromotionLabels, type PromotionPrintEntry } from './promotionPrint';
 import {
   EMPTY_CART, canPrint, countUnpriced, daysLeft, describeDaysLeft, describePromotionProblem, formatPromoRange, groupItems,
-  groupSelection, isInRange, isInfoOnly, isNewItem, itemWarnings, matchesQuery, normalizeQty, parseCart, promotionKey, pruneCart,
+  groupSelection, isInRange, isInfoOnly, isNewItem, itemWarnings, matchesFreeItems, matchesQuery, normalizeQty, parseCart, promotionKey, pruneCart,
   summarize, summarizeCart, wizardName,
   type PromotionCart, type PromotionItem,
 } from './promotionRows';
@@ -157,7 +157,12 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     () => (searching ? new Map(groupItems(items ?? [], today, query, seenMs, { includeUnpriced: showUnpriced }).map(group => [group.id, group.rows.length] as const)) : null),
     [items, today, query, seenMs, showUnpriced, searching],
   );
-  const cards = useMemo(() => (matchedRows ? baseGroups.filter(group => matchedRows.has(group.id)) : baseGroups), [baseGroups, matchedRows]);
+  const cards = useMemo(
+    () => (matchedRows
+      ? baseGroups.filter(group => matchedRows.has(group.id) || matchesFreeItems(group.freeItems, query))
+      : baseGroups),
+    [baseGroups, matchedRows, query],
+  );
   const summary = useMemo(() => summarize(baseGroups), [baseGroups]);
   // แถวที่ไม่มีราคาโปร/ข้อความโปร (ตามคำค้นปัจจุบัน) — ใช้บอกจำนวนที่ซ่อน และตัดสินว่าจะแสดงปุ่มสลับหรือไม่
   const unpriced = useMemo(() => countUnpriced(items ?? [], today, query), [items, today, query]);
@@ -499,12 +504,12 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
         <div className="promo-cards">
           {cards.map(group => group.infoOnly ? (
             <PromotionInfoCard
-              key={group.id} group={group} today={today} matchCount={matchedRows ? matchedRows.get(group.id) ?? 0 : null}
+              key={group.id} group={group} today={today} matchCount={matchedRows ? (matchedRows.get(group.id) ?? null) : null}
               onViewItems={openInfoPopup}
             />
           ) : (
             <PromotionCard
-              key={group.id} group={group} today={today} matchCount={matchedRows ? matchedRows.get(group.id) ?? 0 : null}
+              key={group.id} group={group} today={today} matchCount={matchedRows ? (matchedRows.get(group.id) ?? null) : null}
               selection={groupSelection(group.rows, selectedSet, cart.qty)} generateBarcode={generateBarcode} onOpen={openPromotion}
             />
           ))}

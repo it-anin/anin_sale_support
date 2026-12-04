@@ -10,7 +10,7 @@ const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath
 const rows = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const {
   bangkokToday, isInRange, isNewItem, promotionKey, daysLeft, describeDaysLeft, formatPromoRange, formatMoney, wizardName, describeCondition,
-  promoValue, canPrint, isInfoOnly, itemWarnings, describeFacts, matchesQuery, groupItems, countUnpriced, summarize,
+  promoValue, canPrint, isInfoOnly, itemWarnings, describeFacts, formatFreeItemQty, matchesFreeItems, matchesQuery, groupItems, countUnpriced, summarize,
   normalizeQty, parseCart, pruneCart, countLabels, EMPTY_CART, MAX_LABELS_PER_ROW, describePromotionProblem,
   LABELS_PER_SHEET, sheetCount, summarizeCart, groupSelection, fanSlots,
 } = rows;
@@ -18,7 +18,7 @@ const {
 const item = (extra = {}) => ({
   sys_promotion_id: 7, sys_item_id: 501, sys_unit_id: 9, promo_code: 'PR-007', promo_name: 'โปรปีใหม่',
   beg_date: '2026-12-01', end_date: '2026-12-31', wizard_id: 23, result_type: 'F', priority_no: 2,
-  opt_condition_value: null, opt_discount_item: null, condition_amount: null,
+  opt_condition_value: null, opt_discount_item: null, condition_amount: null, free_items: null,
   sku: '100001', item_name: 'Antacil 1x10', unit: 'แผง', buy_qty: null, free_qty: null, limit_qty: null,
   promo_price: 12, promo_text: null, every_day: true, all_branch: true, all_member: true,
   notify_at: '2026-12-01T00:00:00+07:00', barcode: '8851234567890', price: 15, ...extra,
@@ -349,6 +349,35 @@ test('matchesQuery: ทุกคำต้องเจอ ไม่สนตั�
   assert.equal(matchesQuery(row, 'pr-007'), true);
   assert.equal(matchesQuery(row, '8851234567890'), true);
   assert.equal(matchesQuery(item({ item_name: null, unit: null, promo_name: null, promo_code: null, barcode: null }), 'abc'), false);
+});
+
+test('formatFreeItemQty: จัดรูปแบบจำนวน+หน่วยของสินค้าแถม · ไม่มีหน่วย fallback เป็น "หน่วย" · ไม่มีจำนวนบวก = ว่าง', () => {
+  assert.equal(formatFreeItemQty({ qty: 1, unit: 'กล่อง' }), '1 กล่อง');
+  assert.equal(formatFreeItemQty({ qty: 1, unit: null }), '1 หน่วย');
+  assert.equal(formatFreeItemQty({ qty: 1.5, unit: '   ' }), '1.5 หน่วย');
+  assert.equal(formatFreeItemQty({ qty: 1000, unit: 'เม็ด' }), '1,000 เม็ด');
+  assert.equal(formatFreeItemQty({ qty: null, unit: 'กล่อง' }), '');
+  assert.equal(formatFreeItemQty({ qty: 0, unit: 'กล่อง' }), '');
+  assert.equal(formatFreeItemQty({ qty: Number.NaN, unit: 'กล่อง' }), '');
+});
+
+test('matchesFreeItems และ groupItems.freeItems: ค้นหาของแถมได้จาก SKU/ชื่อ/หน่วย โดยไม่ปนกับ matchesQuery ของรายการร่วม', () => {
+  const gift = [
+    { sku: 'S00159', name: "BMs ACEROLA 15's", unit: 'กล่อง', qty: 1 },
+    { sku: null, name: 'ชุดวิตามินรวม', unit: 'ชุด', qty: 2 },
+  ];
+  assert.equal(matchesFreeItems(gift, 'S00159'), true);
+  assert.equal(matchesFreeItems(gift, 'acerola กล่อง'), true);
+  assert.equal(matchesFreeItems(gift, 'วิตามิน 2'), false, 'ไม่ค้นจากตัวเลข qty อย่างเดียวที่ไม่ได้อยู่ในชื่อ/SKU/หน่วย');
+  assert.equal(matchesFreeItems(gift, 'วิตามิน ชุด'), true);
+  assert.equal(matchesFreeItems(gift, ''), false);
+  assert.equal(matchesFreeItems([], 'S00159'), false);
+
+  const rowWithGift = bmss({ free_items: gift, promo_name: 'โปรเดือนธันวาคม' });
+  assert.equal(matchesQuery(rowWithGift, 'acerola'), false, 'matchesQuery ใน Popup รายการร่วมต้องไม่ matched คำของแถม');
+  const groups = groupItems([bmss({ sys_item_id: 1, free_items: null }), bmss({ sys_item_id: 2, free_items: gift })], '2026-12-10', '', 0);
+  assert.deepEqual(groups[0].freeItems, gift);
+  assert.deepEqual(groupItems([item()], '2026-12-10', '', 0)[0].freeItems, []);
 });
 
 test('groupItems: เฉพาะโปรที่อยู่ในช่วงวันนี้ จัดกลุ่มตามโปร เรียงตามความสำคัญแล้วรหัส · แถวเรียงตาม SKU', () => {

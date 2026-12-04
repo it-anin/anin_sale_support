@@ -271,3 +271,43 @@ test('อนิเมชั่นปุ่ม "← กลับ" (แบบท�
   assert.match(pageCode, /key="overview"\s+className="promo-overview-view"/);
   assert.match(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.promo-page \.promo-btn--back:hover:not\(:disabled\) \.promo-ic/);
 });
+
+test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): การ์ดใช้ชิปคงที่ไม่ซ้อนปุ่ม · Popup กดชิปคัดลอก SKU ได้โดยไม่ละเมิดข้อห้าม · ค้นหาหน้าหลักเจอของแถมได้โดยไม่กวนรายการร่วมใน Popup', () => {
+  const infoCardMatch = cardsSource.match(/export function PromotionInfoCard[\s\S]*?\n}\n/);
+  assert.ok(infoCardMatch);
+  const infoCardCode = stripComments(infoCardMatch[0]);
+  assert.match(infoCardCode, /group\.freeItems\.length > 0 && <FreeCardChips items=\{group\.freeItems\} \/>/);
+  assert.doesNotMatch(infoCardCode, /<button|<a /);
+
+  const cardMatch = cardsSource.match(/export function PromotionCard[\s\S]*?\n}\n/);
+  assert.ok(cardMatch);
+  assert.match(stripComments(cardMatch[0]), /group\.freeItems\.length > 0 && <FreeCardChips items=\{group\.freeItems\} \/>/);
+
+  const freeChipsMatch = cardsSource.match(/function FreeCardChips[\s\S]*?\n}\n/);
+  assert.ok(freeChipsMatch);
+  const freeChipsCode = stripComments(freeChipsMatch[0]);
+  assert.match(freeChipsCode, /<GiftIcon \/>/);
+  assert.match(freeChipsCode, /<span>สินค้าแถม<\/span>/);
+  assert.match(freeChipsCode, /className="promo-free-chip"/);
+  assert.match(freeChipsCode, /formatFreeItemQty\(free\)/);
+  assert.doesNotMatch(freeChipsCode, /<button|<a |dangerouslySetInnerHTML/);
+
+  const popMatch = cardsSource.match(/export function PromotionInfoPopup[\s\S]*?\n}\n/);
+  assert.ok(popMatch);
+  const popCode = stripComments(popMatch[0]);
+  assert.match(popCode, /className="promo-free-pop"/);
+  assert.match(popCode, /คลิกชิปเพื่อคัดลอก SKU/);
+  assert.match(popCode, /onClick=\{\(\) => copySku\(key, free\.sku!\)\}/);
+  assert.match(popCode, /คัดลอก SKU แล้ว ✓/);
+  assert.match(popCode, /<span key=\{key\} className="promo-free-pop-chip">/);
+
+  // ค้นหาหน้าแรกด้วย matchesFreeItems แต่ค้นหาใน Popup ยังคงใช้ matchesQuery เพื่อไม่ให้เจอทุกแถวที่ร่วมรายการ
+  const pageCode = stripComments(pageSource);
+  assert.match(pageCode, /matchedRows\.has\(group\.id\) \|\| matchesFreeItems\(group\.freeItems, query\)/);
+  assert.match(pageCode, /matchCount=\{matchedRows \? \(matchedRows\.get\(group\.id\) \?\? null\) : null\}/);
+
+  const cleanCss = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const cls of ['.promo-free-card', '.promo-free-chip', '.promo-free-sku', '.promo-free-pop', '.promo-free-pop-chip']) {
+    assert.match(cleanCss, new RegExp(`\\.promo-page \\${cls}\\b`));
+  }
+});

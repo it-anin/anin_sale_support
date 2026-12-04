@@ -10,7 +10,7 @@
 
 ## ตารางที่แต่ละ Agent ต้องอ่าน
 
-อ้างอิงจาก SQL ในโค้ดจริง: `PRICE_SQL` ใน `price-agent.mjs`, `STOCK_SQL` ใน `stock-agent.mjs`, `TRANSFER_SQL` ใน `pending-docs-agent.mjs`, `PROMOTION_SQL` + `PROMOTION_SKIPPED_SQL` ใน `promotion-agent.mjs` — **แก้ SQL ของ Agent ตัวไหน ต้องแก้ตารางนี้ด้วย**
+อ้างอิงจาก SQL ในโค้ดจริง: `PRICE_SQL` ใน `price-agent.mjs`, `STOCK_SQL` ใน `stock-agent.mjs`, `TRANSFER_SQL` ใน `pending-docs-agent.mjs`, `PROMOTION_SQL` + `PROMOTION_SKIPPED_SQL` + `PROMOTION_CONDITION_SQL` + `PROMOTION_FREE_ITEMS_SQL` ใน `promotion-agent.mjs` — **แก้ SQL ของ Agent ตัวไหน ต้องแก้ตารางนี้ด้วย**
 
 | ตาราง | Pending | Stock | Price | Promotion | หมายเหตุ |
 | --- | :---: | :---: | :---: | :---: | --- |
@@ -31,7 +31,7 @@
 | `PROMOTION` |  |  |  | ✓ | หัวโปร: วันเริ่ม/สิ้นสุด รูปแบบ (`PROWIZARDID`) เงื่อนไขสาขา/วัน/สมาชิก |
 | `PROSELECTITEM` |  |  |  | ✓ | สินค้าที่เข้าร่วม ประเภท `I` (เดี่ยว) / `L` (รายการ) / `G` (กลุ่ม) |
 | `PROSELECTITEMLIST` |  |  |  | ✓ | รายการสินค้าของโปรแบบ list (`L`) |
-| `PROFREEITEM` |  |  |  | ✓ | จำนวนแถม (`SUM(QUANTITY)`) และตรวจว่าโปรมีของแถมหรือไม่ (ตัดโปรที่มีของแถมทุกรูปแบบ — "ซื้อครบมูลค่า แถมสินค้า", "ซื้อ 1 แถม 1" — ไม่ทำป้าย — `GIFT_PROMOTION_PREDICATE`) |
+| `PROFREEITEM` |  |  |  | ✓ | จำนวนแถม (`SUM(QUANTITY)`), รายการสินค้าแถม (`PROMOTION_FREE_ITEMS_SQL` ดึง SKU/ชื่อ/หน่วย/จำนวน เพื่อแสดงบนการ์ดข้อมูลและ Popup) และตรวจว่าโปรมีของแถมหรือไม่ (`GIFT_PROMOTION_PREDICATE`) |
 | `PROCONDITIONVALUE` |  |  |  | ✓ | จำนวนที่เงื่อนไขของโปรกำหนด — อ่านเฉพาะ `SYSPROMOTIONID`, `SYSCONDITIONNO`, `VALUEA`, `OPERATOR` (x ของ "ลดเฉพาะ x บาทแรก" / "ทุกๆ x บาท" = `VALUEA` · ตารางนี้มีคอลัมน์ผลลัพธ์อื่นด้วย — `PROFIXPRICE`, `PROFML…`, `PROFIXPRICELEVEL` — **ไม่อ่าน**) · **ยังไม่ได้ GRANT = Agent ข้ามเฉพาะจำนวนเงิน (ไม่ล้มทั้งรอบ)** การ์ดข้อมูล (`200776 MYBACIN` 11/1/1 · `BMSs 490 free S00159` 11/2/1) ยังขึ้นหน้าเว็บตามปกติ แต่บรรทัด "ลดเฉพาะ x บาทแรก" / "ซื้อครบ x บาท" จะไม่ขึ้น — ต้องรัน GRANT บรรทัดนี้เพื่อให้แสดงจำนวนเงิน (เพิ่ม 2026-12-02) |
 
 รวม: Pending 7 · Stock 10 · Price 5 · Promotion 9 · ไม่ซ้ำกัน **19 ตาราง**
