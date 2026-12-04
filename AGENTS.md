@@ -22,6 +22,8 @@
 | ติดตั้ง/อัปเดต Agent ที่ร้าน | [`วิธีติดตั้ง-agent-ราคา.md`](วิธีติดตั้ง-agent-ราคา.md) · [`วิธีติดตั้ง-agent-สต๊อค.md`](วิธีติดตั้ง-agent-สต๊อค.md) · [`วิธีติดตั้ง-agent-เอกสารค้าง.md`](วิธีติดตั้ง-agent-เอกสารค้าง.md) |
 | CSV uploader รุ่นเดิม | [`โครงสร้าง-upload-csv-supabase.md`](โครงสร้าง-upload-csv-supabase.md) · [`วิธีติดตั้ง-task-scheduler.md`](วิธีติดตั้ง-task-scheduler.md) (รุ่น Stock CSV — ตอนนี้ Stock ใช้ Agent) · [`วิธีใช้-deduplicate-customer.md`](วิธีใช้-deduplicate-customer.md) (legacy) |
 
+> **กฎประหยัด token เมื่ออ่านเอกสารขนาดใหญ่** (ฉบับเต็มที่ [`.agent/rules/promotion-token-guard.md`](.agent/rules/promotion-token-guard.md)): **ห้ามอ่านทั้งไฟล์** สำหรับ `docs/promotion.md`, `docs/salesupport.md`, `CLAUDE.md`, `AGENTS.md` (เมื่อเปิดอ่านส่วนเพิ่มเอง) และไฟล์ Markdown อื่นใน `docs/` หรือราก repo ที่ใหญ่กว่า ~50 KB หรือ ~300 บรรทัด — ให้ไล่หัวข้อ (`rg -n '^#' <ไฟล์>`) และค้นคำสำคัญก่อน แล้วอ่านเฉพาะช่วงบรรทัดแคบ ๆ (~15–30 บรรทัดต่อจุด) ไม่เปิดอ่านหลายบล็อกใหญ่พร้อมกัน และสรุปอ้างอิงหัวข้อ/ช่วงบรรทัดแทนการคัดลอกก้อนใหญ่
+
 `README.md` / `QUICKSTART.md` เป็นเอกสารธีมทองรุ่นแรก ไม่ใช่สถานะปัจจุบัน
 
 ## 1. โครงสร้างโปรเจ็กต์
@@ -148,7 +150,7 @@
 
 ### 2.2 ทำงานหนึ่งรอบ
 
-1. **อ่านก่อนแก้** — เปิดเอกสารตามตาราง "อ่านอะไรเมื่อแก้อะไร" · รักษางานเดิมที่ผู้ใช้ค้างไว้ (`git status`) · ตรวจข้อความในเอกสารกับโค้ดก่อนอ้าง
+1. **อ่านก่อนแก้** — เปิดเอกสารตามตาราง "อ่านอะไรเมื่อแก้อะไร" (เอกสารขนาดใหญ่ให้ค้นหัวข้อ/คำสำคัญแล้วอ่านเฉพาะช่วงตามกฎประหยัด token ด้านบน ห้ามอ่านทั้งไฟล์) · รักษางานเดิมที่ผู้ใช้ค้างไว้ (`git status`) · ตรวจข้อความในเอกสารกับโค้ดก่อนอ้าง
 2. **ห้ามเดาข้อความ/ชุดค่า/กฎธุรกิจที่ผู้ใช้ยังไม่ยืนยัน** (เช่น ข้อความของโปรชุดค่าใหม่ — ต้องถามและให้ผู้ใช้ยืนยันก่อน) · แกลเลอรี `public/*-designs.html` ใช้ให้ผู้ใช้เทียบแบบก่อนใส่จริง
 3. **แก้เฉพาะขอบเขตงาน** ตามกฎใน 2.5
 4. **ตรวจ** ตามตาราง 2.1
@@ -195,6 +197,7 @@
 | สิทธิ์/หน้า | Edit Price เปิดเฉพาะ `PURCHASING` (ตรวจซ้ำตอน render) ไม่เพิ่ม row ใน `app_page_settings` ไม่เพิ่ม `onGoEditPrice` · Pending ปิดสำหรับ PURCHASING/SALE_ADMIN · ห้ามเอา `branchNotSupported` ออกจาก `OutboundPage.tsx` (Sale Admin จะส่งใบเบิกในนามสาขา SRC โดยไม่รู้ตัว) | `App.tsx`, `pageAccess.tsx` |
 | โปรไฟล์ | `Profile.branch` ทำ 3 หน้าที่ (ดู 1.3) · CHECK ของ `promotion_seen` ต้องตรงกับ `PROFILES` · เพิ่มรหัส/สาขาใหม่ต้องไล่ทุกจุดที่ใช้ `branch` | `auth.ts` |
 | Windows | `.bat` ที่มี label/goto ต้องเป็น **CRLF** — `.gitattributes` บังคับเฉพาะ `run-pending-docs-agent.bat`, `run-price-agent.bat`, `run-promotion-agent.bat` (`run-stock-agent.bat` เป็น CRLF ใน repo แต่ไม่มีกฎบังคับ) อย่าแปลงเป็น LF | `.gitattributes` |
+| เอกสาร | เอกสารขนาดใหญ่ (`docs/promotion.md`, `docs/salesupport.md`, `CLAUDE.md`, `AGENTS.md` ส่วนที่เปิดอ่านเพิ่ม หรือ Markdown > ~50 KB / ~300 บรรทัด) **ห้ามอ่านทั้งไฟล์** — ไล่หัวข้อ (`rg -n '^#'`) + ค้นคำสำคัญแล้วอ่านเฉพาะช่วง ~15–30 บรรทัด และไม่เปิดอ่านหลายบล็อกใหญ่พร้อมกัน | [`.agent/rules/promotion-token-guard.md`](.agent/rules/promotion-token-guard.md) |
 
 ## 3. สิ่งที่แก้ไขล่าสุด
 
