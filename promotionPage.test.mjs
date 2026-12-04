@@ -272,11 +272,11 @@ test('อนิเมชั่นปุ่ม "← กลับ" (แบบท�
   assert.match(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.promo-page \.promo-btn--back:hover:not\(:disabled\) \.promo-ic/);
 });
 
-test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): การ์ดใช้ชิปคงที่ไม่ซ้อนปุ่ม · Popup กดชิปคัดลอก SKU ได้โดยไม่ละเมิดข้อห้าม · ค้นหาหน้าหลักเจอของแถมได้โดยไม่กวนรายการร่วมใน Popup', () => {
+test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): การ์ดใช้ชิปคงที่ไม่ซ้อนปุ่ม · การ์ดของแถมที่ไม่มีใน PROFREEITEM แสดง "สินค้าแถมนอกระบบ" · Popup กดชิปคัดลอก SKU ได้โดยไม่ละเมิดข้อห้าม · ค้นหาหน้าหลักเจอของแถมได้โดยไม่กวนรายการร่วมใน Popup', () => {
   const infoCardMatch = cardsSource.match(/export function PromotionInfoCard[\s\S]*?\n}\n/);
   assert.ok(infoCardMatch);
   const infoCardCode = stripComments(infoCardMatch[0]);
-  assert.match(infoCardCode, /group\.freeItems\.length > 0 && <FreeCardChips items=\{group\.freeItems\} \/>/);
+  assert.match(infoCardCode, /<FreeCardChips items=\{group\.freeItems\} emptyText="สินค้าแถมนอกระบบ" \/>/);
   assert.doesNotMatch(infoCardCode, /<button|<a /);
 
   const cardMatch = cardsSource.match(/export function PromotionCard[\s\S]*?\n}\n/);
@@ -289,6 +289,7 @@ test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): 
   assert.match(freeChipsCode, /<GiftIcon \/>/);
   assert.match(freeChipsCode, /<span>สินค้าแถม<\/span>/);
   assert.match(freeChipsCode, /className="promo-free-chip"/);
+  assert.match(freeChipsCode, /className="promo-free-empty">\{emptyText\}/);
   assert.match(freeChipsCode, /formatFreeItemQty\(free\)/);
   assert.doesNotMatch(freeChipsCode, /<button|<a |dangerouslySetInnerHTML/);
 
@@ -297,6 +298,7 @@ test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): 
   const popCode = stripComments(popMatch[0]);
   assert.match(popCode, /className="promo-free-pop"/);
   assert.match(popCode, /คลิกชิปเพื่อคัดลอก SKU/);
+  assert.match(popCode, /className="promo-free-empty">สินค้าแถมนอกระบบ<\/span>/);
   assert.match(popCode, /onClick=\{\(\) => copySku\(key, free\.sku!\)\}/);
   assert.match(popCode, /คัดลอก SKU แล้ว ✓/);
   assert.match(popCode, /<span key=\{key\} className="promo-free-pop-chip">/);
@@ -307,7 +309,7 @@ test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): 
   assert.match(pageCode, /matchCount=\{matchedRows \? \(matchedRows\.get\(group\.id\) \?\? null\) : null\}/);
 
   const cleanCss = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const cls of ['.promo-free-card', '.promo-free-chip', '.promo-free-sku', '.promo-free-pop', '.promo-free-pop-chip']) {
-    assert.match(cleanCss, new RegExp(`\\.promo-page \\${cls}\\b`));
+  for (const cls of ['.promo-free-card', '.promo-free-card.promo-free-card--empty', '.promo-free-chip', '.promo-free-empty', '.promo-free-sku', '.promo-free-pop', '.promo-free-pop-chip']) {
+    assert.match(cleanCss, new RegExp(`\\.promo-page ${cls.replace(/\./g, '\\.')}\\b`));
   }
 });

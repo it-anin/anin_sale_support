@@ -457,6 +457,10 @@
   border-radius: 12px; border: 1px solid #f7cda4;
   background: linear-gradient(135deg, #fffaf4 0%, #fff2e4 100%);
 }
+.promo-page .promo-free-card.promo-free-card--empty {
+  border-style: dashed; border-color: #efc292;
+  background: linear-gradient(135deg, #fffcf8 0%, #fff6ec 100%);
+}
 .promo-page .promo-free-lbl {
   display: inline-flex; align-items: center; gap: 5px;
   font: 700 12px/1.3 'Noto Sans Thai', sans-serif; color: #a84300;
@@ -467,6 +471,12 @@
   display: inline-block; max-width: 100%; padding: 5px 10px;
   border-radius: 10px; border: 1px solid #f5cba0; background: #fff;
   font: 600 12.5px/1.45 'Noto Sans Thai', sans-serif; color: var(--promo-nv);
+  overflow-wrap: anywhere;
+}
+.promo-page .promo-free-empty {
+  display: inline-block; max-width: 100%; padding: 4px 10px;
+  border-radius: 9px; border: 1px dashed #eab885; background: rgba(255, 255, 255, .78);
+  font: 600 12.5px/1.45 'Noto Sans Thai', sans-serif; color: #8c4d19;
   overflow-wrap: anywhere;
 }
 .promo-page .promo-free-sku {
