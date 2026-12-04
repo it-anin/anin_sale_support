@@ -7,6 +7,14 @@
  *    (beg_date/end_date เป็นวันที่ล้วนไม่มีเวลา เทียบเป็นข้อความ YYYY-MM-DD ได้ตรง ๆ)
  */
 
+/** 1 รายการสินค้าแถมของโปร (PROFREEITEM + ITEMS + UNITNAME — เก็บเป็น jsonb array ใน free_items) */
+export interface PromotionFreeItem {
+  sku: string | null;
+  name: string | null;
+  unit: string | null;
+  qty: number | null;
+}
+
 /** 1 แถวของ view v_promotion_items = โปร × สินค้า × หน่วย (ราคาปกติ/บาร์โค้ดมาจาก products ผ่าน view) */
 export interface PromotionItem {
   sys_promotion_id: number;
@@ -24,6 +32,8 @@ export interface PromotionItem {
   opt_discount_item: number | null;
   /** จำนวนที่เงื่อนไขของโปรกำหนด (PROCONDITIONVALUE.VALUEA) — x ของ "ทุกๆ x บาท" · หน่วยตามรูปแบบโปร (11–13 = บาท) · NULL = ยังไม่มี/ไม่มีสิทธิ์อ่าน/โปรหลายช่วง */
   condition_amount: number | null;
+  /** รายการสินค้าแถมของโปร (PROFREEITEM) — NULL = ไม่มีของแถม / ยังไม่ซิงค์ */
+  free_items: PromotionFreeItem[] | null;
   sku: string;
   item_name: string | null;
   unit: string | null;
@@ -260,6 +270,13 @@ export function describeFacts(item: Pick<PromotionItem, 'buy_qty' | 'free_qty' |
   return parts.join(' · ');
 }
 
+/** รูปแบบจำนวน+หน่วยของสินค้าแถม (ไม่มีหน่วย -> "หน่วย" · ไม่มีจำนวนบวก -> ว่าง) */
+export function formatFreeItemQty(item: Pick<PromotionFreeItem, 'qty' | 'unit'>): string {
+  if (item.qty == null || !Number.isFinite(item.qty) || item.qty <= 0) return '';
+  const unit = (item.unit ?? '').trim() || 'หน่วย';
+  return `${item.qty.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${unit}`;
+}
+
 /** ค้นหาแบบทุกคำต้องเจอ (ไม่สนตัวพิมพ์) ใน SKU / ชื่อ / หน่วย / ชื่อ-รหัสโปร / บาร์โค้ด */
 export function matchesQuery(item: PromotionItem, query: string): boolean {
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -269,6 +286,16 @@ export function matchesQuery(item: PromotionItem, query: string): boolean {
   return tokens.every(token => haystack.includes(token));
 }
 
+/** ค้นหาในรายการสินค้าแถมของโปร (ทุกคำใน query ต้องพบใน sku / ชื่อ / หน่วย ของอย่างน้อย 1 ชิ้นที่แถม) */
+export function matchesFreeItems(freeItems: readonly PromotionFreeItem[], query: string): boolean {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || freeItems.length === 0) return false;
+  return freeItems.some(item => {
+    const haystack = [item.sku, item.name, item.unit].map(value => (value ?? '').toLowerCase()).join(' ');
+    return tokens.every(token => haystack.includes(token));
+  });
+}
+
 export interface PromotionGroup {
   id: number;
   code: string | null;
@@ -276,6 +303,8 @@ export interface PromotionGroup {
   wizardId: number | null;
   /** บรรทัดเงื่อนไขใต้ชื่อรูปแบบโปร (describeCondition) · ว่าง = ยังไม่มีข้อความที่ยืนยันสำหรับชุดตัวเลือกของโปรนี้ */
   condition: string;
+  /** รายการสินค้าแถมของโปร (ว่าง = ไม่มีของแถม) */
+  freeItems: PromotionFreeItem[];
   begDate: string;
   endDate: string;
   priority: number | null;
@@ -320,11 +349,13 @@ export function groupItems(items: PromotionItem[], today: string, query: string,
       group = {
         id: item.sys_promotion_id, code: item.promo_code, name: item.promo_name, wizardId: item.wizard_id,
         condition: describeCondition(item.wizard_id, item.opt_condition_value, item.opt_discount_item, item.condition_amount),
+        freeItems: item.free_items ? [...item.free_items] : [],
         begDate: item.beg_date, endDate: item.end_date, priority: item.priority_no, rows: [], newCount: 0, hiddenCount: 0, infoOnly,
       };
       byPromotion.set(item.sys_promotion_id, group);
-    } else if (!infoOnly) {
-      group.infoOnly = false; // ปนกัน (ในทางปฏิบัติไม่เกิด: ทุกแถวของโปรเดียวกันมีตัวเลือกชุดเดียวกัน) — ให้ปฏิบัติเป็นโปรปกติ ไม่ซ่อนแถวที่พิมพ์ได้
+    } else {
+      if (!infoOnly) group.infoOnly = false; // ปนกัน (ในทางปฏิบัติไม่เกิด: ทุกแถวของโปรเดียวกันมีตัวเลือกชุดเดียวกัน) — ให้ปฏิบัติเป็นโปรปกติ ไม่ซ่อนแถวที่พิมพ์ได้
+      if (group.freeItems.length === 0 && item.free_items?.length) group.freeItems = [...item.free_items];
     }
     group.rows.push(item);
     // "ใหม่" นับเฉพาะแถวที่ปริ้นได้ — ตรงกับ promotion_unread_count ฝั่ง SQL (จุดแดง / "(N ใหม่)" / ป้าย NEW ต้องเล่าเรื่องเดียวกัน)

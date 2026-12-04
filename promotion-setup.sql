@@ -52,6 +52,7 @@ create table if not exists public.promotion_items (
   opt_condition_value integer,
   opt_discount_item integer,
   condition_amount numeric,
+  free_items jsonb,
   sku text not null,
   item_name text,
   unit text,
@@ -74,7 +75,7 @@ do $$
 begin
   if (select count(*) from information_schema.columns
        where table_schema = 'public' and table_name = 'promotion_items'
-         and column_name in ('opt_condition_value', 'opt_discount_item', 'condition_amount')) < 3 then
+         and column_name in ('opt_condition_value', 'opt_discount_item', 'condition_amount', 'free_items')) < 4 then
     update public.promotion_sync set data_hash = null where id = 1;
   end if;
 end $$;
@@ -85,6 +86,8 @@ alter table public.promotion_items add column if not exists opt_discount_item in
 -- จำนวนที่เงื่อนไขของโปรกำหนด (PROCONDITIONVALUE.VALUEA) — x ของ "ทุกๆ x บาท" · หน่วยตามรูปแบบโปร: 11–13 = บาท, 21–23 = ชิ้น
 -- (เพิ่ม 2026-12-02 · NULL = Agent ยังไม่ส่ง/ไม่มีสิทธิ์อ่านตาราง/โปรหลายช่วง)
 alter table public.promotion_items add column if not exists condition_amount numeric;
+-- รายการสินค้าแถมของโปร (PROFREEITEM + ITEMS + UNITNAME) — [{ sku, name, unit, qty }] · NULL = โปรไม่มีของแถมหรือ Agent รุ่นเก่า
+alter table public.promotion_items add column if not exists free_items jsonb;
 create index if not exists promotion_items_end_date_idx on public.promotion_items (end_date);
 create index if not exists promotion_items_notify_at_idx on public.promotion_items (notify_at);
 
@@ -130,7 +133,7 @@ grant select on public.promotion_seen to service_role;
 drop view if exists public.v_promotion_items;
 create view public.v_promotion_items with (security_invoker = true) as
 select i.sys_promotion_id, i.sys_item_id, i.sys_unit_id, i.promo_code, i.promo_name, i.beg_date, i.end_date,
-       i.wizard_id, i.result_type, i.priority_no, i.opt_condition_value, i.opt_discount_item, i.condition_amount,
+       i.wizard_id, i.result_type, i.priority_no, i.opt_condition_value, i.opt_discount_item, i.condition_amount, i.free_items,
        i.sku, i.item_name, i.unit, i.buy_qty, i.free_qty, i.limit_qty,
        i.promo_price, i.promo_text, i.every_day, i.all_branch, i.all_member, i.notify_at,
        p.barcode, p.price
@@ -155,20 +158,20 @@ create function public.promotion_parse_rows(p_rows jsonb)
 returns table (
   sys_promotion_id bigint, sys_item_id bigint, sys_unit_id bigint, promo_code text, promo_name text,
   beg_date date, end_date date, wizard_id integer, result_type text, priority_no integer,
-  opt_condition_value integer, opt_discount_item integer, condition_amount numeric,
+  opt_condition_value integer, opt_discount_item integer, condition_amount numeric, free_items jsonb,
   sku text, item_name text, unit text, buy_qty numeric, free_qty numeric, limit_qty numeric,
   promo_price numeric, promo_text text, every_day boolean, all_branch boolean, all_member boolean
 )
 language sql immutable set search_path = '' as $$
   select r.sys_promotion_id, r.sys_item_id, coalesce(r.sys_unit_id, 0), r.promo_code, r.promo_name,
          r.beg_date, r.end_date, r.wizard_id, r.result_type, r.priority_no,
-         r.opt_condition_value, r.opt_discount_item, r.condition_amount,
+         r.opt_condition_value, r.opt_discount_item, r.condition_amount, r.free_items,
          r.sku, r.item_name, r.unit, r.buy_qty, r.free_qty, r.limit_qty,
          r.promo_price, r.promo_text, r.every_day, r.all_branch, r.all_member
     from jsonb_to_recordset(p_rows) as r(
       sys_promotion_id bigint, sys_item_id bigint, sys_unit_id bigint, promo_code text, promo_name text,
       beg_date date, end_date date, wizard_id integer, result_type text, priority_no integer,
-      opt_condition_value integer, opt_discount_item integer, condition_amount numeric,
+      opt_condition_value integer, opt_discount_item integer, condition_amount numeric, free_items jsonb,
       sku text, item_name text, unit text, buy_qty numeric, free_qty numeric, limit_qty numeric,
       promo_price numeric, promo_text text, every_day boolean, all_branch boolean, all_member boolean
     );
@@ -261,10 +264,10 @@ begin
   with incoming as materialized (select * from public.promotion_parse_rows(p_rows))
   insert into public.promotion_items as t (
     sys_promotion_id, sys_item_id, sys_unit_id, promo_code, promo_name, beg_date, end_date, wizard_id, result_type,
-    priority_no, opt_condition_value, opt_discount_item, condition_amount, sku, item_name, unit, buy_qty, free_qty, limit_qty,
+    priority_no, opt_condition_value, opt_discount_item, condition_amount, free_items, sku, item_name, unit, buy_qty, free_qty, limit_qty,
     promo_price, promo_text, every_day, all_branch, all_member, notify_at)
   select r.sys_promotion_id, r.sys_item_id, r.sys_unit_id, r.promo_code, r.promo_name, r.beg_date, r.end_date, r.wizard_id,
-         r.result_type, r.priority_no, r.opt_condition_value, r.opt_discount_item, r.condition_amount, r.sku, r.item_name, r.unit,
+         r.result_type, r.priority_no, r.opt_condition_value, r.opt_discount_item, r.condition_amount, r.free_items, r.sku, r.item_name, r.unit,
          r.buy_qty, r.free_qty, r.limit_qty, r.promo_price, r.promo_text, r.every_day, r.all_branch, r.all_member,
          case when first_run and r.beg_date <= today then '1970-01-01T00:00:00Z'::timestamptz
               else public.promotion_notify_at(r.beg_date) end
@@ -273,7 +276,8 @@ begin
      set promo_code = excluded.promo_code, promo_name = excluded.promo_name, beg_date = excluded.beg_date,
          end_date = excluded.end_date, wizard_id = excluded.wizard_id, result_type = excluded.result_type,
          priority_no = excluded.priority_no, opt_condition_value = excluded.opt_condition_value,
-         opt_discount_item = excluded.opt_discount_item, condition_amount = excluded.condition_amount, sku = excluded.sku, item_name = excluded.item_name, unit = excluded.unit,
+         opt_discount_item = excluded.opt_discount_item, condition_amount = excluded.condition_amount, free_items = excluded.free_items,
+         sku = excluded.sku, item_name = excluded.item_name, unit = excluded.unit,
          buy_qty = excluded.buy_qty, free_qty = excluded.free_qty, limit_qty = excluded.limit_qty,
          promo_price = excluded.promo_price, promo_text = excluded.promo_text, every_day = excluded.every_day,
          all_branch = excluded.all_branch, all_member = excluded.all_member,
@@ -283,13 +287,13 @@ begin
            then public.promotion_notify_at(excluded.beg_date)
            else t.notify_at end
    where (t.promo_code, t.promo_name, t.beg_date, t.end_date, t.wizard_id, t.result_type, t.priority_no,
-          t.opt_condition_value, t.opt_discount_item, t.condition_amount, t.sku,
+          t.opt_condition_value, t.opt_discount_item, t.condition_amount, t.free_items, t.sku,
           t.item_name, t.unit, t.buy_qty, t.free_qty, t.limit_qty, t.promo_price, t.promo_text,
           t.every_day, t.all_branch, t.all_member)
          is distinct from
          (excluded.promo_code, excluded.promo_name, excluded.beg_date, excluded.end_date, excluded.wizard_id,
           excluded.result_type, excluded.priority_no, excluded.opt_condition_value, excluded.opt_discount_item,
-          excluded.condition_amount, excluded.sku, excluded.item_name, excluded.unit,
+          excluded.condition_amount, excluded.free_items, excluded.sku, excluded.item_name, excluded.unit,
           excluded.buy_qty, excluded.free_qty, excluded.limit_qty, excluded.promo_price, excluded.promo_text,
           excluded.every_day, excluded.all_branch, excluded.all_member);
   get diagnostics affected = row_count;

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PromotionItem } from './promotionRows';
+import type { PromotionFreeItem, PromotionItem } from './promotionRows';
 
 /** คอลัมน์ของ view v_promotion_items ที่หน้า Promotion ใช้ (ระบุชื่อเอง ไม่ใช้ select('*') — payload เล็กและชัดเจน) */
 const BASE_COLUMNS = [
@@ -11,14 +11,23 @@ const BASE_COLUMNS = [
 const OPTION_COLUMNS = ['opt_condition_value', 'opt_discount_item'];
 /** จำนวนที่เงื่อนไขกำหนด ("ทุกๆ x บาท" — เพิ่มทีหลังตัวเลือกของโปรในวันเดียวกัน จึงแยกเป็นอีกชั้นเพื่อให้ถอยกลับทีละชั้นได้) */
 const AMOUNT_COLUMNS = ['condition_amount'];
+/** รายการสินค้าแถม (เพิ่มหลัง condition_amount — ถอยกลับได้เมื่อเว็บ deploy ก่อนรัน promotion-setup.sql รอบที่มี free_items) */
+const FREE_ITEM_COLUMNS = ['free_items'];
 
-export const PROMOTION_COLUMNS = [...BASE_COLUMNS, ...OPTION_COLUMNS, ...AMOUNT_COLUMNS].join(',');
+export const PROMOTION_COLUMNS = [...BASE_COLUMNS, ...OPTION_COLUMNS, ...AMOUNT_COLUMNS, ...FREE_ITEM_COLUMNS].join(',');
+/** ชุดคอลัมน์ก่อนมี free_items — view ที่รัน SQL ถึงขั้น condition_amount แล้วแต่ยังไม่มี free_items */
+export const PROMOTION_COLUMNS_WITHOUT_FREE_ITEMS = [...BASE_COLUMNS, ...OPTION_COLUMNS, ...AMOUNT_COLUMNS].join(',');
 /** ชุดคอลัมน์ที่มีตัวเลือกของโปรแต่ยังไม่มีจำนวนที่เงื่อนไขกำหนด — view ที่รัน SQL รอบแรกแล้วแต่ยังไม่รันรอบที่สอง (บรรทัด "ได้ส่วนลดทุกชิ้น" ต้องไม่หายในช่วงนั้น) */
 export const PROMOTION_COLUMNS_WITHOUT_AMOUNT = [...BASE_COLUMNS, ...OPTION_COLUMNS].join(',');
 /** ชุดคอลัมน์ก่อนมีตัวเลือกของโปร — ใช้ถอยกลับเมื่อ view ยังเป็นรุ่นเก่า (เว็บ deploy ก่อนรัน SQL) หน้าจะทำงานต่อได้ แค่ไม่มีบรรทัดเงื่อนไข */
 export const PROMOTION_COLUMNS_WITHOUT_OPTIONS = BASE_COLUMNS.join(',');
 /** ลองจากชุดเต็มไปชุดเดิม ทีละชั้น — ชั้นสุดท้ายคือชุดเดิมของหน้านี้ (ล้มที่ชั้นนั้นคือล้มจริง) */
-const COLUMN_TIERS = [PROMOTION_COLUMNS, PROMOTION_COLUMNS_WITHOUT_AMOUNT, PROMOTION_COLUMNS_WITHOUT_OPTIONS];
+const COLUMN_TIERS = [
+  PROMOTION_COLUMNS,
+  PROMOTION_COLUMNS_WITHOUT_FREE_ITEMS,
+  PROMOTION_COLUMNS_WITHOUT_AMOUNT,
+  PROMOTION_COLUMNS_WITHOUT_OPTIONS,
+];
 
 /** Supabase คืนสูงสุด 1,000 แถวต่อคำขอ — ต้องแบ่งหน้าเอง ไม่งั้นโปรที่มีสินค้าเกิน 1,000 แถวหายเงียบ ๆ */
 export const PROMOTION_PAGE_SIZE = 1000;
@@ -34,6 +43,25 @@ const textOrNull = (value: unknown): string | null => {
   return text === '' ? null : text;
 };
 const flagOrNull = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
+const normalizeFreeItems = (value: unknown): PromotionFreeItem[] | null => {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const items: PromotionFreeItem[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const raw = entry as Record<string, unknown>;
+    const sku = textOrNull(raw.sku);
+    const name = textOrNull(raw.name);
+    if (!sku && !name) continue;
+    const rawQty = numOrNull(raw.qty);
+    items.push({
+      sku,
+      name,
+      unit: textOrNull(raw.unit),
+      qty: rawQty !== null && rawQty > 0 ? rawQty : null,
+    });
+  }
+  return items.length > 0 ? items : null;
+};
 
 /** แถวดิบจาก PostgREST → PromotionItem · แถวที่ไม่มีรหัสโปร/สินค้า/SKU/วันที่ = ข้าม (ไม่ throw ทั้งหน้า) */
 export function normalizePromotionItem(raw: Record<string, unknown>): PromotionItem | null {
@@ -56,6 +84,7 @@ export function normalizePromotionItem(raw: Record<string, unknown>): PromotionI
     opt_condition_value: numOrNull(raw.opt_condition_value),
     opt_discount_item: numOrNull(raw.opt_discount_item),
     condition_amount: numOrNull(raw.condition_amount),
+    free_items: normalizeFreeItems(raw.free_items),
     sku,
     item_name: textOrNull(raw.item_name),
     unit: textOrNull(raw.unit),
@@ -76,7 +105,7 @@ export function normalizePromotionItem(raw: Record<string, unknown>): PromotionI
 /** PostgREST ตอบ 42703 (undefined_column) เมื่อ select คอลัมน์ที่ view ยังไม่มี — เกิดเมื่อเว็บ deploy ก่อนที่ผู้ดูแลจะรัน promotion-setup.sql ฉบับใหม่ */
 class MissingOptionColumnsError extends Error {}
 const isMissingColumn = (error: { code?: string; message?: string }): boolean =>
-  error.code === '42703' || /opt_condition_value|opt_discount_item|condition_amount/.test(error.message ?? '');
+  error.code === '42703' || /opt_condition_value|opt_discount_item|condition_amount|free_items/.test(error.message ?? '');
 
 async function fetchAllItems(client: SupabaseClient, today: string, columns: string, tolerateMissingOptions: boolean): Promise<PromotionItem[]> {
   const byKey = new Map<string, PromotionItem>();

@@ -10,9 +10,9 @@ import { SearchIcon } from './SearchIcon';
 import { playInfoPopupEnter, playInfoPopupExit } from './promotionCardAnim';
 import { labelHtmlFor } from './promotionPrint';
 import {
-  LABELS_PER_SHEET, MAX_LABELS_PER_ROW, canPrint, daysLeft, describeDaysLeft, describeFacts, fanSlots, formatPromoRange,
-  itemWarnings, matchesQuery, promotionKey, wizardName,
-  type CartSummary, type PromotionGroup, type PromotionItem,
+  LABELS_PER_SHEET, MAX_LABELS_PER_ROW, canPrint, daysLeft, describeDaysLeft, describeFacts, fanSlots, formatFreeItemQty,
+  formatPromoRange, itemWarnings, matchesQuery, promotionKey, wizardName,
+  type CartSummary, type PromotionFreeItem, type PromotionGroup, type PromotionItem,
 } from './promotionRows';
 
 /** คำอธิบายเดียวใช้ทั้งปุ่มสลับและป้าย "ซ่อน N" — บอกว่าทำไมแถวพวกนี้จึงมีใน ProMaxx แต่ไม่มีราคาให้พิมพ์ */
@@ -29,6 +29,37 @@ export const ArrowIcon = () => <Svg><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const BackIcon = () => <Svg><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
 export const PrintIcon = () => <Svg><path d="M7 9V4h10v5" /><rect x="4" y="9" width="16" height="8" rx="2" /><path d="M7 14h10v6H7z" /></Svg>;
 const CheckIcon = () => <Svg><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>;
+const GiftIcon = () => (
+  <Svg>
+    <rect x="3" y="8" width="18" height="4" rx="1" />
+    <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+    <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
+  </Svg>
+);
+
+/** ชิปสินค้าแถมบนการ์ด (static span เท่านั้น — ห้ามใช้ button/a ซ้อนใน article[role="button"]) */
+function FreeCardChips({ items }: { items: PromotionFreeItem[] }) {
+  return (
+    <div className="promo-free-card">
+      <div className="promo-free-lbl">
+        <GiftIcon />
+        <span>สินค้าแถม</span>
+      </div>
+      <div className="promo-free-chips">
+        {items.map((free, idx) => {
+          const qtyText = formatFreeItemQty(free);
+          return (
+            <span key={`${free.sku ?? free.name ?? idx}-${free.unit ?? ''}-${idx}`} className="promo-free-chip">
+              {free.sku && <span className="promo-free-sku">{free.sku}</span>}
+              {free.name ?? free.sku}
+              {qtyText && <span className="promo-free-qty"> · {qtyText}</span>}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /** ป้ายจริง 1 ใบ — วาดที่ขนาดจริง (4.5×4 ซม.) แล้วย่อ/ขยายด้วย --k จาก CSS ของบริบทนั้น (พัด/ไทล์) · ทุกค่าใน html ผ่าน escapeHtml แล้ว */
 function LabelThumb({ html }: { html: string }) {
@@ -93,6 +124,7 @@ export function PromotionCard({ group, today, matchCount, selection, generateBar
         </div>
         {kind && <div className="promo-card-kind">{kind}</div>}
         {group.condition && <div className="promo-card-cond">{group.condition}</div>}
+        {group.freeItems.length > 0 && <FreeCardChips items={group.freeItems} />}
         {group.code && group.name && group.code !== group.name && <div className="promo-card-code">{group.code}</div>}
         <div className="promo-card-meta">
           <CalendarIcon />
@@ -228,6 +260,7 @@ export function PromotionInfoCard({ group, today, matchCount, onViewItems }: Inf
         </div>
         {kind && <div className="promo-card-kind">{kind}</div>}
         {group.condition && <div className="promo-card-cond">{group.condition}</div>}
+        {group.freeItems.length > 0 && <FreeCardChips items={group.freeItems} />}
         {group.code && group.name && group.code !== group.name && <div className="promo-card-code">{group.code}</div>}
         <div className="promo-card-meta">
           <CalendarIcon />
@@ -318,11 +351,10 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
     };
   }, [requestClose]);
 
-  const copyRowSku = (row: PromotionItem) => {
-    const key = promotionKey(row);
+  const copySku = (key: string, sku: string) => {
     setCopiedKey(key);
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(row.sku).catch(() => {});
+      void navigator.clipboard.writeText(sku).catch(() => {});
     }
   };
 
@@ -364,6 +396,48 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
           </button>
         </div>
 
+        {group.freeItems.length > 0 && (
+          <div className="promo-free-pop">
+            <div className="promo-free-pop-lbl">
+              <GiftIcon />
+              <span>สินค้าแถม</span>
+              {group.freeItems.some(free => free.sku) && (
+                <span className="promo-free-pop-hint">คลิกชิปเพื่อคัดลอก SKU</span>
+              )}
+            </div>
+            <div className="promo-free-pop-chips">
+              {group.freeItems.map((free, idx) => {
+                const key = `free:${free.sku ?? free.name ?? idx}:${free.unit ?? ''}:${idx}`;
+                const copied = copiedKey === key;
+                const qtyText = formatFreeItemQty(free);
+                const chipContent = (
+                  <>
+                    {free.sku && <span className="promo-free-sku">{free.sku}</span>}
+                    <span>{free.name ?? free.sku}</span>
+                    {qtyText && <span className="promo-free-qty"> · {qtyText}</span>}
+                    {copied && <span className="promo-info-pop-copied promo-free-copied">คัดลอก SKU แล้ว ✓</span>}
+                  </>
+                );
+                return free.sku ? (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`promo-free-pop-chip is-clickable${copied ? ' is-copied' : ''}`}
+                    onClick={() => copySku(key, free.sku!)}
+                    title={`คลิกเพื่อคัดลอก SKU ${free.sku}`}
+                  >
+                    {chipContent}
+                  </button>
+                ) : (
+                  <span key={key} className="promo-free-pop-chip">
+                    {chipContent}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="promo-info-pop-bar">
           <div className="promo-info-pop-search">
             <span className="promo-info-pop-search-ic" aria-hidden="true"><SearchIcon /></span>
@@ -395,7 +469,7 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
                   key={key}
                   type="button"
                   className={`promo-info-pop-row${copied ? ' is-copied' : ''}`}
-                  onClick={() => copyRowSku(row)}
+                  onClick={() => copySku(key, row.sku)}
                   title="คลิกเพื่อคัดลอก SKU"
                 >
                   <span className="promo-info-pop-idx">{index + 1}</span>

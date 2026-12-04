@@ -239,6 +239,44 @@ test('จำนวนที่เงื่อนไขกำหนด (condition
   } finally { await db.close(); }
 });
 
+test('รายการสินค้าแถม (free_items jsonb): เก็บและอ่านผ่าน view · เปลี่ยนแล้ว data_version เพิ่มโดยไม่รีเซ็ต notify_at · ไม่ส่งคีย์ = NULL · ล้างเป็น NULL ได้', async () => {
+  const db = await createDb();
+  try {
+    const t = await todayOf(db);
+    const giftList = [{ sku: 'S00159', name: "BMs ACEROLA 15's", unit: 'กล่อง', qty: 1 }];
+    const bmssOld = row({
+      sys_promotion_id: 306, sys_item_id: 601, beg_date: addDays(t, -2), end_date: addDays(t, 5),
+      wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1, condition_amount: 490, promo_price: null, promo_text: null,
+    }); // ไม่ส่ง free_items (Agent รุ่นเก่า)
+    await as(db, 'service_role', () => syncRows(db, [bmssOld]));
+    assert.equal((await items(db))[0].free_items, null);
+    const versionBefore = Number((await status(db)).data_version);
+    const notifyBefore = (await items(db))[0].notify_at.toISOString();
+
+    const withGift = { ...bmssOld, free_items: giftList };
+    await as(db, 'service_role', () => syncRows(db, [withGift]));
+    const [after] = await items(db);
+    assert.deepEqual(after.free_items, giftList);
+    assert.deepEqual((await as(db, 'anon', () => db.query('select free_items from public.v_promotion_items'))).rows[0].free_items, giftList);
+    assert.equal(Number((await status(db)).data_version), versionBefore + 1, 'เพิ่มของแถม → data_version เพิ่มให้เว็บโหลดใหม่');
+    assert.equal(after.notify_at.toISOString(), notifyBefore, 'free_items ไม่รีเซ็ต notify_at (ไม่ติดจุดแดงซ้ำ)');
+
+    // ชุดเดิมซ้ำ = ไม่เขียนซ้ำ
+    await as(db, 'service_role', () => syncRows(db, [withGift]));
+    assert.equal(Number((await status(db)).data_version), versionBefore + 1);
+
+    // เพิ่มของแถมอีกชิ้น → เปลี่ยน jsonb → data_version เพิ่ม
+    const twoGifts = [...giftList, { sku: 'G002', name: 'ถุงผ้า', unit: null, qty: 2 }];
+    await as(db, 'service_role', () => syncRows(db, [{ ...bmssOld, free_items: twoGifts }]));
+    assert.deepEqual((await items(db))[0].free_items, twoGifts);
+    assert.equal(Number((await status(db)).data_version), versionBefore + 2);
+
+    // โปรเลิกแถม → ล้างเป็น NULL ได้จริง
+    await as(db, 'service_role', () => syncRows(db, [{ ...bmssOld, free_items: null }]));
+    assert.equal((await items(db))[0].free_items, null);
+  } finally { await db.close(); }
+});
+
 test('อัปเกรดจากสภาพที่ผู้ใช้อยู่จริง (รันไฟล์รอบก่อนแล้ว มี opt_* แต่ยังไม่มี condition_amount): เติมคอลัมน์ให้ ค่า opt_* เดิมอยู่ครบ ซิงค์ถัดไปเขียนจำนวนได้', async () => {
   const db = await createDb();
   try {
@@ -267,7 +305,8 @@ test('ลำดับ "Agent ซิงค์ก่อนรัน SQL" ไม่
   const db = await createDb();
   try {
     const t = await todayOf(db);
-    const rowsNow = [row({ beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null, wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1, condition_amount: 490 })];
+    const giftList = [{ sku: 'S00159', name: "BMs ACEROLA 15's", unit: 'กล่อง', qty: 1 }];
+    const rowsNow = [row({ beg_date: addDays(t, -3), end_date: addDays(t, 3), promo_price: 49.5, promo_text: null, wizard_id: 11, opt_condition_value: 2, opt_discount_item: 1, condition_amount: 490, free_items: giftList })];
     const hash = sha({ rows: rowsNow, skipped: 0 });
     const unchanged = () => as(db, 'service_role', () => scalar(db, 'select public.mark_promotion_unchanged($1, 0)', [hash]));
     await as(db, 'service_role', () => syncRows(db, rowsNow));
@@ -281,7 +320,7 @@ test('ลำดับ "Agent ซิงค์ก่อนรัน SQL" ไม่
     // จำลองลำดับที่ผิด: DB ยังเป็นรุ่นก่อนมีคอลัมน์ใหม่ (ค่าใหม่ไม่มีที่เก็บ แต่ hash ของชุดใหม่ถูกบันทึกไปแล้ว)
     await db.exec(`
       drop view public.v_promotion_items;
-      alter table public.promotion_items drop column opt_condition_value, drop column opt_discount_item, drop column condition_amount;
+      alter table public.promotion_items drop column opt_condition_value, drop column opt_discount_item, drop column condition_amount, drop column free_items;
       drop function public.promotion_parse_rows(jsonb);
       create function public.promotion_parse_rows(p_rows jsonb) returns table (sys_promotion_id bigint)
         language sql immutable set search_path = '' as $$ select null::bigint where false $$;
@@ -291,9 +330,22 @@ test('ลำดับ "Agent ซิงค์ก่อนรัน SQL" ไม่
     assert.equal((await status(db)).data_hash, null);
     assert.equal(await unchanged(), false, 'หลังรันไฟล์: Agent ต้องส่งชุดเต็ม ไม่ใช่ถือว่าไม่เปลี่ยน');
     await as(db, 'service_role', () => syncRows(db, rowsNow));
-    assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item, Number(r.condition_amount)]), [[2, 1, 490]], 'ค่าใหม่ถูกเติมโดยไม่ต้องรอข้อมูลโปรเปลี่ยน');
+    assert.deepEqual((await items(db)).map(r => [r.opt_condition_value, r.opt_discount_item, Number(r.condition_amount), r.free_items]), [[2, 1, 490, giftList]], 'ค่าใหม่ถูกเติมโดยไม่ต้องรอข้อมูลโปรเปลี่ยน');
     assert.equal((await status(db)).data_hash, hash);
     assert.equal(await unchanged(), true, 'ส่งชุดเต็มแล้วกลับเป็นปกติ — รอบถัดไปไม่ส่งซ้ำ');
+
+    // อัปเกรดเฉพาะตอนที่มี 3 คอลัมน์แล้ว (เพิ่ม free_items ครั้งแรก) ก็ต้องล้าง hash เช่นกัน
+    await db.exec(`
+      drop view public.v_promotion_items;
+      alter table public.promotion_items drop column free_items;
+      drop function public.promotion_parse_rows(jsonb);
+      create function public.promotion_parse_rows(p_rows jsonb) returns table (sys_promotion_id bigint)
+        language sql immutable set search_path = '' as $$ select null::bigint where false $$;
+    `);
+    await db.exec(setupSql);
+    assert.equal((await status(db)).data_hash, null);
+    await as(db, 'service_role', () => syncRows(db, rowsNow));
+    assert.deepEqual((await items(db))[0].free_items, giftList);
   } finally { await db.close(); }
 });
 

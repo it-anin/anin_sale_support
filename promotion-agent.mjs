@@ -137,6 +137,27 @@ WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
 GROUP BY CV.SYSPROMOTIONID
 `;
 
+// รายการสินค้าแถมของโปรที่ใช้งานอยู่ (PROFREEITEM + ITEMS + UNITNAME) — ใช้เฉพาะตารางที่มี GRANT SELECT ให้ web_readonly อยู่แล้ว
+// รอบซิงค์ 1 ครั้ง query เดียวทั้งร้าน: ได้รหัสสินค้า ชื่อสินค้า หน่วย จำนวน และชื่อชุด (กรณี FREEITEMTYPE = 'L'/'G') · ห้ามมี ';' และคำเขียน — assertReadOnlySql ตรวจผ่าน
+export const PROMOTION_FREE_ITEMS_SQL = `
+SELECT F.SYSPROMOTIONID AS sys_promotion_id,
+       F.SYSRESULTSETNO AS result_set_no,
+       F.FREEITEMNO AS free_item_no,
+       RTRIM(F.FREEITEMTYPE) AS free_item_type,
+       F.SYSITEMID AS sys_item_id,
+       I.ITEMID AS sku,
+       I.ITEMNAME AS item_name,
+       F.SYSUNITID AS sys_unit_id,
+       UN.UNITNAME AS unit,
+       RTRIM(F.ITEMLISTNAME) AS item_list_name,
+       CAST(F.QUANTITY AS varchar(40)) AS quantity
+FROM PROFREEITEM F
+JOIN PROMOTION P ON P.SYSPROMOTIONID = F.SYSPROMOTIONID
+LEFT JOIN ITEMS I ON I.SYSITEMID = F.SYSITEMID
+LEFT JOIN UNITNAME UN ON UN.SYSUNITID = F.SYSUNITID
+WHERE P.FACTIVE = 1 AND P.ENDDATE >= CAST(@today AS date)
+`;
+
 const LOG_FILE = new URL('./promotion-agent.log', import.meta.url);
 let envFile;
 function getEnv(name) {
@@ -247,6 +268,56 @@ export function conditionAmountsByPromotion(conditionRows) {
   return { amounts, reasons };
 }
 
+const cleanQty = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
+
+/**
+ * แถวของแถมจาก PROMOTION_FREE_ITEMS_SQL → รายการของแถมต่อโปร (Map รหัสโปร → [{ sku, name, unit, qty }])
+ * เรียงตาม (SYSRESULTSETNO, FREEITEMNO) แล้วรวมแถวที่ซ้ำ (รหัส+หน่วย หรือ ชื่อ+หน่วย) โดยบวก qty
+ */
+export function freeItemsByPromotion(freeItemRows) {
+  const byPromotion = new Map();
+  const sorted = [...(freeItemRows ?? [])].sort((a, b) =>
+    (intOrNull(a.sys_promotion_id) ?? Infinity) - (intOrNull(b.sys_promotion_id) ?? Infinity)
+    || (intOrNull(a.result_set_no) ?? Infinity) - (intOrNull(b.result_set_no) ?? Infinity)
+    || (intOrNull(a.free_item_no) ?? Infinity) - (intOrNull(b.free_item_no) ?? Infinity));
+
+  for (const raw of sorted) {
+    const id = intOrNull(raw.sys_promotion_id);
+    if (id == null) continue;
+    const freeType = text(raw.free_item_type).toUpperCase();
+    const listName = text(raw.item_list_name).split(/[\r\n]/)[0].trim() || null;
+    const itemName = text(raw.item_name).split(/[\r\n]/)[0].trim() || null;
+    const unit = textOrNull(raw.unit);
+    let sku = null;
+    let name = null;
+    if (freeType === 'L') {
+      name = listName ?? itemName ?? 'ชุดสินค้าแถม';
+    } else if (freeType === 'G') {
+      name = listName ?? 'กลุ่มสินค้าแถม';
+    } else {
+      sku = textOrNull(raw.sku);
+      name = itemName ?? listName ?? null;
+    }
+    if (!sku && !name) continue;
+    const rawQty = decimalOrNull(raw.quantity);
+    const qty = rawQty !== null && rawQty > 0 ? cleanQty(rawQty) : null;
+    if (!byPromotion.has(id)) byPromotion.set(id, new Map());
+    const items = byPromotion.get(id);
+    const dedupKey = sku ? `I|${sku}|${unit ?? ''}` : `N|${name}|${unit ?? ''}`;
+    const existing = items.get(dedupKey);
+    if (existing) {
+      if (!existing.name && name) existing.name = name;
+      if (existing.qty != null && qty != null) existing.qty = cleanQty(existing.qty + qty);
+      else if (existing.qty == null) existing.qty = qty;
+    } else {
+      items.set(dedupKey, { sku, name, unit, qty });
+    }
+  }
+  const result = new Map();
+  for (const [id, items] of byPromotion) result.set(id, [...items.values()]);
+  return result;
+}
+
 /**
  * 🏷️ ข้อยกเว้นของ "โปรแถมไม่ทำป้าย" — ชุดค่า (รูปแบบโปร / OPTCONDITIONVALUE / OPTPRODISCITEM) ที่ผู้ใช้ยืนยันข้อความจากหน้าจอ ProMaxx แล้ว และสั่งให้โปรแถมชุดนี้ขึ้นหน้า Promotion แบบพิมพ์ป้ายได้
  * X = ช่อง "มูลค่า" ของโปร = PROCONDITIONVALUE.VALUEA (ที่อ่านเป็น condition_amount) · ข้อความที่แสดงอยู่ที่เว็บ (promotionRows.ts CONDITION_RULES) — เพิ่มชุดที่นี่ต้องเพิ่มข้อความที่นั่นด้วย (มีเทสเทียบสองฝั่ง)
@@ -328,7 +399,7 @@ export function skippedAfterShownGifts(skipped, shownGifts = [], infoOnly = []) 
  *   สถิติราคา (priced/byNumber/byFormula/noLevel9/invalidPrice/branchPriced) นับจากแถวสุดท้ายที่เก็บไว้ ไม่ใช่แถวดิบที่ซ้ำ
  *   samples = ตัวอย่างไม่เกิน 8 แถว (สูตร 3 · ตัวเลข 3 · ใช้ไม่ได้ 2) ให้ --dry-run เทียบกับหน้าจอ R05.105
  */
-export function buildPromotionRows(rawRows, conditionRows = []) {
+export function buildPromotionRows(rawRows, conditionRows = [], freeItemRows = []) {
   const stats = {
     total: rawRows.length, inactive: 0, deposit: 0, merged: 0, withoutUnit: 0,
     priced: 0, byNumber: 0, byFormula: 0, noLevel9: 0, invalidPrice: 0, branchPriced: 0, infoOnly: 0,
@@ -338,6 +409,7 @@ export function buildPromotionRows(rawRows, conditionRows = []) {
   const infoOnlyByPromotion = new Map(); // รหัสโปรชุดการ์ดข้อมูล → { ชุดค่า "w/c/d", มีของแถมหรือไม่ } (ไว้รายงาน/คิดตัวนับโปรที่ข้าม)
   const shownGiftCombos = new Map(); // รหัสโปรแถมที่ไม่ถูกตัด → ชุดค่า "w/c/d" (ไว้รายงาน)
   const { amounts: conditionAmounts, reasons: conditionReasons } = conditionAmountsByPromotion(conditionRows);
+  const freeItems = freeItemsByPromotion(freeItemRows);
   for (const raw of rawRows) {
     // การ์ดข้อมูลอย่างเดียว (11/1/1 · 11/2/1): ไม่ผ่านด่านตัดโปรแถม — ไหลต่อเป็นโปรปกติ แต่ไม่มีราคา/ข้อความโปร (ดู INFO_ONLY_PROMOTION_COMBOS)
     const infoOnly = isInfoOnlyPromotion(raw);
@@ -381,6 +453,7 @@ export function buildPromotionRows(rawRows, conditionRows = []) {
         wizard_id: intOrNull(raw.wizard_id), result_type: textOrNull(raw.result_type), priority_no: intOrNull(raw.priority_no),
         opt_condition_value: intOrNull(raw.opt_condition_value), opt_discount_item: intOrNull(raw.opt_discount_item),
         condition_amount: conditionAmounts.get(sysPromotionId) ?? null,
+        free_items: freeItems.get(sysPromotionId) ?? null,
         sku, item_name: text(raw.item_name).split(/[\r\n]/)[0].trim() || null, unit: textOrNull(raw.unit),
         buy_qty: numOrNull(raw.buy_qty), free_qty: numOrNull(raw.free_qty), limit_qty: numOrNull(raw.limit_qty),
         promo_price: price.price, promo_text: infoOnly ? null : textOrNull(raw.promo_text),
@@ -435,7 +508,15 @@ export function buildPromotionRows(rawRows, conditionRows = []) {
   // โปรชุดการ์ดข้อมูล — นับจากแถวที่เหลือจริง (เหมือน shownGifts): โปรที่แถวถูกกรองหมด (สินค้าไม่ใช้งาน/DEPOSIT) ไม่ได้ขึ้น จึงไม่นับ
   const infoOnly = [...infoOnlyByPromotion].sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity)).flatMap(([id, info]) => {
     const mine = rows.filter(row => row.sys_promotion_id === id);
-    return mine.length === 0 ? [] : [{ id, name: promotionNames.get(id), combo: info.combo, amount: conditionAmounts.get(id) ?? null, rows: mine.length, gift: info.gift }];
+    return mine.length === 0 ? [] : [{
+      id,
+      name: promotionNames.get(id),
+      combo: info.combo,
+      amount: conditionAmounts.get(id) ?? null,
+      rows: mine.length,
+      gift: info.gift,
+      freeItems: freeItems.get(id) ?? [],
+    }];
   });
   return { rows, stats, samples, gifts, infoOnly, shownGifts, conditionInfo };
 }
@@ -583,7 +664,8 @@ export function createSource(config, sql) {
           if (!isPermissionDenied(err)) throw err;
           conditionsDenied = true;
         }
-        return { items, skipped: Number.isFinite(skipped) ? skipped : 0, conditions, conditionsDenied };
+        const freeItems = await run(PROMOTION_FREE_ITEMS_SQL);
+        return { items, skipped: Number.isFinite(skipped) ? skipped : 0, conditions, conditionsDenied, freeItems };
       } catch (err) {
         await close();
         throw err;
@@ -660,7 +742,12 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [],
   }
   if (infoOnly.length) {
     const combos = INFO_ONLY_PROMOTION_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ');
-    const shown = infoOnly.map(promo => `${promo.id} ${promo.name} [${promo.combo}] x = ${promo.amount ?? 'ไม่พบจำนวนเงิน (การ์ดจะไม่มีบรรทัดเงื่อนไข)'}${promo.amount != null ? ' บาท' : ''} · ${promo.rows} แถว`).join(' · ');
+    const shown = infoOnly.map(promo => {
+      const freeSummary = promo.freeItems?.length
+        ? ` · แถม ${promo.freeItems.map(item => `${item.sku ? `${item.sku} ` : ''}${item.name ?? ''} ×${item.qty ?? '?'} ${item.unit ?? 'หน่วย'}`).join(', ')}`
+        : '';
+      return `${promo.id} ${promo.name} [${promo.combo}] x = ${promo.amount ?? 'ไม่พบจำนวนเงิน (การ์ดจะไม่มีบรรทัดเงื่อนไข)'}${promo.amount != null ? ' บาท' : ''} · ${promo.rows} แถว${freeSummary}`;
+    }).join(' · ');
     lines.push(`  โปรแสดงเป็นการ์ดข้อมูลอย่างเดียว กดเข้าไปพิมพ์ป้ายไม่ได้ (ชุดค่า ${combos} — ผู้ใช้สั่ง 2026-12-03 · ส่งขึ้นตารางโดยไม่มีราคา/ข้อความโปร): ${infoOnly.length} โปร (${infoOnlyRows} แถว) — ${shown}`);
   }
   if (gifts.length) {
@@ -681,7 +768,7 @@ export function describeDryRun({ rows, stats, skipped, samples = [], gifts = [],
 
 /** SQL ตัวเดียวกับที่ Agent ใช้ พร้อมตัวแปร @today — ก๊อปไปวางใน SSMS ได้ทันที (หัว DECLARE เป็นข้อความพิมพ์ ไม่ได้ส่งไป MSSQL) */
 export function sqlForSsms(today = bangkokDate()) {
-  return `DECLARE @today varchar(10) = '${today}';\n${assertReadOnlySql(PROMOTION_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_SKIPPED_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_CONDITION_SQL).trim()}\n`;
+  return `DECLARE @today varchar(10) = '${today}';\n${assertReadOnlySql(PROMOTION_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_SKIPPED_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_CONDITION_SQL).trim()}\n\n${assertReadOnlySql(PROMOTION_FREE_ITEMS_SQL).trim()}\n`;
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -718,8 +805,8 @@ export async function main(argv = process.argv.slice(2)) {
     const syncOnce = async ({ requestId = '0', day = null } = {}) => {
       try {
         const started = Date.now();
-        const { items, skipped: skippedInSql, conditions, conditionsDenied } = await source.fetch(bangkokDate());
-        const built = buildPromotionRows(items, conditions);
+        const { items, skipped: skippedInSql, conditions, conditionsDenied, freeItems } = await source.fetch(bangkokDate());
+        const built = buildPromotionRows(items, conditions, freeItems);
         const skipped = skippedAfterShownGifts(skippedInSql, built.shownGifts, built.infoOnly); // โปรแถมที่ขึ้นหน้าเว็บ (การ์ดข้อมูล 11/1/1 · 11/2/1 หรือข้อยกเว้นใน SHOWN_GIFT_COMBOS) ไม่ใช่โปรที่ข้ามแล้ว
         if (dryRun) {
           console.log(describeDryRun({ ...built, skipped, conditionsDenied }, promotionHash(built.rows, skipped))); // built มี samples ติดมาด้วย
@@ -727,7 +814,7 @@ export async function main(argv = process.argv.slice(2)) {
           const { changed } = await pushPromotionSnapshot(client, built.rows, skipped, requestId);
           log(`${day ? `08:05 ${day}` : requestId !== '0' ? `Admin request ${requestId}` : '--once'} — ${changed ? 'Snapshot compared/applied' : 'Unchanged; no rows sent'}: ${built.rows.length} rows (${built.stats.priced} with promo price), ${skipped} promotions skipped (${((Date.now() - started) / 1000).toFixed(2)}s)`);
           if (built.shownGifts.length) log(`Gift promotions shown (value-based, user-approved exception): ${built.shownGifts.map(gift => `${gift.name} [${gift.combo}] x = ${gift.amount} (${gift.rows} rows, ${gift.priced} with promo price)`).join(' · ')}`);
-          if (built.infoOnly.length) log(`Info-only promotions (cards shown, labels not printable — combo ${INFO_ONLY_PROMOTION_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ')}; rows sent without promo price/text): ${built.infoOnly.map(promo => `${promo.name} [${promo.combo}] (${promo.rows} rows)`).join(' · ')}`);
+          if (built.infoOnly.length) log(`Info-only promotions (cards shown, labels not printable — combo ${INFO_ONLY_PROMOTION_COMBOS.map(combo => `${combo.wizard}/${combo.condition}/${combo.discount}`).join(' · ')}; rows sent without promo price/text): ${built.infoOnly.map(promo => `${promo.name} [${promo.combo}] (${promo.rows} rows${promo.freeItems?.length ? `, ${promo.freeItems.length} free items` : ''})`).join(' · ')}`);
           if (built.gifts.length) log(`Gift promotions not shown as labels (promotions with free items):${built.gifts.map(gift => `${gift.name} (${gift.rows} rows)`).join(' · ')}`);
           if (conditionsDenied) log(`⚠️ PROCONDITIONVALUE: ยังไม่มีสิทธิ์ SELECT — ข้ามจำนวนที่เงื่อนไขกำหนด (บรรทัดเงื่อนไขที่มีจำนวนเงินไม่ขึ้น${SHOWN_GIFT_COMBOS.length ? ' และโปรแถมที่ขึ้นเพราะอ่านจำนวนเงินได้ยังถูกตัด' : ''}) · รัน GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly; ตาม docs/mssql-readonly-grants.md`);
           if (built.stats.merged) log(`Merged ${built.stats.merged} duplicate (promotion, item, unit) rows`);
