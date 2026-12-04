@@ -49,6 +49,7 @@ npm run preview   # Preview production build
 npm run test:edit-price # สูตรเปรียบเทียบ/ส่งออกและปุ่มนำทาง Edit Price
 npm run test:price-agent # Price Agent, cache และ SQL/RLS/คิวงานใน PostgreSQL จำลอง
 npm run test:promotion # Promotion: SQL/RLS บน PGlite, Agent, ตรรกะหน้า/โหลดรายการ/ป้าย (ไม่เชื่อม MSSQL/Supabase จริง)
+npm run test:customer-agent # Customer History Agent, SQLite R06.158 และ SQL/RLS บน PGlite
 npx vercel --prod # Deploy to Vercel (ปกติไม่ต้องรัน — ดูด้านล่าง)
 ```
 
@@ -128,12 +129,16 @@ React app with nine page IDs and eight navigation buttons per profile (the eight
 - `วิธีติดตั้ง-task-scheduler.md` — คู่มือตั้งค่า Task Scheduler แบบ step-by-step
 
 **Key files — ประวัติลูกค้า (Customer History):**
-- `CustomerHistoryPage.tsx` — customer history page: search by name/phone/product, table display
-- `upload-customer-history.mjs` — Node.js script: reads CSV → uploads to Supabase `customer_history` table
-- `run-upload-customer-history.bat` — batch wrapper สำหรับ Task Scheduler: แสดง progress บนหน้าจอ ปิดอัตโนมัติเมื่อเสร็จ
+- `CustomerHistoryPage.tsx` — customer history page: search by name/phone/product, table display, auto-refresh active search when `dataVersion` advances
+- `useCustomerSync.ts` — ขอซิงค์แบบ on-demand ตอนเปิดหน้า/รีเฟรช/กลับมาแท็บ (> 2 นาที); ฟัง Realtime `customer_history_sync` แล้วเพิ่ม `dataVersion` เมื่อ `last_success_at` เปลี่ยน
+- `customer-agent.mjs` + `run-customer-agent.bat` (CRLF, แยก Task อิสระจาก Promotion) + `วิธีติดตั้ง-agent-ลูกค้า.md` — SELECT-only ProMaxx (R06.158) แบบ incremental on-demand; `--dry-run` / `--once` / `--print-sql` / `--help`
+- `customer-history-sync-setup.sql` — ตารางสถานะแถวเดียว `customer_history_sync` + RPC ขอ/อัปเดตแบบ incremental + realtime เฉพาะ `customer_history_sync`
+- `customer-agent.test.mjs` / `customer-sync-setup.test.mjs` — SQLite R06.158, incremental parity, CRLF wrapper และ PostgreSQL จำลองบน PGlite (`npm run test:customer-agent`)
+- `upload-customer-history.mjs` — CSV uploader รุ่นเดิม (ทางสำรอง/manual): reads CSV → uploads to Supabase `customer_history` table (ให้หยุด Task เดิมเมื่อเปลี่ยนมาใช้ Agent)
+- `run-upload-customer-history.bat` — batch wrapper สำหรับ Task Scheduler รุ่น CSV เดิม
 - `customer-history-setup.sql` — SQL สำหรับสร้างตาราง `customer_history` ใน Supabase
 - `customer-history-incremental-migration.sql` — migration ตารางเดิม: เพิ่ม/backfill `dedupe_key`, ยุบแถวซ้ำ และสร้าง unique index โดยไม่ drop table
-- `customer-history-sync-status.sql` — สร้างตารางเก็บสถิติการรัน uploader (ไม่ได้ใช้เป็นแหล่งเวลาของ badge)
+- `customer-history-sync-status.sql` — สร้างตารางเก็บสถิติการรัน uploader CSV รุ่นเดิม
 - `upload-customer-history.test.mjs` — unit tests สำหรับ parse วันที่, normalize, dedupe, incremental classification และ sync payload
 - `deduplicate-customer.mjs` — script กรองแถวซ้ำระหว่าง 2 ไฟล์ CSV
 - `วิธีใช้-deduplicate-customer.md` — คู่มือ deduplicate + delete/truncate + อัพเดทลูกค้าใหม่
@@ -253,7 +258,8 @@ React app with nine page IDs and eight navigation buttons per profile (the eight
 | `price_change_seen` (profile_id pk, last_seen_at, last_batch_at) | public read + write | watermark "อ่านถึงไหน" รายโปรไฟล์ — 6 แถว ไม่ fan-out · แจ้งเตือนราคา publish ตารางนี้ ส่วนการรีเฟรชสินค้า publish `price_sync`; ไม่ publish `price_change_log` |
 | `stock` (id, branch, sku, name, qty, unit, price, uploaded_at) | read-only (ไม่มี public write) | อัปโหลดผ่าน `upload-stock.mjs` + service_role key เท่านั้น ไม่มีเว็บ UI |
 | `outbound_requests` (branch, sku, barcode, name, unit, qty, requested/requested_at, approved/approved_at, out_of_stock, request_date, document_no, location, entered_at) | public read + write | สาขา/คลังสินค้า/จัดซื้อใช้ร่วมกัน (ดูหัวข้อ "Quick Outbound" ด้านล่าง) — `stock_qty` **ไม่เก็บในตาราง** ดึงสดจาก `stock` แบบเดียวกับ BackOrder |
-| `customer_history` (id, purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key, uploaded_at) | read-only (ไม่มี public write) | มี PII (เบอร์โทร/ชื่อลูกค้า) · upload เป็น incremental ผ่าน `upload-customer-history.mjs` |
+| `customer_history` (id, purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key, uploaded_at) | read-only (ไม่มี public write) | มี PII (เบอร์โทร/ชื่อลูกค้า) · ซิงค์แบบ incremental ผ่าน `customer-agent.mjs` (on-demand จาก R06.158) หรือ `upload-customer-history.mjs` · ไม่ publish Realtime |
+| `customer_history_sync` (id=1: sync_version, refresh_requested_at, last_success_at, last_checked_at, data_hash, latest_purchase_date, last_error, last_error_at, row_count) | **anon read-only** | ตัวกลางเว็บ↔Customer Agent · เว็บขอซิงค์ผ่าน `request_customer_history_refresh(p_auto)` (anon, throttle 10 วิ / กลับมาที่แท็บ 2 นาที) · Agent-only RPC: `mark_customer_history_unchanged` / `sync_customer_history_batch` / `complete_customer_history_sync` / `report_customer_history_sync_error` · publish Realtime **ตารางนี้ตารางเดียว** |
 | `pending_transfers` (sys_tran_no pk, doc_no, doc_date, from_branch, to_branch, item_count, items jsonb, synced_at) | **anon read-only** | snapshot ใบโอนค้างส่ง — เขียนผ่าน RPC `replace_pending_transfers(p_rows, p_hash)` (**service_role เท่านั้น**, 1 transaction) จาก Agent **เฉพาะตอนข้อมูลเปลี่ยน** · ไม่ publish realtime |
 | `pending_docs_sync` (1 แถว `id=1`: refresh_requested_at, last_success_at, last_checked_at, data_hash, last_error, last_error_at, row_count) | **anon read-only** | ตัวกลางเว็บ↔Agent · เว็บขอข้อมูลสดผ่าน RPC `request_pending_docs_refresh(p_auto)` (anon, throttle คนสั่ง 10 วิ / กลับมาที่แท็บ 2 นาที — **ทางเดียวที่ทำให้ Agent ถาม MSSQL**) · ตรวจแล้วเหมือนเดิม Agent เรียก `mark_pending_docs_unchanged(p_hash)` (service_role) แทนการส่งทั้งชุด · publish realtime **ตารางนี้ตารางเดียว** |
 | `promotion_sync` (id=1: data_hash, data_version, row_count, promo_count, skipped_promotions, last_success_at, last_checked_at, last_error, request_id/completed_request_id, last_scheduled_date) | **anon read-only** | เว็บเข้าคิวผ่าน `request_promotion_refresh()` เท่านั้น (ค้าง 1 คำขอ, throttle 10 วิ) · Agent-only RPC: `sync_promotion_items`/`mark_promotion_unchanged`/`complete_promotion_refresh`/`claim_promotion_scheduled_run` · publish Realtime |
@@ -272,7 +278,8 @@ query builder ของ supabase-js เป็น **thenable ไม่ใช่ P
 
 ## Customer History — Search Behavior
 
-- Debounce 200ms · ค้นหาแบบ search-first (ไม่โหลดตอน mount)
+- Debounce 200ms (0ms เมื่อรีเฟรชผลเดิมจาก `sync.dataVersion` หรือกดค้นหา/Enter) · ค้นหาแบบ search-first (ไม่โหลดตอน mount)
+- `useCustomerSync` ขอซิงค์แบบ on-demand ตอนเปิดหน้า / กลับมาที่แท็บ (> 2 นาที) / กดปุ่มดึงข้อมูลล่าสุด และเมื่อ `last_success_at` เปลี่ยนจะเพิ่ม `dataVersion` → หน้าเว็บรีเฟรชผลค้นหาที่เปิดอยู่อัตโนมัติโดยคงแถวเดิมไว้ระหว่างโหลด (มี race guard `searchSeqRef`)
 - 2 คำขึ้นไป → `first_name ILIKE %คำแรก%` **AND** `last_name ILIKE %คำที่สอง%`
 - คำเดียว → `.or(first_name / last_name / phone ILIKE %q%)`
 - เรียง `purchase_date` จากใหม่ไปเก่า · ดึงดิบสูงสุด `ROW_LIMIT = 1000` แถว

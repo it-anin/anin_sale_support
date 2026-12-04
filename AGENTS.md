@@ -19,7 +19,7 @@
 | SQL ของ Agent ตัวใดก็ตาม / สิทธิ์บัญชี `web_readonly` | [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md) |
 | หน้า Label (ฉลากยา, schema `label`, แปลภาษา) | `druglabel/CLAUDE.md` (โหลดอัตโนมัติในโฟลเดอร์นั้น) · `ExSupabase.md` · `AITranslate.md` |
 | หน้าล็อกอินแยกแผนก | [`docs/department-login.md`](docs/department-login.md) |
-| ติดตั้ง/อัปเดต Agent ที่ร้าน | [`วิธีติดตั้ง-agent-ราคา.md`](วิธีติดตั้ง-agent-ราคา.md) · [`วิธีติดตั้ง-agent-สต๊อค.md`](วิธีติดตั้ง-agent-สต๊อค.md) · [`วิธีติดตั้ง-agent-เอกสารค้าง.md`](วิธีติดตั้ง-agent-เอกสารค้าง.md) |
+| ติดตั้ง/อัปเดต Agent ที่ร้าน | [`วิธีติดตั้ง-agent-ราคา.md`](วิธีติดตั้ง-agent-ราคา.md) · [`วิธีติดตั้ง-agent-สต๊อค.md`](วิธีติดตั้ง-agent-สต๊อค.md) · [`วิธีติดตั้ง-agent-เอกสารค้าง.md`](วิธีติดตั้ง-agent-เอกสารค้าง.md) · [`วิธีติดตั้ง-agent-ลูกค้า.md`](วิธีติดตั้ง-agent-ลูกค้า.md) |
 | CSV uploader รุ่นเดิม | [`โครงสร้าง-upload-csv-supabase.md`](โครงสร้าง-upload-csv-supabase.md) · [`วิธีติดตั้ง-task-scheduler.md`](วิธีติดตั้ง-task-scheduler.md) (รุ่น Stock CSV — ตอนนี้ Stock ใช้ Agent) · [`วิธีใช้-deduplicate-customer.md`](วิธีใช้-deduplicate-customer.md) (legacy) |
 
 > **กฎประหยัด token เมื่ออ่านเอกสารขนาดใหญ่** (ฉบับเต็มที่ [`.agent/rules/promotion-token-guard.md`](.agent/rules/promotion-token-guard.md)): **ห้ามอ่านทั้งไฟล์** สำหรับ `docs/promotion.md`, `docs/salesupport.md`, `CLAUDE.md`, `AGENTS.md` (เมื่อเปิดอ่านส่วนเพิ่มเอง) และไฟล์ Markdown อื่นใน `docs/` หรือราก repo ที่ใหญ่กว่า ~50 KB หรือ ~300 บรรทัด — ให้ไล่หัวข้อ (`rg -n '^#' <ไฟล์>`) และค้นคำสำคัญก่อน แล้วอ่านเฉพาะช่วงบรรทัดแคบ ๆ (~15–30 บรรทัดต่อจุด) ไม่เปิดอ่านหลายบล็อกใหญ่พร้อมกัน และสรุปอ้างอิงหัวข้อ/ช่วงบรรทัดแทนการคัดลอกก้อนใหญ่
@@ -48,7 +48,7 @@
 | `druglabel` | Label | `druglabel/DrugLabelPage.tsx` | ฉลากยา 95×65 มม. 6 ภาษา · schema `label` · Edge Function `translate-medicine` |
 | `editprice` | Edit Price | `editprice/EditPricePage.tsx` | เฉพาะ `PURCHASING` (แทนช่อง Label) · ประมวลผลไฟล์ R05.105 ในเครื่อง |
 | `stockcheck` | Stock | `StockCheckPage.tsx` + `useStockSync.ts` | `stock` จาก Stock Agent (ซิงค์ตามคำขอ) |
-| `customerhistory` | Customer | `CustomerHistoryPage.tsx` | `customer_history` (มี PII) จาก CSV uploader |
+| `customerhistory` | Customer | `CustomerHistoryPage.tsx` + `useCustomerSync.ts` | `customer_history` จาก Customer Agent (ซิงค์ตามคำขอ · fallback CSV uploader) |
 | `outbound` | Outbound | `OutboundPage.tsx` | `outbound_requests` + Realtime · สาขา/คลัง/จัดซื้อสิทธิ์ต่างกัน |
 | `salesupport` | Support | `SaleSupportPage.tsx` (~350 KB ไฟล์ใหญ่สุด) | Order / BackOrder / Request Item / New Product / Ticket / Products · อัปโหลด Product Master (จัดซื้อ) |
 | `pendingdocs` | Pending | `PendingDocsPage.tsx` | `pending_transfers` จาก Pending Agent (ใบโอนที่สาขายังไม่กด "ส่ง") |
@@ -82,14 +82,14 @@
 - **แอปและสิทธิ์:** `index.html`, `main.tsx`, `App.tsx` (หน้า Price + ตัวสลับหน้า), `App.css` (สไตล์ร่วมทุกหน้า รวม `@media print`), `supabase.ts` (client เดียวของเว็บ ใช้ anon key), `auth.ts`, `LoginPage.tsx/.css`, `departmentLogin.ts`, `pageAccess.tsx` (`PageId`, `PAGE_NAV`, `DEFAULT_VISIBILITY`, `PageNavRow`, `EXTERNAL_LINKS` ปุ่มลิงก์ฟอร์มบน Hero), `AnimatedLogo.tsx`
 - **หน้าอื่น:** `druglabel/` (+ `CLAUDE.md` ของตัวเอง) · `editprice/` (`EditPricePage.tsx/.css`, `engine.ts`, `productMaster.ts` + เทส) · `StockCheckPage.tsx` · `CustomerHistoryPage.tsx` · `OutboundPage.tsx` · `SaleSupportPage.tsx` + `masterColumns.ts`, `MasterUploadNotice.tsx`, `MasterRejectNotice.tsx`, `MasterUploadProgress.tsx` · `PendingDocsPage.tsx` · `PromotionPage.tsx/.css`, `PromotionCards.tsx`
 - **ตรรกะที่แยกออกจาก React (ทดสอบด้วย `node --test`):** Price — `priceCache.ts`, `priceSyncHealth.ts`, `priceChangePrint.ts`, `r05106.ts` (parser R05.106 ของอัปโหลดด่วน) · Promotion — `promotionRows.ts`, `promotionData.ts`, `promotionLabel.ts`, `promotionPrint.ts`, `promotionCardAnim.ts` · Edit Price — `editprice/engine.ts` · SaleSupport — `masterColumns.ts`
-- **Hook ซิงค์สถานะ:** `usePriceSync.ts` และ `usePromotionSync.ts` mount ที่ `App.tsx` เหนือด่านล็อกอิน (คงอยู่ข้ามการสลับหน้า) · `useStockSync.ts` อยู่ในหน้า Stock
-- **Agent บนเครื่องร้าน (Node ESM, SELECT-only):** `price-agent.mjs`, `stock-agent.mjs`, `pending-docs-agent.mjs`, `promotion-agent.mjs`, `mssql-readonly.mjs` (ค่าเชื่อมต่อ + ด่าน `assertReadOnlySql` ร่วม), `promaxx-agents.mjs` (supervisor เปิด Pending + Stock), `repair-promaxx-agents.mjs`, `run-*.bat`
-- **CSV uploader รุ่นเดิม:** `upload-customer-history.mjs` (ยังเป็นทางหลักของ `customer_history`), `upload-stock.mjs` (ปฏิเสธเขียนเมื่อพบ `stock_sync`), `deduplicate-customer.mjs` (legacy), `run-upload-*.bat`
-- **SQL ตั้งต้น (รันใน Supabase SQL Editor ไม่ใช่ SSMS):** `price-agent-setup.sql`, `stock-sync-setup.sql`, `pending-docs-setup.sql`, `promotion-setup.sql`, `price-change-setup.sql`, `page-settings-setup.sql`, `product-category-setup.sql`, `salesupport-setup.sql`, `outbound-setup.sql`, `stock-setup.sql`, `customer-history-*.sql`, `supabase-setup.sql` (schema `label`) · `supabase/migrations/` (SaleSupport/BackOrder/ราคาเปลี่ยน/Product Master — ตัวล่าสุด `202610120002`) · `supabase/functions/translate-medicine/`
+- **Hook ซิงค์สถานะ:** `usePriceSync.ts` และ `usePromotionSync.ts` mount ที่ `App.tsx` เหนือด่านล็อกอิน (คงอยู่ข้ามการสลับหน้า) · `useStockSync.ts` อยู่ในหน้า Stock · `useCustomerSync.ts` อยู่ในหน้า Customer
+- **Agent บนเครื่องร้าน (Node ESM, SELECT-only):** `price-agent.mjs`, `stock-agent.mjs`, `pending-docs-agent.mjs`, `promotion-agent.mjs`, `customer-agent.mjs`, `mssql-readonly.mjs` (ค่าเชื่อมต่อ + ด่าน `assertReadOnlySql` ร่วม), `promaxx-agents.mjs` (supervisor เปิด Pending + Stock), `repair-promaxx-agents.mjs`, `run-*.bat`
+- **CSV uploader รุ่นเดิม:** `upload-customer-history.mjs` (ทางสำรอง/manual ของ `customer_history` — แทนที่ประจำวันด้วย `customer-agent.mjs`), `upload-stock.mjs` (ปฏิเสธเขียนเมื่อพบ `stock_sync`), `deduplicate-customer.mjs` (legacy), `run-upload-*.bat`
+- **SQL ตั้งต้น (รันใน Supabase SQL Editor ไม่ใช่ SSMS):** `price-agent-setup.sql`, `stock-sync-setup.sql`, `pending-docs-setup.sql`, `promotion-setup.sql`, `price-change-setup.sql`, `page-settings-setup.sql`, `product-category-setup.sql`, `salesupport-setup.sql`, `outbound-setup.sql`, `stock-setup.sql`, `customer-history-*.sql` (`customer-history-sync-setup.sql` สำหรับ Agent), `supabase-setup.sql` (schema `label`) · `supabase/migrations/` (SaleSupport/BackOrder/ราคาเปลี่ยน/Product Master — ตัวล่าสุด `202610120002`) · `supabase/functions/translate-medicine/`
 - **เครื่องมือข้อมูลฉลากยา (ใช้เฉพาะนำเข้า/กู้ข้อมูล):** `label-backup.mjs`, `label-rollback-import.mjs`, `label-restore-th.mjs`, `label-scripts-common.mjs`, `import-labels.mjs`, `scripts/import-xlsx.mjs` (ดู `druglabel/CLAUDE.md`)
 - **ไม่ใช่โค้ดที่ใช้งาน:** `public/*-designs.html` (แกลเลอรีเลือกดีไซน์ ไม่ถูก import) · `App.backup.20260507_110405.*` (ยัง import `papaparse` ที่ถอดแล้ว) · `design-template.css`, `animation-preview.html`, `sample-products.csv`, `product_label.xlsx`
 
-### 1.5 ทางเดินข้อมูล ProMaxx → Supabase → เว็บ (Agent 4 ตัว)
+### 1.5 ทางเดินข้อมูล ProMaxx → Supabase → เว็บ (Agent 5 ตัว)
 
 `ProMaxx MSSQL ──(SELECT เท่านั้น · บัญชี web_readonly)──► Agent ที่ร้าน ──RPC (service_role)──► Supabase ──► เว็บ`
 
@@ -99,13 +99,14 @@
 | Stock | `stock-agent.mjs` · ผ่าน `run-pending-docs-agent.bat` → `promaxx-agents.mjs` | **เฉพาะมีคำขอ**: เปิดหน้า / 🔄 / กลับมาที่แท็บที่ข้อมูลเก่ากว่า 2 นาที | คิวทุก 30 วิ | `request_stock_refresh(p_auto)` | `stock-sync-setup.sql` |
 | Pending | `pending-docs-agent.mjs` · `run-pending-docs-agent.bat` | **เฉพาะมีคำขอ** (เหมือน Stock) | คิวทุก 30 วิ | `request_pending_docs_refresh(p_auto)` | `pending-docs-setup.sql` |
 | Promotion | `promotion-agent.mjs` · `run-promotion-agent.bat` | **08:05 น. ไทยวันละครั้ง** หรือ Admin กด "อัปเดตข้อมูลโปรโมชั่น" | นาฬิกาทุก 1 วิ · คิวทุก 30 วิ | `request_promotion_refresh()` | `promotion-setup.sql` |
+| Customer | `customer-agent.mjs` · `run-customer-agent.bat` | **เฉพาะมีคำขอ** (เหมือน Stock/Pending — incremental จาก `latest_purchase_date`) | คิวทุก 30 วิ | `request_customer_history_refresh(p_auto)` | `customer-history-sync-setup.sql` |
 
-- ไม่มีรอบ SELECT ถี่ — **Price/Promotion** อ่านเฉพาะรอบรายวันกับคำขอ Admin: เปิดหน้า สลับหน้า โฟกัสแท็บ หรือรีสตาร์ท Agent ไม่ทำให้ SELECT เอง (เว้นแต่มีคำขอ Admin ค้าง) · **Stock/Pending** อ่านเฉพาะเมื่อมีคำขอจากหน้าเว็บ (เปิดหน้า / 🔄 / กลับมาที่แท็บ) — ไม่มีใครเปิดหน้า = 0 query · timer ที่เหลือดูแค่นาฬิกา/คิว/แถวสถานะใน Supabase **อย่าแปลงเป็นการถาม ProMaxx**
+- ไม่มีรอบ SELECT ถี่ — **Price/Promotion** อ่านเฉพาะรอบรายวันกับคำขอ Admin: เปิดหน้า สลับหน้า โฟกัสแท็บ หรือรีสตาร์ท Agent ไม่ทำให้ SELECT เอง (เว้นแต่มีคำขอ Admin ค้าง) · **Stock/Pending/Customer** อ่านเฉพาะเมื่อมีคำขอจากหน้าเว็บ (เปิดหน้า / 🔄 / กลับมาที่แท็บ) — ไม่มีใครเปิดหน้า = 0 query · timer ที่เหลือดูแค่นาฬิกา/คิว/แถวสถานะใน Supabase **อย่าแปลงเป็นการถาม ProMaxx**
 - ⚠️ **รอบรายวันตรงนาทีเดียวเท่านั้น และไม่ชดเชยรอบที่พลาด:** `scheduledPriceDate()` ให้วันที่เฉพาะนาที 08:00 ไทย (`scheduledPromotionDate()` = นาที 08:05) — Agent ที่ไม่ได้ทำงานตอนนั้น (เครื่องดับ/รีสตาร์ทพอดี/เปิดหลังเวลา) ข้ามรอบของวันนั้นเลย ไม่มี catch-up เมื่อเปิดทีหลัง · ทางแก้คือรอรอบวันถัดไปหรือให้ Admin กดขอ · แบนเนอร์ "ตรวจราคาล้มเหลว" ของ Price (ไม่ได้ตรวจเกิน 25 ชม. หรือรอบล่าสุดล้ม) จะขึ้นในกรณีนี้ด้วย · มีเทสตรึงพฤติกรรมนี้ไว้ (`price-agent.test.mjs`, `promotion-agent.test.mjs`) — จะเพิ่ม catch-up = เปลี่ยนกฎ "อ่านเฉพาะรอบรายวันหรือคำขอ Admin" ต้องถามผู้ใช้ก่อน
-- `request_*_refresh` เป็น RPC เดียวที่เว็บใช้ปลุก Agent (anon เรียกได้ throttle 10 วินาที; Stock/Pending ที่เรียกอัตโนมัติด้วย `p_auto` ต้องข้อมูลเก่ากว่า 2 นาที) ส่วนตัวเขียนข้อมูล/claim/completion เป็น `service_role` เท่านั้น
-- Hash เหมือนเดิม → ส่งเฉพาะ hash/สถานะ (ขยับ `last_checked_at`) · เปลี่ยน → ส่ง snapshot เต็มเข้า RPC แต่ DB เขียนเฉพาะแถวที่เปลี่ยนใน transaction เดียว · Realtime publish เฉพาะตารางสถานะแถวเดียว (`price_sync`, `stock_sync`, `pending_docs_sync`, `promotion_sync`) ไม่ publish ตารางสินค้า
-- Stock + Pending รันใน Task Scheduler ตัวเดียวผ่าน `promaxx-agents.mjs` (แต่ละตัวล้มแล้วเปิดใหม่เองใน 10 วินาที) — **ห้ามตั้ง Task `run-stock-agent.bat` ซ้อนกับ Task รวม** · Price/Promotion มี launcher แยก
-- บัญชี `web_readonly` ใช้ร่วม 4 Agent รวม **19 ตาราง** (Pending 7 · Stock 10 · Price 5 · Promotion 9) ดู `docs/mssql-readonly-grants.md`
+- `request_*_refresh` เป็น RPC เดียวที่เว็บใช้ปลุก Agent (anon เรียกได้ throttle 10 วินาที; Stock/Pending/Customer ที่เรียกอัตโนมัติด้วย `p_auto` ต้องข้อมูลเก่ากว่า 2 นาที) ส่วนตัวเขียนข้อมูล/claim/completion เป็น `service_role` เท่านั้น
+- Hash เหมือนเดิม → ส่งเฉพาะ hash/สถานะ (ขยับ `last_checked_at`) · เปลี่ยน → ส่ง snapshot/batch เข้า RPC แต่ DB เขียนเฉพาะแถวที่เปลี่ยน/ใหม่กว่าใน transaction เดียว · Realtime publish เฉพาะตารางสถานะแถวเดียว (`price_sync`, `stock_sync`, `pending_docs_sync`, `promotion_sync`, `customer_history_sync`) ไม่ publish ตารางข้อมูล
+- Stock + Pending รันใน Task Scheduler ตัวเดียวผ่าน `promaxx-agents.mjs` (แต่ละตัวล้มแล้วเปิดใหม่เองใน 10 วินาที) — **ห้ามตั้ง Task `run-stock-agent.bat` ซ้อนกับ Task รวม** · Price, Promotion และ Customer แต่ละตัวมี `.bat` และ Task Scheduler แยกของตัวเอง
+- บัญชี `web_readonly` ใช้ร่วม 5 Agent รวม **20 ตาราง** (Pending 7 · Stock 10 · Price 5 · Promotion 9 · Customer 5) ดู `docs/mssql-readonly-grants.md`
 
 ### 1.6 ตาราง Supabase หลัก (เต็ม: `docs/database.md`, `docs/salesupport.md`, `CLAUDE.md` หัวข้อ Database)
 
@@ -115,7 +116,7 @@
 | สต๊อค | `stock`, `stock_sync` | Stock Agent (`replace_stock_snapshot`) · `stock` ไม่มี public write |
 | เอกสารค้าง | `pending_transfers`, `pending_docs_sync` | Pending Agent (`replace_pending_transfers`) · anon อ่านอย่างเดียว |
 | โปรโมชั่น | `promotion_items`, `promotion_sync`, `promotion_seen` + view `v_promotion_items` | Promotion Agent · เว็บเขียน `promotion_seen` ผ่าน `mark_promotions_seen` เท่านั้น · ไม่เก็บราคาปกติ (view join `products`) |
-| ลูกค้า | `customer_history` | `upload-customer-history.mjs` (service key) · มี PII · เว็บอ่านอย่างเดียว |
+| ลูกค้า | `customer_history`, `customer_history_sync` | Customer Agent (`sync_customer_history_batch` + `complete_customer_history_sync`) หรือ CSV uploader (service key) · มี PII · เว็บอ่านอย่างเดียว |
 | เบิกด่วน | `outbound_requests` | เว็บ (สาขา/คลัง) · Realtime + polling 30 วินาที |
 | ซัพพอร์ต | `ss_orders`, `ss_backorders`, `ss_request_items`, `ss_new_products`, `ss_tickets`, `ss_suppliers`, `product_master`, `ss_branch_notifications`, `ss_branch_notification_events` | เว็บ (anon `for all`) · แจ้งเตือนสองทางผ่าน RPC · `salesupport-setup.sql` + `supabase/migrations/` |
 | ตั้งค่า | `app_page_settings` | SQL ด้วยมือเท่านั้น (ไม่มี UI แล้ว) · `editprice` และ `promotion` ไม่มีแถว |
@@ -125,25 +126,25 @@
 
 ### 2.1 คำสั่งและเทส
 
-| คำสั่ง | ครอบคลุม | จำนวนเทส (2026-12-03) |
+| คำสั่ง | ครอบคลุม | จำนวนเทส (2026-12-04) |
 | --- | --- | --- |
 | `npm ci` (หรือ `npm install`) | ติดตั้ง dependencies — **ต้องทำก่อนเทส** เพราะบางชุดใช้ PGlite/esbuild | — |
 | `npm run dev` · `npm run build` · `npm run preview` | dev server `:5200` · `tsc && vite build` → `dist/` · ดู build | build ผ่าน |
 | `npm run test:edit-price` | สูตร/ส่งออก/ปุ่มนำทาง/Product Master ของ Edit Price | 33 |
 | `npm run test:price-agent` | Price Agent, `priceCache`, `priceSyncHealth`, SQL/RLS/คิวบน PGlite | 42 |
-| `npm run test:promotion` | Promotion: SQL/RLS บน PGlite, Agent, ตรรกะหน้า/โหลดรายการ/ป้าย, สัญญาไฟล์หน้า | 132 |
+| `npm run test:promotion` | Promotion: SQL/RLS บน PGlite, Agent, ตรรกะหน้า/โหลดรายการ/ป้าย, สัญญาไฟล์หน้า | 145 |
 | `npm run test:pending-docs` | Pending Agent | 35 |
 | `npm run test:stock-agent` · `npm run test:stock-sync` | Stock Agent · SQL/RPC ของ Stock บน PGlite | 13 · 3 |
 | `npm run test:promaxx-agents` · `npm run test:repair-agents` | supervisor Pending+Stock · สคริปต์ซ่อม Task | 2 · 6 |
 | `npm run test:master-columns` | หัวคอลัมน์ Product Master | 33 |
 | `npm run test:price-change-print` | พิมพ์ป้ายทั้ง batch ราคาเปลี่ยน | 8 |
 | `npm run test:department-login` · `npm run test:hero-links` | หน้าล็อกอินแยกแผนก · ปุ่มลิงก์ฟอร์ม + ปุ่มนำทาง 8 ช่อง | 6 · 5 |
-| `npm run test:customer-upload` | `upload-customer-history.mjs` | 8 |
+| `npm run test:customer-upload` · `npm run test:customer-agent` | `upload-customer-history.mjs` · Customer Agent + SQL/RPC บน PGlite | 8 · 20 |
 
-รวม 13 ชุด = **326 ข้อ** (เท่ากับ `node --test *.test.mjs editprice/*.test.mjs`) — ถ้าจำนวนลดลงแปลว่าเทสหาย ให้ตรวจก่อนสรุปว่า "ผ่าน" · Agent ทุกตัวมี `--dry-run` (อ่าน MSSQL อย่างเดียว) `--once` (ซิงค์ทันทีนอกตารางเวลา) `--print-sql` (ไม่ต่อ DB) และ Price/Promotion มี `--help`
+รวม `node --test *.test.mjs editprice/*.test.mjs` = **366 ข้อ** + `npm run test:repair-agents` = **6 ข้อ** (14 สคริปต์เทส + สคริปต์ซ่อม Task) — ถ้าจำนวนลดลงแปลว่าเทสหาย ให้ตรวจก่อนสรุปว่า "ผ่าน" · Agent ทุกตัวมี `--dry-run` (อ่าน MSSQL อย่างเดียว) `--once` (ซิงค์ทันทีนอกตารางเวลา) `--print-sql` (ไม่ต่อ DB) และ Price/Promotion/Customer มี `--help`
 
 **แก้อะไรให้รันอะไรเพิ่ม:**
-- helper ร่วมของ Agent (`mssql-readonly.mjs`) → รันชุด Price + Pending + Stock + Promotion ทั้งหมด
+- helper ร่วมของ Agent (`mssql-readonly.mjs`) → รันชุด Price + Pending + Stock + Promotion + Customer ทั้งหมด
 - ปุ่ม/สิทธิ์/การนำทาง (`pageAccess.tsx`, ส่วนสิทธิ์ใน `App.tsx`) → `test:hero-links` + `test:edit-price` แล้วตรวจทั้ง 6 รหัสและกรณี logout/login ขณะอยู่หน้า Edit Price (รหัสอื่นต้องไม่เห็นหรือ mount หน้านี้)
 - UI/CSS → `npm run build` + ตรวจในเบราว์เซอร์ด้วยข้อมูลจำลอง **ไม่อัปโหลดข้อมูลจริงเข้า Supabase เพื่อทดสอบ**
 - เอกสารอย่างเดียว → ตรวจเนื้อหา ลิงก์ภายใน และ `git diff --check` ไม่ต้องรันเทสแอปซ้ำ
@@ -183,11 +184,11 @@
 | หมวด | กฎ | ตรวจที่ |
 | --- | --- | --- |
 | MSSQL | ProMaxx เป็น POS หลัก — **SELECT อย่างเดียว** ห้ามสร้าง/แก้ view/index/trigger/procedure/ตารางพัก · ห้ามเบราว์เซอร์ต่อ MSSQL · ห้ามเปิดพอร์ต 1433 หรือทำ API ในร้านแล้วเปิด tunnel · ทุก SQL ของ Agent ผ่าน `assertReadOnlySql`: ต้องขึ้นต้นด้วย `SELECT` (CTE ที่ขึ้นต้น `WITH` จึงใช้ไม่ได้) · ห้ามมี `;` · ห้ามมีคำ `INSERT/UPDATE/DELETE/MERGE/DROP/ALTER/CREATE/TRUNCATE/EXEC/EXECUTE/GRANT/REVOKE/DENY/INTO/BACKUP/RESTORE/DBCC/SHUTDOWN/KILL` แม้อยู่ในสตริง (คอมเมนต์ถูกตัดก่อนตรวจ) | `mssql-readonly.mjs` |
-| MSSQL | บัญชี `web_readonly` ใช้ร่วม 4 Agent (19 ตาราง) — แก้ SQL/GRANT ตัวไหนต้องแก้ตารางสิทธิ์และรัน query ตรวจ · ทดสอบสิทธิ์ด้วย `fn_my_permissions` ห้ามลองเขียนจริง | `docs/mssql-readonly-grants.md` |
-| ถามเมื่อไร | ห้ามเพิ่มรอบ SELECT ตามเวลา/focus/สลับหน้า — Price 08:00 + Admin · Promotion 08:05 + Admin · Stock/Pending เฉพาะมีคำขอ | 1.5 |
+| MSSQL | บัญชี `web_readonly` ใช้ร่วม 5 Agent (20 ตาราง) — แก้ SQL/GRANT ตัวไหนต้องแก้ตารางสิทธิ์และรัน query ตรวจ · ทดสอบสิทธิ์ด้วย `fn_my_permissions` ห้ามลองเขียนจริง | `docs/mssql-readonly-grants.md` |
+| ถามเมื่อไร | ห้ามเพิ่มรอบ SELECT ตามเวลา/focus/สลับหน้า — Price 08:00 + Admin · Promotion 08:05 + Admin · Stock/Pending/Customer เฉพาะมีคำขอ | 1.5 |
 | Supabase | คำสั่งที่เปลี่ยนข้อมูลต้อง `await` และเช็ก `error` เสมอ — `void supabase.from(...)...` ไม่เคยส่งคำขอจริง (query builder เป็น thenable ไม่ใช่ Promise) · ห้ามลบแถวใน state ก่อน DB ยืนยัน | `CLAUDE.md` หัวข้อ `void supabase` |
 | Supabase | `products` เขียนทางเดียวคือ `swap_products_from_import()` (เทียบ barcode แก้เฉพาะแถวที่ต่าง) และต้องเรียก `log_price_changes()` ก่อนแก้ในธุรกรรมเดียวกัน — ห้ามรัน swap รุ่นเก่าของบอท CSV ทับ | `price-agent-setup.sql` |
-| Supabase | Realtime publish เฉพาะตารางสถานะ/สรุปแถวเดียว ไม่ publish ตารางที่เขียนทีละหลายร้อยแถว (`price_change_log`, `stock`, `pending_transfers`, `promotion_items`) · `pending_docs_sync.last_error` อ่านได้สาธารณะ — ใส่ข้อความสั้นจาก `publicErrorMessage()` ห้ามข้อความดิบของ driver | `*-setup.sql` |
+| Supabase | Realtime publish เฉพาะตารางสถานะ/สรุปแถวเดียว ไม่ publish ตารางที่เขียนทีละหลายร้อยแถว (`price_change_log`, `stock`, `pending_transfers`, `promotion_items`, `customer_history`) · `pending_docs_sync`/`customer_history_sync` (`last_error`) อ่านได้สาธารณะ — ใส่ข้อความสั้นจาก `publicErrorMessage()` ห้ามข้อความดิบของ driver | `*-setup.sql` |
 | โควต้า | ใช้ Supabase Free เป็นค่าเริ่มต้น ประเมินก่อนเพิ่ม polling/Realtime/query ก้อนใหญ่ ห้ามอัปเกรดแผนหรือซื้อ add-on เอง | หัวข้อ "Supabase Free Plan" |
 | ความลับ | `.env`, log และ ZIP ติดตั้งห้าม commit · ค่าลับของ Agent ห้ามขึ้นต้น `VITE_` (Vite ฝังลง JS สาธารณะ) | `.gitignore` |
 | ป้ายราคา | **FROZEN**: ห้ามแก้ `.lbl-*`, `.label-print`, `.print-only`, `generateBarcode` (CODE128 `width: 3, height: 90` + `barcodeCache` ห้ามเอา cache ออก), `FIXED_THERMAL` โดยผู้ใช้ไม่สั่ง · เปลี่ยนโครงป้ายต้องแก้ 3 จุดพร้อมกัน (Live Preview / Preview modal / `.print-only`) | `App.tsx`, `App.css` |
@@ -196,7 +197,7 @@
 | ค้นหา | ค้นเลข 6 หลักต้อง `.or('sku.eq.x,barcode.eq.x')` (ตรงตัวทั้งสองคอลัมน์) ห้ามกลับเป็น `.eq('sku', …)` อย่างเดียว | `App.tsx` |
 | สิทธิ์/หน้า | Edit Price เปิดเฉพาะ `PURCHASING` (ตรวจซ้ำตอน render) ไม่เพิ่ม row ใน `app_page_settings` ไม่เพิ่ม `onGoEditPrice` · Pending ปิดสำหรับ PURCHASING/SALE_ADMIN · ห้ามเอา `branchNotSupported` ออกจาก `OutboundPage.tsx` (Sale Admin จะส่งใบเบิกในนามสาขา SRC โดยไม่รู้ตัว) | `App.tsx`, `pageAccess.tsx` |
 | โปรไฟล์ | `Profile.branch` ทำ 3 หน้าที่ (ดู 1.3) · CHECK ของ `promotion_seen` ต้องตรงกับ `PROFILES` · เพิ่มรหัส/สาขาใหม่ต้องไล่ทุกจุดที่ใช้ `branch` | `auth.ts` |
-| Windows | `.bat` ที่มี label/goto ต้องเป็น **CRLF** — `.gitattributes` บังคับเฉพาะ `run-pending-docs-agent.bat`, `run-price-agent.bat`, `run-promotion-agent.bat` (`run-stock-agent.bat` เป็น CRLF ใน repo แต่ไม่มีกฎบังคับ) อย่าแปลงเป็น LF | `.gitattributes` |
+| Windows | `.bat` ที่มี label/goto ต้องเป็น **CRLF** — `.gitattributes` บังคับเฉพาะ `run-pending-docs-agent.bat`, `run-price-agent.bat`, `run-promotion-agent.bat`, `run-customer-agent.bat` (`run-stock-agent.bat` เป็น CRLF ใน repo แต่ไม่มีกฎบังคับ) อย่าแปลงเป็น LF | `.gitattributes` |
 | เอกสาร | เอกสารขนาดใหญ่ (`docs/promotion.md`, `docs/salesupport.md`, `CLAUDE.md`, `AGENTS.md` ส่วนที่เปิดอ่านเพิ่ม หรือ Markdown > ~50 KB / ~300 บรรทัด) **ห้ามอ่านทั้งไฟล์** — ไล่หัวข้อ (`rg -n '^#'`) + ค้นคำสำคัญแล้วอ่านเฉพาะช่วง ~15–30 บรรทัด และไม่เปิดอ่านหลายบล็อกใหญ่พร้อมกัน | [`.agent/rules/promotion-token-guard.md`](.agent/rules/promotion-token-guard.md) |
 
 ## 3. สิ่งที่แก้ไขล่าสุด
@@ -205,6 +206,7 @@
 
 | วันที่ | การเปลี่ยนแปลง | อ้างอิง |
 | --- | --- | --- |
+| 2026-12-04 | **Customer — ซิงค์ประวัติการซื้อ R06.158 จาก MSSQL อัตโนมัติแบบ on-demand แยก Task และ `.bat` อิสระ (`customer-agent.mjs` + `run-customer-agent.bat` + `customer-history-sync-setup.sql` + `useCustomerSync.ts` + `CustomerHistoryPage.tsx`):** รันผ่าน `run-customer-agent.bat` (CRLF) แยกจาก Promotion โดยไม่แก้ไฟล์ Promotion · อ่าน MSSQL ด้วย query จากรายงาน `R06.158` (`TRANS`, `TRANDETAILITEM`, `VOUCHER`, `PERSON`, `ITEMS` เฉพาะเปิดหน้า / กด 🔄 / กลับมาแท็บที่เก่ากว่า 2 นาที · overlap 7 วัน · แบ่งช่วงละ 7 วัน · เทียบ `dedupe_key` + `normalizePhone` เดียวกับ `upload-customer-history.mjs` และตรวจ SHA-256) · เพิ่ม `customer_history_sync` (1 แถว เปิด Realtime เฉพาะตารางนี้ + `sync_customer_history_batch` แบบ incremental) · หน้า `Customer` เพิ่ม Glass Loop + ปุ่ม 🔄 และ re-run คำค้นหาอัตโนมัติเมื่อ `dataVersion` เพิ่มขึ้น (คงรายการเดิมระหว่างรอ) · `npm run test:customer-agent` **20 ข้อ**, `node --test *.test.mjs editprice/*.test.mjs` **366 ข้อ**, `test:repair-agents` **6 ข้อ**, `npm run build` ผ่าน ✅ · ⏳ ยังรอ `GRANT SELECT ON dbo.PERSON`, รัน `customer-history-sync-setup.sql`, วางไฟล์ที่เครื่องร้าน (รวมแปลง CRLF ของ `run-customer-agent.bat`), `--dry-run`, ตั้ง Task ใหม่ `ANIN Customer Agent` และปิด Task CSV เดิม | PR เข้า `master` |
 | 2026-12-03 | **Promotion — แสดงสินค้าแถมบนการ์ดข้อมูลและ Popup แบบที่ 5 · Pill Chips + Copy SKU (`promotion-agent.mjs` + `promotion-setup.sql` + `promotionRows.ts` + `promotionData.ts` + `PromotionCards.tsx` + `PromotionPage.tsx/.css`):** Agent อ่านจาก `dbo.PROFREEITEM` + `ITEMS` + `UNITNAME` ด้วย `PROMOTION_FREE_ITEMS_SQL` (ไม่ต้องขอ MSSQL `GRANT` เพิ่ม) → ส่ง `free_items jsonb` (`[{ sku, name, unit, qty }]`) · `promotion-setup.sql` เพิ่มคอลัมน์ `free_items` + ล้าง `data_hash` เมื่อ `< 4` คอลัมน์ (ไม่รีเซ็ต `notify_at`) · เว็บมี fallback `42703` เมื่อ view ยังเก่า · การ์ดข้อมูล (`PromotionInfoCard`) แสดงชิป `FreeCardChips` (ไม่ใช่ button ซ้อน `article`) และแสดง `"สินค้าแถมนอกระบบ"` เมื่อไม่มีข้อมูลใน `PROFREEITEM` (ไม่แสดงบนการ์ดพิมพ์ป้ายปกติ `PromotionCard`) · Popup (`PromotionInfoPopup`) แสดงแถบสินค้าแถมพร้อมปุ่มชิปคัดลอก SKU (`คัดลอก SKU แล้ว ✓` หรือ `"สินค้าแถมนอกระบบ"`, คงห้าม `+ FREE`/ราคา) · ช่องค้นหาหลักหาของแถมได้ (`matchesFreeItems`) โดยไม่กวนค้นหาใน Popup · `npm run test:promotion` **145 ข้อ**, `node --test *.test.mjs editprice/*.test.mjs` **346 ข้อ**, `test:repair-agents` **6 ข้อ**, `npm run build` ผ่าน ✅ · ⏳ รอรัน `promotion-setup.sql` ใน Supabase และวาง `promotion-agent.mjs` ทับที่ร้าน | [#45](https://github.com/it-anin/anin_sale_support/pull/45) |
 | 2026-12-03 | **Promotion — อนิเมชั่นตอนกดปุ่ม “← กลับ” แบบที่ 1 · Slide Right & Reveal (`promotionCardAnim.ts` + `PromotionPage.tsx` + `PromotionPage.css` + `promotionPage.test.mjs`):** ปุ่ม `.promo-btn--back` ชี้เมาส์แล้วลูกศรขยับซ้าย · กดกลับแล้วปุ่มยุบ + ลูกศร `←` สไลด์ซ้าย หน้าโปรเลื่อนขวาจางออก แล้วหน้าการ์ดเลื่อนเข้าจากซ้ายพร้อมขอบการ์ดเดิมเรืองฟ้าสั้น ๆ · แยก `key="detail"` / `key="overview"` กัน React นำ DOM มาใช้ซ้ำ · Web Animations API ล้วน ไม่มี timer และเคารพ `prefers-reduced-motion` · แก้เฉพาะฝั่งเว็บ ไม่ต้องอัปเดต Agent หรือ SQL/GRANT และไม่เพิ่มคำขอ Supabase ✅ | — |
 | 2026-12-03 | **Promotion — เพิ่มคำว่า “เฉพาะสมาชิก” บนทุกป้ายโปรโมชั่น (แบบที่ 2 · แคปซูลคู่ `SALE \| เฉพาะสมาชิก` ใน `promotionLabel.ts` + `promotionLabel.test.mjs`):** เชื่อมป้าย `SALE` (พื้นส้ม · คงตาม `584c12c`) กับ `เฉพาะสมาชิก` (พื้นครีมขาว `#fff6ec` ตัวน้ำเงินเข้ม) เป็นแคปซูลคู่ขอบส้ม `.pl-duo` มุมซ้ายบน แสดงบนทุกป้ายโปรโมชั่นทั้งพรีวิว/การ์ดพัด/หน้าต่างพิมพ์ A4 (ไม่แตะป้ายราคาปกติ FROZEN) · คงขนาดราคาโปรเต็ม `26pt`, ชื่อ 3 บรรทัด และบาร์โค้ดสูง `0.82cm` + quiet zone `0.27cm` · แก้เฉพาะฝั่งเว็บ ไม่ต้องอัปเดต Agent หรือ SQL/GRANT และไม่เพิ่มคำขอ Supabase ✅ | [#42](https://github.com/it-anin/anin_sale_support/pull/42) |
@@ -227,11 +229,12 @@
 | 2026-11-04 → 07 | สิทธิ์ปุ่มนำทางตามโปรไฟล์ (ปุ่มจาง) · จุดแดง Pending · พิมพ์ป้ายทั้ง batch ราคาเปลี่ยน · หน้าล็อกอิน Guided Path · Stock ขอข้อมูลสดจากหน้าเว็บ · กฎโควต้า Supabase Free ที่ผู้ใช้กำหนด 2026-11-07 | `git log` |
 | ก่อนหน้านี้ | Pending Docs (2026-10-27) · ตรวจหัวคอลัมน์ Product Master (2026-10-29) · Sale Admin (2026-08-19) ฯลฯ | `CLAUDE.md`, `git log` |
 
-**ที่ยังค้าง / ยังไม่ได้ยืนยัน (ณ 2026-12-03)** — อย่ารายงานว่าเสร็จสมบูรณ์จนกว่าผู้ใช้ยืนยัน:
+**ที่ยังค้าง / ยังไม่ได้ยืนยัน (ณ 2026-12-04)** — อย่ารายงานว่าเสร็จสมบูรณ์จนกว่าผู้ใช้ยืนยัน:
 
 - ✅ **ที่ผู้ใช้แจ้งว่าทำแล้ว (บันทึกใน `docs/promotion.md` ไม่ใช่ที่ตรวจเองรอบนี้):** รัน `promotion-setup.sql` บน Supabase จริง (2026-12-02) · `GRANT` 4 ตารางโปรแรกผ่าน · วาง Agent รุ่น "เงื่อนไข + จำนวน" ([#29](https://github.com/it-anin/anin_sale_support/pull/29)) ทับที่เครื่องร้านและ `--dry-run` กับ MSSQL จริงผ่าน (98 แถว / 3 โปร / มีราคา 50 / ข้าม 0) · ซิงค์ครั้งแรกแล้ว
+- ⏳ **Customer · เครื่องร้าน & Supabase & SSMS (รุ่น 2026-12-04 — `customer-agent.mjs` + auto-refresh หน้า Customer, แยก Task อิสระ):** ต้องขอสิทธิ์ `GRANT SELECT ON dbo.PERSON TO web_readonly;` ใน SSMS (ตรวจ `can_select = 1` ครบ **20 ตาราง** ตาม `docs/mssql-readonly-grants.md`) → รัน **`customer-history-sync-setup.sql`** ใน Supabase SQL Editor → วาง **`customer-agent.mjs`**, **`run-customer-agent.bat`** (ตรวจ CRLF หากดาวน์โหลดแบบ raw; ใช้ `.env`/`mssql-readonly.mjs`/`node_modules` เดิมหรือวางแยกโฟลเดอร์พร้อม `npm ci`) → ทดสอบ `node customer-agent.mjs --dry-run` → ตั้ง Task Scheduler แยกใหม่ `ANIN Customer Agent` ชี้ที่ `run-customer-agent.bat` แล้ว Run ตรวจ `customer-agent.log` → ปิด/Disable Task อัปโหลด CSV ลูกค้าเดิม (`upload-customer-history.mjs`) → หลัง merge ขึ้น `master` ให้ Ctrl+Shift+R ที่หน้า Customer แล้วตรวจสถานะซิงค์และการอัปเดตผลค้นหาอัตโนมัติ (รายละเอียดใน `วิธีติดตั้ง-agent-ลูกค้า.md`)
 - ⏳ **Promotion · เครื่องร้าน & Supabase (รุ่น 2026-12-03 — การ์ดข้อมูล + สินค้าแถม `free_items`):** รุ่นนี้ต้องรัน **`promotion-setup.sql`** ใน Supabase SQL Editor เพิ่ม (เพิ่มคอลัมน์ `free_items jsonb` + ล้าง `data_hash`) และวางไฟล์ **`promotion-agent.mjs`** ทับที่เครื่องร้าน (`mssql-readonly.mjs` และ `package*.json` ไม่เปลี่ยน → วางไฟล์เดียว ไม่ต้อง `npm ci`, ไม่ต้องขอ MSSQL `GRANT` เพิ่ม) · ขั้นตอนตามหัวข้อ 2.4: รัน `promotion-setup.sql` → End Task → วางทับ `promotion-agent.mjs` → `node promotion-agent.mjs --dry-run` → Run Task → Admin กด "อัปเดตข้อมูลโปรโมชั่น" 1 ครั้ง → Ctrl+Shift+R
-- ⏳ **Promotion · สิทธิ์ `PROCONDITIONVALUE`:** ยังไม่มีบันทึกว่ารัน `GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly;` (GRANT 4 ตารางโปรแรกผ่านแล้ว แต่ตารางนี้เพิ่มทีหลังใน [#29](https://github.com/it-anin/anin_sale_support/pull/29)) — ถ้ายังไม่ได้ GRANT Agent ข้ามเฉพาะจำนวนเงินและไม่ล้มทั้งรอบ: การ์ดข้อมูล (`200776 MYBACIN` 11/1/1 · `BMSs 490 free S00159` 11/2/1) ยังขึ้นหน้าเว็บปกติ เพียงไม่มีบรรทัด "ลดเฉพาะ x บาทแรก" / "ซื้อครบ x บาท" · หลัง GRANT ให้รัน query ตรวจใน `docs/mssql-readonly-grants.md` (ต้อง `can_select = 1` ครบ 19 ตาราง) แล้ว Admin กด "อัปเดตข้อมูลโปรโมชั่น" 1 ครั้ง
+- ⏳ **Promotion · สิทธิ์ `PROCONDITIONVALUE`:** ยังไม่มีบันทึกว่ารัน `GRANT SELECT ON dbo.PROCONDITIONVALUE TO web_readonly;` (GRANT 4 ตารางโปรแรกผ่านแล้ว แต่ตารางนี้เพิ่มทีหลังใน [#29](https://github.com/it-anin/anin_sale_support/pull/29)) — ถ้ายังไม่ได้ GRANT Agent ข้ามเฉพาะจำนวนเงินและไม่ล้มทั้งรอบ: การ์ดข้อมูล (`200776 MYBACIN` 11/1/1 · `BMSs 490 free S00159` 11/2/1) ยังขึ้นหน้าเว็บปกติ เพียงไม่มีบรรทัด "ลดเฉพาะ x บาทแรก" / "ซื้อครบ x บาท" · หลัง GRANT ให้รัน query ตรวจใน `docs/mssql-readonly-grants.md` (ต้อง `can_select = 1` ครบ 20 ตารางรวม `PERSON` หรือ 19 ตารางก่อนเพิ่ม Customer) แล้ว Admin กด "อัปเดตข้อมูลโปรโมชั่น" 1 ครั้ง
 - ⏳ **Promotion · ข้อมูลจริง:** รอผู้ใช้เทียบ 3 ตัวอย่างราคากับหน้าจอ R05.105 (`800352` ขวด 144→110.53 · `500059` ขวด 573→550 · `500060` กระปุก 516→478.95) · ยังไม่ได้ยืนยันกลับว่าหน้าเว็บจริงแสดงถูกต้องกับข้อมูลจริง · Task Scheduler ของ `run-promotion-agent.bat` ยังไม่ยืนยัน · ปุ่ม Promotion ยังมีป้าย `DEMO` (รอผู้ใช้ยืนยันว่าพร้อมใช้งานจริง)
 - ⏳ **ทั่วไป:** ไม่มีสิทธิ์ดู Supabase Usage — ยังยืนยันยอดโควต้าจริงไม่ได้ ตัวเลขในหัวข้อโควต้าเป็นสมมติฐาน
 
