@@ -38,24 +38,30 @@ const GiftIcon = () => (
 );
 
 /** ชิปสินค้าแถมบนการ์ด (static span เท่านั้น — ห้ามใช้ button/a ซ้อนใน article[role="button"]) */
-function FreeCardChips({ items }: { items: PromotionFreeItem[] }) {
+function FreeCardChips({ items, emptyText }: { items: PromotionFreeItem[]; emptyText?: string }) {
+  if (items.length === 0 && !emptyText) return null;
+  const isEmpty = items.length === 0;
   return (
-    <div className="promo-free-card">
+    <div className={`promo-free-card${isEmpty ? ' promo-free-card--empty' : ''}`}>
       <div className="promo-free-lbl">
         <GiftIcon />
         <span>สินค้าแถม</span>
       </div>
       <div className="promo-free-chips">
-        {items.map((free, idx) => {
-          const qtyText = formatFreeItemQty(free);
-          return (
-            <span key={`${free.sku ?? free.name ?? idx}-${free.unit ?? ''}-${idx}`} className="promo-free-chip">
-              {free.sku && <span className="promo-free-sku">{free.sku}</span>}
-              {free.name ?? free.sku}
-              {qtyText && <span className="promo-free-qty"> จำนวน {qtyText}</span>}
-            </span>
-          );
-        })}
+        {items.length > 0 ? (
+          items.map((free, idx) => {
+            const qtyText = formatFreeItemQty(free);
+            return (
+              <span key={`${free.sku ?? free.name ?? idx}-${free.unit ?? ''}-${idx}`} className="promo-free-chip">
+                {free.sku && <span className="promo-free-sku">{free.sku}</span>}
+                {free.name ?? free.sku}
+                {qtyText && <span className="promo-free-qty"> จำนวน {qtyText}</span>}
+              </span>
+            );
+          })
+        ) : (
+          <span className="promo-free-empty">{emptyText}</span>
+        )}
       </div>
     </div>
   );
@@ -260,7 +266,7 @@ export function PromotionInfoCard({ group, today, matchCount, onViewItems }: Inf
         </div>
         {kind && <div className="promo-card-kind">{kind}</div>}
         {group.condition && <div className="promo-card-cond">{group.condition}</div>}
-        {group.freeItems.length > 0 && <FreeCardChips items={group.freeItems} />}
+        <FreeCardChips items={group.freeItems} emptyText="สินค้าแถมนอกระบบ" />
         {group.code && group.name && group.code !== group.name && <div className="promo-card-code">{group.code}</div>}
         <div className="promo-card-meta">
           <CalendarIcon />
@@ -396,17 +402,17 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
           </button>
         </div>
 
-        {group.freeItems.length > 0 && (
-          <div className="promo-free-pop">
-            <div className="promo-free-pop-lbl">
-              <GiftIcon />
-              <span>สินค้าแถม</span>
-              {group.freeItems.some(free => free.sku) && (
-                <span className="promo-free-pop-hint">คลิกที่รายการเพื่อคัดลอก SKU</span>
-              )}
-            </div>
-            <div className="promo-free-pop-chips">
-              {group.freeItems.map((free, idx) => {
+        <div className="promo-free-pop">
+          <div className="promo-free-pop-lbl">
+            <GiftIcon />
+            <span>สินค้าแถม</span>
+            {group.freeItems.some(free => free.sku) && (
+              <span className="promo-free-pop-hint">คลิกที่รายการเพื่อคัดลอก SKU</span>
+            )}
+          </div>
+          <div className="promo-free-pop-chips">
+            {group.freeItems.length > 0 ? (
+              group.freeItems.map((free, idx) => {
                 const key = `free:${free.sku ?? free.name ?? idx}:${free.unit ?? ''}:${idx}`;
                 const copied = copiedKey === key;
                 const qtyText = formatFreeItemQty(free);
@@ -433,10 +439,12 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
                     {chipContent}
                   </span>
                 );
-              })}
-            </div>
+              })
+            ) : (
+              <span className="promo-free-empty">สินค้าแถมนอกระบบ</span>
+            )}
           </div>
-        )}
+        </div>
 
         <div className="promo-info-pop-bar">
           <div className="promo-info-pop-search">
