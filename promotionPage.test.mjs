@@ -137,6 +137,10 @@ test('CSS การ์ดข้อมูลและ Popup: กดได้ (cur
   assert.match(rule('.promo-page .promo-info-ticket.is-lifted'), /opacity:\s*0/);
   assert.match(rule('.promo-page .promo-tear-stage'), /position:\s*fixed/);
   assert.match(rule('.promo-page .promo-info-pop'), /max-width:\s*680px/);
+  assert.match(rule('.promo-page .promo-info-pop'), /height:\s*86vh\b/);
+  assert.match(rule('.promo-page .promo-info-pop'), /height:\s*86dvh\b/);
+  assert.match(rule('.promo-page .promo-info-pop-list'), /flex:\s*1\b/);
+  assert.match(rule('.promo-page .promo-info-pop-list'), /min-height:\s*0\b/);
 });
 
 test('ภาพหัวการ์ดข้อมูล (แบบที่ 5 · Ticket Stub & Gift Coupon): แสดงภาพสินค้าทั่วไป + เงื่อนไขจริง + ตรา "+ FREE" โดยไม่ใช้ dangerouslySetInnerHTML', () => {
@@ -297,7 +301,7 @@ test('สินค้าแถม (แบบที่ 5 Pill Chips + Copy SKU): 
   assert.ok(popMatch);
   const popCode = stripComments(popMatch[0]);
   assert.match(popCode, /className="promo-free-pop"/);
-  assert.match(popCode, /คลิกชิปเพื่อคัดลอก SKU/);
+  assert.match(popCode, /คลิกที่รายการเพื่อคัดลอก SKU/);
   assert.match(popCode, /className="promo-free-empty">สินค้าแถมนอกระบบ<\/span>/);
   assert.match(popCode, /onClick=\{\(\) => copySku\(key, free\.sku!\)\}/);
   assert.match(popCode, /คัดลอก SKU แล้ว ✓/);

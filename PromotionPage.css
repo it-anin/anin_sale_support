@@ -355,7 +355,7 @@
   background: rgba(15, 37, 71, .46); backdrop-filter: blur(4px);
 }
 .promo-page .promo-info-pop {
-  width: 100%; max-width: 680px; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+  width: 100%; max-width: 680px; height: 86vh; height: 86dvh; max-height: 86vh; max-height: 86dvh; display: flex; flex-direction: column; overflow: hidden;
   background: #fff; border: 1.5px solid #b8d3ee; border-radius: 22px; box-shadow: 0 24px 60px rgba(15, 37, 71, .3);
 }
 .promo-page .promo-info-pop-head {

@@ -55,7 +55,7 @@ function FreeCardChips({ items, emptyText }: { items: PromotionFreeItem[]; empty
               <span key={`${free.sku ?? free.name ?? idx}-${free.unit ?? ''}-${idx}`} className="promo-free-chip">
                 {free.sku && <span className="promo-free-sku">{free.sku}</span>}
                 {free.name ?? free.sku}
-                {qtyText && <span className="promo-free-qty"> · {qtyText}</span>}
+                {qtyText && <span className="promo-free-qty"> จำนวน {qtyText}</span>}
               </span>
             );
           })
@@ -407,7 +407,7 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
             <GiftIcon />
             <span>สินค้าแถม</span>
             {group.freeItems.some(free => free.sku) && (
-              <span className="promo-free-pop-hint">คลิกชิปเพื่อคัดลอก SKU</span>
+              <span className="promo-free-pop-hint">คลิกที่รายการเพื่อคัดลอก SKU</span>
             )}
           </div>
           <div className="promo-free-pop-chips">
