@@ -179,3 +179,60 @@ test('request_customer_history_refresh กันยิงถี่ (manual 10 �
     await db.close();
   }
 });
+
+test('customer-history-sync-setup.sql สร้างดัชนีค้นหา phone pattern และ pg_trgm GIN เมื่อ Postgres มี extension', async () => {
+  const { pg_trgm } = await import('@electric-sql/pglite/contrib/pg_trgm');
+  const db = new PGlite({ extensions: { pg_trgm } });
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role bypassrls;
+      grant usage on schema public to anon, authenticated, service_role;
+      alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+      alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+      alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+      create publication supabase_realtime;
+    `);
+    await db.exec(setupSql);
+    await db.exec(`
+      insert into public.customer_history (purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key)
+      select timestamp '2026-01-01' + (g || ' minutes')::interval,
+             lpad(((g % 5000) + 800000000)::text, 10, '0'),
+             'ลูกค้า' || g, 'นามสกุล' || g, '100001', 'ยาเอ', 'k' || g
+        from generate_series(1, 3000) g;
+      insert into public.customer_history (purchase_date, phone, first_name, last_name, sku, product_name, dedupe_key)
+      values ('2026-12-04T13:25:01', '0642395559', 'ทิตยา', 'พุฒิประเสริฐกุล', '700479', 'Opsar', 'target_row');
+      analyze public.customer_history;
+    `);
+    const indexes = (await db.query(
+      "select indexname from pg_indexes where schemaname = 'public' and tablename = 'customer_history'",
+    )).rows.map(r => r.indexname);
+    for (const expected of [
+      'customer_history_phone_pattern_idx',
+      'customer_history_phone_trgm_idx',
+      'customer_history_first_name_trgm_idx',
+      'customer_history_last_name_trgm_idx',
+    ]) {
+      assert.ok(indexes.includes(expected), `missing index ${expected}`);
+    }
+    for (const role of ['anon', 'authenticated']) {
+      await asRole(db, role, async () => {
+        const byPhone = (await db.query("select * from public.search_customer_history('0642395559')")).rows;
+        assert.equal(byPhone.length, 1);
+        assert.equal(byPhone[0].sku, '700479');
+        assert.equal((await db.query("select * from public.search_customer_history('5559')")).rows.length, 1);
+        assert.equal((await db.query("select * from public.search_customer_history('ทิตยา')")).rows.length, 1);
+        assert.equal((await db.query("select * from public.search_customer_history('ทิตยา  พุฒิประเสริฐกุล')")).rows.length, 1);
+        assert.equal((await db.query("select * from public.search_customer_history('ลู')")).rows.length, 1000);
+        assert.equal((await db.query("select * from public.search_customer_history('   ')")).rows.length, 0);
+      });
+    }
+    const plan = (await asRole(db, 'anon', () => db.query(
+      "explain with filtered as materialized (select ch.purchase_date, ch.phone, ch.first_name, ch.last_name, ch.sku, ch.product_name from public.customer_history ch where ch.first_name ilike '%0642395559%' or ch.last_name ilike '%0642395559%' or ch.phone ilike '%0642395559%') select * from filtered order by purchase_date desc nulls last limit 1000",
+    ))).rows.map(r => r['QUERY PLAN']).join('\n');
+    assert.match(plan, /customer_history_.*_trgm_idx/);
+  } finally {
+    await db.close();
+  }
+});

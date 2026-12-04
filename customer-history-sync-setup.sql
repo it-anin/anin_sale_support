@@ -31,6 +31,32 @@ create unique index if not exists customer_history_dedupe_key_uidx
 create index if not exists customer_history_purchase_date_idx
   on public.customer_history (purchase_date desc);
 
+create index if not exists customer_history_phone_pattern_idx
+  on public.customer_history (phone text_pattern_ops);
+
+-- เร่งการค้นหา %คำค้น% บนตารางหลายแสนแถวไม่ให้เกิน statement_timeout 3 วิของ anon.
+-- ค้นหา schema ของ gin_trgm_ops เผื่อ Supabase ติดตั้ง pg_trgm ไว้ใน schema extensions.
+do $$
+declare
+  trgm_ns text;
+begin
+  begin
+    execute 'create extension if not exists pg_trgm';
+  exception when others then
+    null;
+  end;
+  select n.nspname into trgm_ns
+    from pg_opclass c
+    join pg_namespace n on n.oid = c.opcnamespace
+   where c.opcname = 'gin_trgm_ops'
+   limit 1;
+  if trgm_ns is not null then
+    execute format('create index if not exists customer_history_phone_trgm_idx on public.customer_history using gin (phone %I.gin_trgm_ops)', trgm_ns);
+    execute format('create index if not exists customer_history_first_name_trgm_idx on public.customer_history using gin (first_name %I.gin_trgm_ops)', trgm_ns);
+    execute format('create index if not exists customer_history_last_name_trgm_idx on public.customer_history using gin (last_name %I.gin_trgm_ops)', trgm_ns);
+  end if;
+end $$;
+
 alter table public.customer_history enable row level security;
 drop policy if exists "public read customer_history" on public.customer_history;
 create policy "public read customer_history"
@@ -240,6 +266,90 @@ $$;
 revoke all on function public.report_customer_history_sync_error(text) from public, anon, authenticated;
 grant execute on function public.report_customer_history_sync_error(text) to service_role;
 
+-- ค้นหาประวัติลูกค้าโดยใช้ CTE แบบ materialized สำหรับคำค้น >= 3 ตัวอักษร เพื่อบังคับใช้ pg_trgm GIN index แทนการไล่สแกน 2.4 แสนแถวตาม purchase_date.
+create or replace function public.search_customer_history(p_query text)
+returns table (
+  purchase_date timestamp,
+  phone         text,
+  first_name    text,
+  last_name     text,
+  sku           text,
+  product_name  text
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  q text := btrim(coalesce(p_query, ''));
+  parts text[];
+  p1 text;
+  p2 text;
+begin
+  if q = '' then
+    return;
+  end if;
+
+  parts := regexp_split_to_array(q, '[[:space:]]+');
+  if array_length(parts, 1) >= 2 then
+    p1 := '%' || parts[1] || '%';
+    p2 := '%' || parts[2] || '%';
+    if char_length(parts[1]) < 3 and char_length(parts[2]) < 3 then
+      return query
+      select ch.purchase_date, ch.phone, ch.first_name, ch.last_name, ch.sku, ch.product_name
+        from public.customer_history ch
+       where ch.first_name ilike p1
+         and ch.last_name ilike p2
+       order by ch.purchase_date desc nulls last
+       limit 1000;
+      return;
+    end if;
+
+    return query
+    with filtered as materialized (
+      select ch.purchase_date, ch.phone, ch.first_name, ch.last_name, ch.sku, ch.product_name
+        from public.customer_history ch
+       where ch.first_name ilike p1
+         and ch.last_name ilike p2
+    )
+    select f.purchase_date, f.phone, f.first_name, f.last_name, f.sku, f.product_name
+      from filtered f
+     order by f.purchase_date desc nulls last
+     limit 1000;
+    return;
+  end if;
+
+  p1 := '%' || q || '%';
+  if char_length(q) < 3 then
+    return query
+    select ch.purchase_date, ch.phone, ch.first_name, ch.last_name, ch.sku, ch.product_name
+      from public.customer_history ch
+     where ch.first_name ilike p1
+        or ch.last_name ilike p1
+        or ch.phone ilike p1
+     order by ch.purchase_date desc nulls last
+     limit 1000;
+    return;
+  end if;
+
+  return query
+  with filtered as materialized (
+    select ch.purchase_date, ch.phone, ch.first_name, ch.last_name, ch.sku, ch.product_name
+      from public.customer_history ch
+     where ch.first_name ilike p1
+        or ch.last_name ilike p1
+        or ch.phone ilike p1
+  )
+  select f.purchase_date, f.phone, f.first_name, f.last_name, f.sku, f.product_name
+    from filtered f
+   order by f.purchase_date desc nulls last
+   limit 1000;
+end;
+$$;
+revoke all on function public.search_customer_history(text) from public, anon, authenticated;
+grant execute on function public.search_customer_history(text) to anon, authenticated, service_role;
+
 -- publish แค่สถานะ 1 แถว ไม่ publish ตาราง customer_history ที่มีข้อมูลหลายแสนแถว.
 do $$
 begin
@@ -252,5 +362,6 @@ begin
 end $$;
 
 update public.customer_history_sync set sync_version = 1 where id = 1 and sync_version <> 1;
+analyze public.customer_history;
 notify pgrst, 'reload schema';
 commit;
