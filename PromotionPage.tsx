@@ -464,7 +464,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
           <input
             type="text"
             className="search-input-premium"
-            placeholder="ค้นหา SKU / ชื่อสินค้า / ชื่อโปร..."
+            placeholder="ค้นหา SKU / ชื่อสินค้า"
             value={query}
             onChange={event => setQuery(event.target.value)}
             aria-label="ค้นหาสินค้าโปรโมชั่น"
