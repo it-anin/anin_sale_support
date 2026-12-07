@@ -169,7 +169,7 @@ export function LoginPage({
   const submitSysAdmin = async () => {
     if (sysAdminBusy) return;
     if (!sysAdminPw) {
-      setSysAdminError("กรุณาใส่รหัสผ่าน System Admin");
+      setSysAdminError("Please enter your password.");
       sysAdminPwRef.current?.focus({ preventScroll: true });
       return;
     }
@@ -182,7 +182,7 @@ export function LoginPage({
       setShowSysAdmin(false);
       onSystemAdminLogin?.(result.session);
     } else {
-      setSysAdminError(result.error || "รหัสผ่านไม่ถูกต้อง");
+      setSysAdminError(result.error || "Incorrect password!!");
       setSysAdminPw("");
       sysAdminPwRef.current?.focus({ preventScroll: true });
     }
