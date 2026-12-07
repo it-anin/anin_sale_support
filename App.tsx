@@ -2664,7 +2664,7 @@ ${sheetsHtml}
                     {priceRefreshing ? 'กำลังดึงข้อมูล…' : 'อัปเดตข้อมูลป้ายราคา'}
                   </button>
                   <div className={`price-refresh-status${priceRefreshError && !priceRefreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
-                    {priceRefreshMessage || (priceSyncAvailable === false ? 'ระบบยังไม่พร้อมใช้งาน' : 'กดอัปเดตข้อมูลป้ายราคาล่าสุด → เมื่อมีราคาอัปเดทเร่งด่วน')}
+                    {priceRefreshMessage || (priceSyncAvailable === false ? 'ระบบยังไม่พร้อมใช้งาน' : 'กดอัปเดตข้อมูลป้ายราคา → เมื่อมีราคาอัปเดทเร่งด่วน')}
                   </div>
                   {/* โปรโมชั่น: ปุ่มนี้เป็นทางเดียวที่ทำให้ Promotion Agent อ่าน MSSQL นอกรอบ 08:05 (ผ่าน RPC request_promotion_refresh — throttle 10 วิ ค้างได้ 1 คำขอ) */}
                   <h3 className="page-settings-section-title">อัปเดตข้อมูลโปรโมชั่น</h3>
