@@ -737,9 +737,45 @@ const App: React.FC = () => {
   //    หน้าที่ visible=false แสดงเป็นปุ่มจางและกดไม่ได้ — เปลี่ยนค่าต้องใช้ SQL (CLAUDE.md หัวข้อ Page Visibility)
   // modal ⚙️ Admin — ใส่รหัส admin แล้วสั่งดึงข้อมูลราคา / โปรโมชั่นล่าสุดผ่าน Agent
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [adminClosing, setAdminClosing] = useState(false);
   const [adminPw, setAdminPw] = useState('');
   const [adminVerified, setAdminVerified] = useState(false);
   const [adminPwError, setAdminPwError] = useState(false);
+  const adminCloseTimerRef = useRef<number | undefined>(undefined);
+  const ADMIN_MODAL_CLOSE_MS = 200; // ต้องตรงกับระยะปิดของ .page-settings-overlay.is-closing ใน App.css
+
+  useEffect(() => () => {
+    if (adminCloseTimerRef.current !== undefined) window.clearTimeout(adminCloseTimerRef.current);
+  }, []);
+
+  const openAdminModal = () => {
+    if (adminCloseTimerRef.current !== undefined) {
+      window.clearTimeout(adminCloseTimerRef.current);
+      adminCloseTimerRef.current = undefined;
+    }
+    setAdminClosing(false);
+    setShowAdminModal(true);
+    setAdminPw('');
+    setAdminVerified(false);
+    setAdminPwError(false);
+  };
+
+  const closeAdminModal = () => {
+    if (adminClosing) return;
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setShowAdminModal(false);
+      setAdminClosing(false);
+      return;
+    }
+    setAdminClosing(true);
+    adminCloseTimerRef.current = window.setTimeout(() => {
+      adminCloseTimerRef.current = undefined;
+      setShowAdminModal(false);
+      setAdminClosing(false);
+    }, ADMIN_MODAL_CLOSE_MS);
+  };
 
   const handleLogin = (profile: Profile) => {
     saveAuthProfile(profile.id);
@@ -1696,7 +1732,11 @@ ${sheetsHtml}
       <div className="app-userbar">
         <span className="app-userbar-icon">{authProfile.icon}</span>
         <span className="app-userbar-name">{authProfile.label}</span>
-        <button className="app-userbar-gear" onClick={() => { setShowAdminModal(true); setAdminPw(''); setAdminVerified(false); setAdminPwError(false); }} title="Admin — ดึงข้อมูลราคา / โปรโมชั่น">⚙️</button>
+        <button
+          className={`app-userbar-gear${showAdminModal && !adminClosing ? ' is-open' : ''}`}
+          onClick={openAdminModal}
+          title="Admin — ดึงข้อมูลราคา / โปรโมชั่น"
+        >⚙️</button>
         <button className="app-userbar-logout" onClick={handleLogout} title="ออกจากระบบ">ออกจากระบบ</button>
       </div>
 
@@ -2576,7 +2616,12 @@ ${sheetsHtml}
           ⚠️ ปิดได้ทางปุ่ม ✕ เท่านั้น ห้ามใส่ onClick ปิดที่ .modal-overlay กลับมา (ผู้ใช้ขอ 2569-09-25) —
              กดเมาส์ในกล่อง (เช่นลากคลุมรหัสในช่อง) แล้วไปปล่อยนอกกล่อง click จะตกที่ overlay → modal หายทั้งที่ไม่ได้ตั้งใจปิด */}
       {showAdminModal && (
-        <div className="modal-overlay">
+        <div
+          className={`modal-overlay page-settings-overlay${adminClosing ? ' is-closing' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin"
+        >
           <div className="modal-content page-settings-modal">
             {adminVerified && (
               <div className="modal-header">
@@ -2586,7 +2631,7 @@ ${sheetsHtml}
                 <button
                   type="button"
                   className="page-settings-close"
-                  onClick={() => setShowAdminModal(false)}
+                  onClick={closeAdminModal}
                   aria-label="ปิด"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -2599,7 +2644,7 @@ ${sheetsHtml}
                   <button
                     type="button"
                     className="page-settings-close page-settings-lock-close"
-                    onClick={() => setShowAdminModal(false)}
+                    onClick={closeAdminModal}
                     aria-label="ปิด"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -2648,7 +2693,7 @@ ${sheetsHtml}
                   </div>
                 </div>
               ) : (
-                <>
+                <div className="page-settings-unlocked">
                   <h3 className="page-settings-section-title">อัปเดตข้อมูลป้ายราคา</h3>
                   <p className="page-settings-section-sub">อัปเดตทุกเช้าเวลา 08:00</p>
                   <button
@@ -2684,7 +2729,7 @@ ${sheetsHtml}
                   <div className={`price-refresh-status${promotion.refreshError && !promotion.refreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
                     {promotion.refreshMessage || (promotion.available === false ? 'ข้อมูลโปรโมชั่นยังไม่พร้อมใช้งาน' : 'กดอัปเดตข้อมูลโปรโมชั่น → เมื่อมีอัปเดตโปรโมชั่นเร่งด่วน')}
                   </div>
-                </>
+                </div>
               )}
             </div>
           </div>
