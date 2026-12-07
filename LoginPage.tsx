@@ -368,8 +368,8 @@ export function LoginPage({
                 <LoginIcon name="shield" />
               </div>
               <div>
-                <span className="guided-department-english">SYSTEM ADMIN</span>
-                <h2 id="guided-sysadmin-title">ผู้ดูแลระบบ</h2>
+                <span className="guided-department-english">Audit Log</span>
+                <h2 id="guided-sysadmin-title">System Administrator</h2>
               </div>
               <button
                 type="button"
@@ -382,7 +382,7 @@ export function LoginPage({
               </button>
             </div>
             <p className="guided-sysadmin-desc">
-              ตรวจสอบประวัติการใช้งานระบบ (Audit Log) — ตรวจสอบรหัสผ่านฝั่งเซิร์ฟเวอร์
+              Audit Log Review — Server-Side Password Verification
             </p>
             <form
               onSubmit={(event) => {
@@ -392,7 +392,7 @@ export function LoginPage({
               noValidate
             >
               <label htmlFor="guided-sysadmin-password" className="guided-sysadmin-label">
-                รหัสผ่าน System Admin
+                Login
               </label>
               <div className="guided-password-field">
                 <LoginIcon name="lock" />
@@ -401,7 +401,7 @@ export function LoginPage({
                   ref={sysAdminPwRef}
                   type={sysAdminVisible ? "text" : "password"}
                   name="sysadmin-password"
-                  placeholder="ใส่รหัสผ่าน System Admin"
+                  placeholder="Password..."
                   value={sysAdminPw}
                   disabled={sysAdminBusy}
                   autoComplete="current-password"
@@ -441,7 +441,7 @@ export function LoginPage({
                 type="submit"
                 disabled={sysAdminBusy}
               >
-                {sysAdminBusy ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบ System Admin"}
+                {sysAdminBusy ? "Loading…" : "Press Enter to Login"}
                 {!sysAdminBusy && <LoginIcon name="arrow" />}
               </button>
             </form>
