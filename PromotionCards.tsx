@@ -497,7 +497,7 @@ export function PromotionInfoPopup({ group, today, fromTear, onClose }: InfoPopu
         </div>
 
         <div className="promo-info-pop-foot">
-          <span>ตรวจสอบโปรโมชั่นจากไฟล์ประกาศอีกครั้ง · คลิกที่แถวเพื่อคัดลอก SKU</span>
+          <span>ตรวจสอบโปรโมชั่นจากไฟล์ประกาศอีกครั้ง ► SKU ที่ไม่ได้อยู่ในรายการไม่เข้าร่วมโปรโมชั่น</span>
           <button type="button" className="promo-btn promo-btn--primary" onClick={requestClose}>ปิด</button>
         </div>
       </div>
