@@ -2649,8 +2649,8 @@ ${sheetsHtml}
                 </div>
               ) : (
                 <>
-                  <h3 className="page-settings-section-title">อัปเดตข้อมูลราคา</h3>
-                  <p className="page-settings-section-sub">อัตโนมัติทุกวันเวลา 08:00 น. ตามเวลาไทย</p>
+                  <h3 className="page-settings-section-title">อัปเดตข้อมูลป้ายราคา</h3>
+                  <p className="page-settings-section-sub">อัปเดตทุกเช้าเวลา 08:00</p>
                   <button
                     type="button"
                     className="price-refresh-badge"
@@ -2661,14 +2661,14 @@ ${sheetsHtml}
                     {priceRefreshing ? <span className="price-refresh-spin" aria-hidden="true" /> : (
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17" /></svg>
                     )}
-                    {priceRefreshing ? 'กำลังดึงข้อมูล…' : 'ดึงข้อมูลล่าสุด'}
+                    {priceRefreshing ? 'กำลังดึงข้อมูล…' : 'อัปเดตข้อมูลป้ายราคา'}
                   </button>
                   <div className={`price-refresh-status${priceRefreshError && !priceRefreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
-                    {priceRefreshMessage || (priceSyncAvailable === false ? 'ระบบดึงข้อมูลยังไม่พร้อมใช้งาน' : 'ดึงรายงานล่าสุดได้ทันทีเมื่อต้องการ')}
+                    {priceRefreshMessage || (priceSyncAvailable === false ? 'ระบบยังไม่พร้อมใช้งาน' : 'กดอัปเดตข้อมูลป้ายราคาล่าสุด → เมื่อมีราคาอัปเดทเร่งด่วน')}
                   </div>
                   {/* โปรโมชั่น: ปุ่มนี้เป็นทางเดียวที่ทำให้ Promotion Agent อ่าน MSSQL นอกรอบ 08:05 (ผ่าน RPC request_promotion_refresh — throttle 10 วิ ค้างได้ 1 คำขอ) */}
                   <h3 className="page-settings-section-title">อัปเดตข้อมูลโปรโมชั่น</h3>
-                  <p className="page-settings-section-sub">อัตโนมัติทุกวันเวลา 08:05 น. ตามเวลาไทย</p>
+                  <p className="page-settings-section-sub">อัปเดตทุกเช้าเวลา 08:05</p>
                   <button
                     type="button"
                     className="price-refresh-badge"
@@ -2682,7 +2682,7 @@ ${sheetsHtml}
                     {promotion.refreshing ? 'กำลังอัปเดต…' : 'อัปเดตข้อมูลโปรโมชั่น'}
                   </button>
                   <div className={`price-refresh-status${promotion.refreshError && !promotion.refreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
-                    {promotion.refreshMessage || (promotion.available === false ? 'ระบบโปรโมชั่นยังไม่พร้อมใช้งาน' : 'อ่านข้อมูลโปรโมชั่นล่าสุดได้ทันทีเมื่อต้องการ')}
+                    {promotion.refreshMessage || (promotion.available === false ? 'ข้อมูลโปรโมชั่นยังไม่พร้อมใช้งาน' : 'กดอัปเดตข้อมูลโปรโมชั่น → เมื่อมีโปรโมชั่นอัปเดทเร่งด่วน')}
                   </div>
                 </>
               )}
