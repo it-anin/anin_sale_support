@@ -3921,10 +3921,59 @@ body.pulse-b .cart-inline-btn.in-cart {
   font-size: 15px; cursor: pointer; transition: all 0.2s ease;
 }
 .app-userbar-gear:hover { background: #d5e8fb; transform: rotate(45deg); }
+.app-userbar-gear:active { transform: rotate(90deg) scale(0.92); }
+.app-userbar-gear.is-open { background: #d5e8fb; transform: rotate(90deg); }
 
 /* ===== Admin Modal (ปุ่มเฟือง ⚙️) — รหัส admin → สั่งดึงข้อมูลราคา / โปรโมชั่นผ่าน Agent =====
-   class ยังชื่อ page-settings-* ตามของเดิม (เดิมเป็น modal เปิด/ปิดปุ่มแต่ละหน้า — ถอดส่วนนั้นออก 2569-09-25 และเอาอัปโหลด R05.106 CSV ออก 2026-12-07) */
+   class ยังชื่อ page-settings-* ตามของเดิม (เดิมเป็น modal เปิด/ปิดปุ่มแต่ละหน้า — ถอดส่วนนั้นออก 2569-09-25 และเอาอัปโหลด R05.106 CSV ออก 2026-12-07)
+   ⚠️ อนิเมชั่นสโคปเฉพาะ .page-settings-overlay / .page-settings-modal ไม่กระทบ .modal-overlay อื่นในแอป
+   ⚠️ ใช้ backwards ตอนเปิด เพื่อไม่ทิ้ง animation layer ค้างหลังจบ · ระยะปิด 0.2s ต้องตรงกับ ADMIN_MODAL_CLOSE_MS ใน App.tsx */
+.page-settings-overlay {
+  backdrop-filter: blur(2px);
+  animation: pageSettingsOverlayIn 0.24s ease-out backwards;
+}
 .page-settings-modal { max-width: 400px; font-family: 'Noto Sans Thai', sans-serif; }
+.page-settings-overlay .page-settings-modal {
+  transform-origin: center top;
+  animation: pageSettingsModalIn 0.34s cubic-bezier(0.22, 1.24, 0.36, 1) backwards;
+}
+.page-settings-overlay.is-closing {
+  pointer-events: none;
+  animation: pageSettingsOverlayOut 0.2s ease-in forwards;
+}
+.page-settings-overlay.is-closing .page-settings-modal {
+  animation: pageSettingsModalOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.page-settings-modal .modal-header {
+  animation: pageSettingsUnlockIn 0.26s cubic-bezier(0.22, 0.9, 0.36, 1) backwards;
+}
+.page-settings-unlocked {
+  animation: pageSettingsUnlockIn 0.28s 0.03s cubic-bezier(0.22, 0.9, 0.36, 1) backwards;
+}
+@keyframes pageSettingsOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pageSettingsOverlayOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes pageSettingsModalIn {
+  from { opacity: 0; transform: translateY(-16px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pageSettingsModalOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-10px) scale(0.94); }
+}
+@keyframes pageSettingsLockIconIn {
+  from { opacity: 0; transform: scale(0.72) rotate(-14deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pageSettingsUnlockIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
 .page-settings-body { padding: 1.4rem 1.5rem 1.6rem; }
 
 /* หน้าใส่รหัส admin — ดีไซน์ "Split Icon Panel" เลือกจาก public/admin-password-designs.html แบบที่ 5
@@ -3969,7 +4018,6 @@ body.pulse-b .cart-inline-btn.in-cart {
   color: #9aabbd;
   box-shadow: inset 0 2px 5px rgba(45, 108, 173, 0.14);
 }
-@media (prefers-reduced-motion: reduce) { .page-settings-close { transition: none; } }
 /* หน้าใส่รหัส: ลอยมุมขวาบน ย่อลงนิดให้พ้นช่องรหัส */
 .page-settings-lock-close { position: absolute; top: 12px; right: 12px; z-index: 1; width: 34px; height: 34px; border-radius: 10px; }
 .page-settings-lock-icon {
@@ -3980,7 +4028,25 @@ body.pulse-b .cart-inline-btn.in-cart {
   align-items: center;
   justify-content: center;
 }
-.page-settings-lock-icon svg { width: 26px; height: 26px; color: #fff; }
+.page-settings-lock-icon svg {
+  width: 26px; height: 26px; color: #fff;
+  animation: pageSettingsLockIconIn 0.38s 0.08s cubic-bezier(0.34, 1.48, 0.64, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-userbar-gear,
+  .page-settings-close { transition: none; }
+  .page-settings-overlay,
+  .page-settings-overlay .page-settings-modal {
+    animation: pageSettingsOverlayIn 0.14s ease-out backwards;
+  }
+  .page-settings-overlay.is-closing,
+  .page-settings-overlay.is-closing .page-settings-modal,
+  .page-settings-lock-icon svg,
+  .page-settings-modal .modal-header,
+  .page-settings-unlocked {
+    animation: none;
+  }
+}
 .page-settings-lock-form { flex: 1; padding: 20px 18px; }
 /* ปุ่ม "ปลดล็อก" — ดีไซน์ "3D Tile" (แบบที่ 9 จาก public/r05106-upload-btn-designs.html, 2569-09-25)
    ปุ่มนูน ไอคอนอยู่บนข้อความ ชี้แล้วยกขึ้น กดแล้วยุบ — ตระกูลเดียวกับปุ่มเพิ่มแถว/ล้างหมด หน้าเบิกด่วน (.outbound-3d-btn)
