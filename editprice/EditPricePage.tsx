@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { AnimatedLogoText } from '../AnimatedLogo';
 import { PageNavRow, type NavHandlers } from '../pageAccess';
 import { supabase } from '../supabase';
+import { logAuditEvent } from '../auditLog';
 import { loadProductMaster } from './productMaster';
 import {
   buildPosText, cellText, compareSheets, filterRows, findMissingMasterUnits, formatPrice, posExportRows, priceAtLevel,
@@ -351,6 +352,11 @@ export function EditPricePage({ handlers }: { handlers: NavHandlers }) {
   function recordExport(filename: string, count: number) {
     setError('');
     setExports(previous => [{ filename, count, time: new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' }) }, ...previous].slice(0, 30));
+    void logAuditEvent({
+      eventType: 'export',
+      page: 'editprice',
+      summary: `ส่งออกไฟล์ ${filename} (${count.toLocaleString()} รายการ)`,
+    });
   }
 
   function exportText(level: PriceLevel, options: ExportOptions = {}, sourceRows = rows) {

@@ -19,6 +19,7 @@
 | SQL ของ Agent ตัวใดก็ตาม / สิทธิ์บัญชี `web_readonly` | [`docs/mssql-readonly-grants.md`](docs/mssql-readonly-grants.md) |
 | หน้า Label (ฉลากยา, schema `label`, แปลภาษา) | `druglabel/CLAUDE.md` (โหลดอัตโนมัติในโฟลเดอร์นั้น) · `ExSupabase.md` · `AITranslate.md` |
 | หน้าล็อกอินแยกแผนก | [`docs/department-login.md`](docs/department-login.md) |
+| Audit Log และโปรไฟล์ `System Admin` | [`docs/audit-log.md`](docs/audit-log.md) · [`audit-log-setup.sql`](audit-log-setup.sql) |
 | ติดตั้ง/อัปเดต Agent ที่ร้าน | [`วิธีติดตั้ง-agent-ราคา.md`](วิธีติดตั้ง-agent-ราคา.md) · [`วิธีติดตั้ง-agent-สต๊อค.md`](วิธีติดตั้ง-agent-สต๊อค.md) · [`วิธีติดตั้ง-agent-เอกสารค้าง.md`](วิธีติดตั้ง-agent-เอกสารค้าง.md) · [`วิธีติดตั้ง-agent-ลูกค้า.md`](วิธีติดตั้ง-agent-ลูกค้า.md) |
 | CSV uploader รุ่นเดิม | [`โครงสร้าง-upload-csv-supabase.md`](โครงสร้าง-upload-csv-supabase.md) · [`วิธีติดตั้ง-task-scheduler.md`](วิธีติดตั้ง-task-scheduler.md) (รุ่น Stock CSV — ตอนนี้ Stock ใช้ Agent) · [`วิธีใช้-deduplicate-customer.md`](วิธีใช้-deduplicate-customer.md) (legacy) |
 
@@ -140,8 +141,9 @@
 | `npm run test:price-change-print` | พิมพ์ป้ายทั้ง batch ราคาเปลี่ยน | 8 |
 | `npm run test:department-login` · `npm run test:hero-links` | หน้าล็อกอินแยกแผนก · ปุ่มลิงก์ฟอร์ม + ปุ่มนำทาง 8 ช่อง | 6 · 5 |
 | `npm run test:customer-upload` · `npm run test:customer-agent` | `upload-customer-history.mjs` · Customer Agent + SQL/RPC บน PGlite | 8 · 21 |
+| `npm run test:audit-log` | `auditLogCore.ts` · `audit-log-setup.sql` (RLS/RPC/IP/Auth/Prune บน PGlite) | 8 |
 
-รวม `node --test *.test.mjs editprice/*.test.mjs` = **369 ข้อ** + `npm run test:repair-agents` = **6 ข้อ** (14 สคริปต์เทส + สคริปต์ซ่อม Task) — ถ้าจำนวนลดลงแปลว่าเทสหาย ให้ตรวจก่อนสรุปว่า "ผ่าน" · Agent ทุกตัวมี `--dry-run` (อ่าน MSSQL อย่างเดียว) `--once` (ซิงค์ทันทีนอกตารางเวลา) `--print-sql` (ไม่ต่อ DB) และ Price/Promotion/Customer มี `--help`
+รวม `node --test *.test.mjs editprice/*.test.mjs` = **377 ข้อ** + `npm run test:repair-agents` = **6 ข้อ** (15 สคริปต์เทส + สคริปต์ซ่อม Task) — ถ้าจำนวนลดลงแปลว่าเทสหาย ให้ตรวจก่อนสรุปว่า "ผ่าน" · Agent ทุกตัวมี `--dry-run` (อ่าน MSSQL อย่างเดียว) `--once` (ซิงค์ทันทีนอกตารางเวลา) `--print-sql` (ไม่ต่อ DB) และ Price/Promotion/Customer มี `--help`
 
 **แก้อะไรให้รันอะไรเพิ่ม:**
 - helper ร่วมของ Agent (`mssql-readonly.mjs`) → รันชุด Price + Pending + Stock + Promotion + Customer ทั้งหมด

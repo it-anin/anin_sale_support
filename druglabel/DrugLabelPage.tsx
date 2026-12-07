@@ -9,6 +9,7 @@ import { translateMedicineLabel, getTargetLangs } from './translate';
 import { AnimatedLogoText } from '../AnimatedLogo';
 import { PageNavRow } from '../pageAccess';
 import { SearchIcon } from '../SearchIcon';
+import { compactSummary, logAuditEvent } from '../auditLog';
 
 // ข้อมูลหัวฉลาก/ท้ายฉลากของแต่ละสาขา — สาขาที่ใช้ = ตามรหัสที่ล็อกอิน ไม่มีปุ่มให้เลือกเองแล้ว (2569-10-13)
 // code ต้องตรงกับ `PROFILES[].branch` ใน auth.ts · address = ที่อยู่สาขา (หัวฉลากแถวล่าง แทนชื่อสาขาภาษาอังกฤษเดิม ซึ่งตัดออกแล้ว)
@@ -307,6 +308,17 @@ export function DrugLabelPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onG
         if (trErr) throw trErr;
       }
 
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'druglabel',
+        summary: compactSummary([
+          'เพิ่มฉลากยา',
+          `SKU ${sku}`,
+          addForm.translations['th'].trade_name.trim() || null,
+          `${translations.length} ภาษา`,
+        ]),
+      });
+
       setShowAddModal(false);
       setAddForm(emptyForm());
       if (lastQuery) void doSearch(lastQuery, lang);
@@ -537,6 +549,15 @@ export function DrugLabelPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onG
         (missing > 0 ? `⚠️ มี ${missing} แถวที่บันทึกคำแปลไม่ได้ (หา id ของรายการยาไม่เจอ)\n` : '') +
         `ขั้นถัดไป: เปิดแต่ละ SKU → ✏️ แก้ไขข้อมูล → ✨ แปลด้วย AI เพื่อเติมภาษาอื่น`
       );
+      void logAuditEvent({
+        eventType: 'upload',
+        page: 'druglabel',
+        summary: compactSummary([
+          `นำเข้าฉลากยา ไฟล์ ${file.name}`,
+          `เพิ่มใหม่ ${newRows.length.toLocaleString()}`,
+          `เขียนทับ ${overwriteCount.toLocaleString()}`,
+        ]),
+      });
       if (lastQuery) void doSearch(lastQuery, lang);
     } catch (err: unknown) {
       setImportMsg(`❌ ${err instanceof Error ? err.message : String(err)}`);
@@ -666,6 +687,16 @@ export function DrugLabelPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onG
         .upsert(translations, { onConflict: 'medicine_id,lang' });
       if (trErr) throw trErr;
 
+      void logAuditEvent({
+        eventType: 'update',
+        page: 'druglabel',
+        summary: compactSummary([
+          'แก้ไขฉลากยา',
+          `SKU ${sku}`,
+          editForm.translations['th'].trade_name.trim() || selected.trade_name || null,
+        ]),
+      });
+
       setShowEditModal(false);
       if (lastQuery) {
         await doSearch(lastQuery, lang, selected.id);
@@ -697,6 +728,11 @@ export function DrugLabelPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onG
       const { error: medErr } = await supabaseLabelWrite
         .from('medicines').delete().eq('id', selected.id);
       if (medErr) throw medErr;
+      void logAuditEvent({
+        eventType: 'delete',
+        page: 'druglabel',
+        summary: compactSummary(['ลบฉลากยา', `SKU ${selected.sku}`, selected.trade_name || null]),
+      });
       setShowDeleteModal(false);
       setSelected(null);
       setResults(prev => prev.filter(m => m.id !== selected.id));
@@ -735,6 +771,17 @@ export function DrugLabelPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onG
       .map(n => n.outerHTML).join('\n');
     const win = window.open('', '_blank', 'width=800,height=600,left=-1000,top=-1000');
     if (!win) { setError('ไม่สามารถเปิดหน้าต่างพิมพ์ได้ — กรุณาอนุญาต pop-ups'); return; }
+    void logAuditEvent({
+      eventType: 'print',
+      page: 'druglabel',
+      summary: compactSummary([
+        'พิมพ์ฉลากยา',
+        `SKU ${selected.sku}`,
+        selected.trade_name || null,
+        `ภาษา ${lang.toUpperCase()}`,
+        userBranch ? `สาขา ${userBranch}` : null,
+      ]),
+    });
     win.document.open();
     win.document.write(`<!doctype html><html lang="th"><head>
       <meta charset="UTF-8"/><title>Print Label</title>${headMarkup}

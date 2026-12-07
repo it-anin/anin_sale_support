@@ -14,6 +14,7 @@ import type { PromotionSyncApi } from './usePromotionSync';
 import { loadPromotionItems } from './promotionData';
 import { PROMOTION_LABEL_CSS } from './promotionLabel';
 import { labelHtmlFor, printPromotionLabels, type PromotionPrintEntry } from './promotionPrint';
+import { compactSummary, logAuditEvent } from './auditLog';
 import {
   EMPTY_CART, canPrint, countUnpriced, daysLeft, describeDaysLeft, describePromotionProblem, formatPromoRange, groupItems,
   groupSelection, isInRange, isInfoOnly, isNewItem, itemWarnings, matchesFreeItems, matchesQuery, normalizeQty, parseCart, promotionKey, pruneCart,
@@ -356,6 +357,18 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
       setMessage(result.reason === 'blocked'
         ? 'เปิดหน้าพิมพ์ไม่ได้ — กรุณาอนุญาต pop-ups ของเว็บนี้แล้วลองอีกครั้ง'
         : 'ไม่มีรายการที่พิมพ์ได้ (ต้องมีราคาโปรหรือข้อความโปร)');
+    } else {
+      const totalCopies = entries.reduce((sum, e) => sum + (e.qty || 1), 0);
+      const first = entries.length === 1 ? entries[0].item : null;
+      void logAuditEvent({
+        eventType: 'print',
+        page: 'promotion',
+        summary: compactSummary([
+          `พิมพ์ป้ายโปรโมชั่น ${entries.length.toLocaleString()} รายการ (${totalCopies.toLocaleString()} ป้าย)`,
+          first ? `SKU ${first.sku}` : null,
+          first ? first.item_name : null,
+        ]),
+      });
     }
   }, [generateBarcode]);
   const printRow = useCallback((item: PromotionItem) => print([{ item, qty: cartRef.current.qty[promotionKey(item)] ?? 1 }]), [print]);

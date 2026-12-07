@@ -31,6 +31,20 @@ import { describePriceSyncProblem } from './priceSyncHealth';
 import { loadPriceChangePrintProducts } from './priceChangePrint';
 import { loadAuthProfile, saveAuthProfile, clearAuthProfile, BRANCH_PROFILE_CODES, STORE_BRANCH_CODES, type Profile } from './auth';
 import { PageVisibilityContext, PageNotificationContext, PurchasingNavigationContext, PageNavRow, PAGE_NAV, DEFAULT_VISIBILITY, type PageId, type PageVisibility, type NavHandlers } from './pageAccess';
+import { SystemAdminPage } from './SystemAdminPage';
+import {
+  clearSessionMarker,
+  clearSystemAdminSession,
+  compactSummary,
+  loadSystemAdminSession,
+  logAuditEvent,
+  markSessionStarted,
+  saveSystemAdminSession,
+  shouldLogSessionStart,
+  systemAdminLogout,
+  verifySystemAdminSession,
+  type SystemAdminSession,
+} from './auditLog';
 import './App.css';
 
 // Types
@@ -369,15 +383,18 @@ const App: React.FC = () => {
   const [locationBusy, setLocationBusy] = useState(false);
   const locationFileRef = useRef<HTMLInputElement>(null);
   const [requestedPage, setCurrentPage] = useState<PageId>('pricetag');
-  const [authProfile, setAuthProfile] = useState<Profile | null>(loadAuthProfile);
+  const [systemAdminSession, setSystemAdminSession] = useState<SystemAdminSession | null>(() => loadSystemAdminSession());
+  const [authProfile, setAuthProfile] = useState<Profile | null>(() => (loadSystemAdminSession() ? null : loadAuthProfile()));
+  const [systemAdminNotice, setSystemAdminNotice] = useState('');
+  const deptAuthActive = Boolean(authProfile && !systemAdminSession);
   // Mounted across page changes. The Price button only changes the visible page.
   const {
     dataVersion: priceDataVersion, updatedAt: priceUpdatedAt, available: priceSyncAvailable,
     requestRefresh: requestPriceRefresh, refreshing: priceRefreshing, refreshMessage: priceRefreshMessage,
     refreshError: priceRefreshError, syncProblem: priceSyncProblem,
-  } = usePriceSync(!!authProfile);
+  } = usePriceSync(deptAuthActive);
   // Promotion: สถานะซิงค์ + จุดแดง + วันนี้เวลาไทย — mount ที่นี่ (เหนือด่านล็อกอิน) เพื่อให้ปุ่มนำทางทุกหน้ารู้เมื่อมีโปรใหม่
-  const promotion = usePromotionSync(!!authProfile, authProfile?.id ?? null);
+  const promotion = usePromotionSync(deptAuthActive, deptAuthActive ? (authProfile?.id ?? null) : null);
   const priceUpdatedAtRef = useRef(priceUpdatedAt);
   priceUpdatedAtRef.current = priceUpdatedAt;
   const [pageVisibility, setPageVisibility] = useState<PageVisibility>(DEFAULT_VISIBILITY);
@@ -777,14 +794,93 @@ const App: React.FC = () => {
     }, ADMIN_MODAL_CLOSE_MS);
   };
 
+  const tryUnlockAdmin = () => {
+    if (adminPw === (import.meta.env.VITE_ADMIN_PASSWORD || 'admin1234')) {
+      setAdminVerified(true);
+      void logAuditEvent({
+        profileId: authProfile?.id,
+        eventType: 'admin_unlock',
+        page: currentPage,
+        summary: 'ปลดล็อกเมนู Admin (⚙️) สำเร็จ',
+      });
+    } else {
+      setAdminPwError(true);
+      if (adminPw) {
+        void logAuditEvent({
+          profileId: authProfile?.id,
+          eventType: 'admin_unlock_failed',
+          page: currentPage,
+          summary: 'ใส่รหัสผ่านเมนู Admin (⚙️) ไม่ถูกต้อง',
+        });
+      }
+    }
+  };
+
+  // ยืนยัน session token ของ System Admin เมื่อรีโหลดแท็บ (ถ้าหมดอายุหรือถูกยกเลิกให้กลับหน้าล็อกอิน)
+  useEffect(() => {
+    if (!systemAdminSession) return;
+    let active = true;
+    void verifySystemAdminSession(systemAdminSession.token).then(valid => {
+      if (!active || valid) return;
+      clearSystemAdminSession();
+      setSystemAdminSession(null);
+      setSystemAdminNotice('เซสชัน System Admin หมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    });
+    return () => { active = false; };
+  }, [systemAdminSession]);
+
+  // บันทึกการเปิดรอบใช้งาน (session_start) เมื่อล็อกอินค้างไว้ใน localStorage (เปิดแท็บใหม่หรือขึ้นวันใหม่เวลาไทย ไม่นับซ้ำตอน F5)
+  useEffect(() => {
+    if (!authProfile || systemAdminSession) return;
+    if (!shouldLogSessionStart(authProfile.id)) return;
+    markSessionStarted(authProfile.id);
+    void logAuditEvent({
+      profileId: authProfile.id,
+      eventType: 'session_start',
+      page: currentPage,
+      summary: `เปิดใช้งานรอบใหม่ด้วยรหัส ${authProfile.label}`,
+    });
+  }, [authProfile, systemAdminSession, currentPage]);
+
   const handleLogin = (profile: Profile) => {
+    setSystemAdminNotice('');
+    markSessionStarted(profile.id);
     saveAuthProfile(profile.id);
     setAuthProfile(profile);
+    void logAuditEvent({
+      profileId: profile.id,
+      eventType: 'login',
+      page: 'login',
+      summary: `เข้าสู่ระบบด้วยรหัส ${profile.label}`,
+    });
   };
   const handleLogout = () => {
+    if (authProfile) {
+      void logAuditEvent({
+        profileId: authProfile.id,
+        eventType: 'logout',
+        page: currentPage,
+        summary: `ออกจากระบบ (${authProfile.label})`,
+      });
+    }
+    clearSessionMarker();
     clearAuthProfile();
     setAuthProfile(null);
   };
+  const handleSystemAdminLogin = (session: SystemAdminSession) => {
+    setSystemAdminNotice('');
+    setAuthProfile(null);
+    saveSystemAdminSession(session);
+    setSystemAdminSession(session);
+  };
+  const handleSystemAdminLogout = useCallback((expired = false) => {
+    setSystemAdminSession(prev => {
+      if (prev && !expired) void systemAdminLogout(prev.token);
+      return null;
+    });
+    clearSystemAdminSession();
+    setSystemAdminNotice(expired ? 'เซสชัน System Admin หมดอายุ กรุณาเข้าสู่ระบบใหม่' : '');
+  }, []);
 
   // สาขาของผู้ใช้ที่ล็อกอินอยู่ — ล็อกตายตาม profile เปลี่ยนเองไม่ได้ (กันปริ้นผิดสาขา)
   // null = ไม่สังกัดสาขา (จัดซื้อ) → ซ่อนปุ่ม "เลือกตามหมวด" ทั้งปุ่ม
@@ -1049,6 +1145,17 @@ const App: React.FC = () => {
         ` · ข้าม ${skipped.toLocaleString()} แถว` +
         (conflicts.length ? ` · ⚠️ ซ้ำคนละหมวด ${conflicts.length}` : '')
       );
+      void logAuditEvent({
+        profileId: authProfile?.id,
+        eventType: 'upload',
+        page: 'pricetag',
+        summary: compactSummary([
+          `อัปโหลดหมวดสินค้าสาขา ${branch}`,
+          `ไฟล์ ${file.name}`,
+          `${rows.length.toLocaleString()} SKU`,
+          removed ? `ลบเดิม ${removed.toLocaleString()}` : null,
+        ]),
+      });
       setCategoryCounts(null);              // ล้าง cache badge
       setLocationOptions(null);             // รหัสชั้นวางอาจเปลี่ยนจากไฟล์ใหม่
       if (activeSel) loadSelection(activeSel, branch);   // reload สิ่งที่เปิดค้างอยู่
@@ -1531,8 +1638,16 @@ ${sheetsHtml}
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const win = window.open(url, '_blank');
-    if (win) setTimeout(() => URL.revokeObjectURL(url), 5000);
-  }, [selectedProducts, generateQR]);
+    if (win) {
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      void logAuditEvent({
+        profileId: authProfile?.id,
+        eventType: 'print',
+        page: 'pricetag',
+        summary: `พิมพ์สติกเกอร์ QR ${selectedProducts.size.toLocaleString()} รายการ (${allStickers.length.toLocaleString()} ดวง)`,
+      });
+    }
+  }, [selectedProducts, generateQR, authProfile?.id]);
 
   // Thermal QR Print
   const handlePrintThermal = useCallback(async (s: ThermalSettings) => {
@@ -1609,17 +1724,38 @@ ${sheetsHtml}
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const win = window.open(url, '_blank');
-    if (win) setTimeout(() => URL.revokeObjectURL(url), 5000);
-  }, [selectedProducts, generateQR]);
+    if (win) {
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      void logAuditEvent({
+        profileId: authProfile?.id,
+        eventType: 'print',
+        page: 'pricetag',
+        summary: `พิมพ์สติกเกอร์ Thermal QR ${selectedProducts.size.toLocaleString()} รายการ (${stickers.length.toLocaleString()} ดวง)`,
+      });
+    }
+  }, [selectedProducts, generateQR, authProfile?.id]);
 
   // Print
   const handlePrint = () => {
     setPrintSingle(null);
+    const labelCount = Array.from(selectedProducts.values()).reduce((sum, p) => sum + p.quantity, 0);
+    void logAuditEvent({
+      profileId: authProfile?.id,
+      eventType: 'print',
+      page: 'pricetag',
+      summary: `พิมพ์ป้ายราคา ${selectedProducts.size.toLocaleString()} รายการ (${labelCount.toLocaleString()} ป้าย)`,
+    });
     window.print();
   };
 
   const handlePrintSingleLabel = (product: SelectedProduct) => {
     setPrintSingle(product);
+    void logAuditEvent({
+      profileId: authProfile?.id,
+      eventType: 'print',
+      page: 'pricetag',
+      summary: compactSummary(['พิมพ์ป้ายราคาเดี่ยว', `SKU ${product.sku}`, product.name, `${product.quantity} ป้าย`]),
+    });
     setTimeout(() => {
       window.print();
       setPrintSingle(null);
@@ -1637,6 +1773,12 @@ ${sheetsHtml}
       flushSync(() => setPrintBatchProducts(products));
       await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>('.print-only img'))
         .map(img => img.decode()));
+      void logAuditEvent({
+        profileId: authProfile?.id,
+        eventType: 'print',
+        page: 'pricetag',
+        summary: `พิมพ์ป้ายราคารอบแจ้งเตือนราคาเปลี่ยน ${products.length.toLocaleString()} รายการ`,
+      });
       window.print();
     } catch (err) {
       setPriceChangePrintError(err instanceof Error ? err.message : 'เตรียมป้ายราคาสำหรับพิมพ์ไม่สำเร็จ');
@@ -1692,8 +1834,16 @@ ${sheetsHtml}
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const win = window.open(url, '_blank');
-    if (win) win.onload = () => URL.revokeObjectURL(url);
-  }, [thermalSettings, generateQR]);
+    if (win) {
+      win.onload = () => URL.revokeObjectURL(url);
+      void logAuditEvent({
+        profileId: authProfile?.id,
+        eventType: 'print',
+        page: 'pricetag',
+        summary: compactSummary(['พิมพ์ Thermal QR เดี่ยว', `SKU ${product.sku}`, product.name, `${qty} ดวง`]),
+      });
+    }
+  }, [thermalSettings, generateQR, authProfile?.id]);
 
   // Stats
   const totalItems = selectedProducts.size;
@@ -1705,9 +1855,25 @@ ${sheetsHtml}
     generateQR(previewBarcodeProduct.barcode).then(setPreviewQrSrc);
   }, [previewBarcodeProduct, generateQR]);
 
+  // โปรไฟล์ System Admin — เข้าหน้าดูแลระบบและดู Audit Log โดยเฉพาะ ไม่โหลดหน้างานแผนกอื่น
+  if (systemAdminSession) {
+    return (
+      <SystemAdminPage
+        session={systemAdminSession}
+        onLogout={handleSystemAdminLogout}
+      />
+    );
+  }
+
   // Gate: ต้องล็อกอินก่อนเข้าใช้งานโปรแกรม
   if (!authProfile) {
-    return <LoginPage onLogin={handleLogin} />;
+    return (
+      <LoginPage
+        onLogin={handleLogin}
+        onSystemAdminLogin={handleSystemAdminLogin}
+        systemAdminNotice={systemAdminNotice}
+      />
+    );
   }
 
   const navHandlers: NavHandlers = {
@@ -2667,8 +2833,7 @@ ${sheetsHtml}
                       onChange={e => { setAdminPw(e.target.value); setAdminPwError(false); }}
                       onKeyDown={e => {
                         if (e.key !== 'Enter') return;
-                        if (adminPw === (import.meta.env.VITE_ADMIN_PASSWORD || 'admin1234')) setAdminVerified(true);
-                        else setAdminPwError(true);
+                        tryUnlockAdmin();
                       }}
                     />
                     {/* ดีไซน์ "3D Tile" — แบบที่ 9 จาก public/r05106-upload-btn-designs.html (2569-09-25)
@@ -2676,10 +2841,7 @@ ${sheetsHtml}
                     <button
                       type="button"
                       className="page-settings-unlock"
-                      onClick={() => {
-                        if (adminPw === (import.meta.env.VITE_ADMIN_PASSWORD || 'admin1234')) setAdminVerified(true);
-                        else setAdminPwError(true);
-                      }}
+                      onClick={tryUnlockAdmin}
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -2699,7 +2861,15 @@ ${sheetsHtml}
                   <button
                     type="button"
                     className="price-refresh-badge"
-                    onClick={() => { void requestPriceRefresh(); }}
+                    onClick={() => {
+                      void logAuditEvent({
+                        profileId: authProfile?.id,
+                        eventType: 'admin_action',
+                        page: 'pricetag',
+                        summary: 'สั่งอัปเดตข้อมูลป้ายราคาเร่งด่วนผ่านเมนู Admin (⚙️)',
+                      });
+                      void requestPriceRefresh();
+                    }}
                     disabled={priceRefreshing || priceSyncAvailable !== true}
                     aria-busy={priceRefreshing}
                   >
@@ -2717,7 +2887,15 @@ ${sheetsHtml}
                   <button
                     type="button"
                     className="price-refresh-badge"
-                    onClick={() => { void promotion.requestRefresh(); }}
+                    onClick={() => {
+                      void logAuditEvent({
+                        profileId: authProfile?.id,
+                        eventType: 'admin_action',
+                        page: 'promotion',
+                        summary: 'สั่งอัปเดตข้อมูลโปรโมชั่นเร่งด่วนผ่านเมนู Admin (⚙️)',
+                      });
+                      void promotion.requestRefresh();
+                    }}
                     disabled={promotion.refreshing || promotion.available !== true}
                     aria-busy={promotion.refreshing}
                   >

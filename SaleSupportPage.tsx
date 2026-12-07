@@ -8,6 +8,7 @@ import { MasterUploadNotice, type ViewportRect } from './MasterUploadNotice';
 import { MasterRejectNotice } from './MasterRejectNotice';
 import { MasterUploadProgress, type MasterUploadRun } from './MasterUploadProgress';
 import { mapMasterUploadHeaders, masterUploadHeaderIssue, readMasterHeaderCells, type MasterColumnDiff } from './masterColumns';
+import { compactSummary, logAuditEvent } from './auditLog';
 
 const ORDER_BRANCHES = ['SRC', 'KKL', 'SSS', 'SALE_ADMIN', 'Warehouse'] as const;
 /** ผู้ลงรายการ BackOrder — ต้องตรงกับ CHECK ของ ss_backorders.branch เป๊ะ ๆ
@@ -2100,6 +2101,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       setSaveError(`บันทึกไม่สำเร็จ: ${error.message}`);
       return;
     }
+    void logAuditEvent({
+      eventType: 'create',
+      page: 'salesupport',
+      summary: compactSummary([
+        `เพิ่ม BackOrder (${branchCodeLabel(branch)})`,
+        `SKU ${backOrderForm.sku.trim()}`,
+        backOrderForm.product_name.trim() || null,
+        `จำนวน ${backOrderForm.pending_qty}${backOrderForm.unit.trim() ? ` ${backOrderForm.unit.trim()}` : ''}`,
+      ]),
+    });
     void notifyBranchUpdate(branch, {
       menuId: 'backorder', tableName: 'ss_backorders', title: 'เพิ่ม BackOrder ใหม่',
       detail: [backOrderForm.sku, backOrderForm.product_name].filter(Boolean).join(' · '),
@@ -2197,6 +2208,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     if (error) {
       setSaveError(`บันทึกไม่สำเร็จ: ${error.message}`);
     } else {
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'salesupport',
+        summary: compactSummary([
+          `เพิ่ม Order (${branchCodeLabel(orderBranch)})`,
+          `SKU ${orderForm.sku.trim()}`,
+          orderForm.product_name.trim() || null,
+          `จำนวน ${orderForm.qty}${orderForm.unit.trim() ? ` ${orderForm.unit.trim()}` : ''}`,
+        ]),
+      });
       void notifyBranchUpdate(orderBranch, {
         menuId: 'order', tableName: 'ss_orders', title: 'เพิ่ม Order ใหม่',
         detail: [orderForm.sku, orderForm.product_name].filter(Boolean).join(' · '),
@@ -2286,6 +2307,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       };
       const { error, id: newRequestId } = await insertWithContactChannelFallback('ss_request_items', requestPayload);
       if (error) throw new Error(`บันทึกไม่สำเร็จ: ${error.message}`);
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'salesupport',
+        summary: compactSummary([
+          `เพิ่ม Request Item (${branchCodeLabel(requestBranch)})`,
+          requestForm.sku.trim() ? `SKU ${requestForm.sku.trim()}` : null,
+          requestForm.product_name.trim(),
+          `จำนวน ${requestForm.qty}`,
+        ]),
+      });
       void notifyBranchUpdate(requestBranch, {
         menuId: 'request', tableName: 'ss_request_items', title: 'เพิ่ม Request Item ใหม่',
         detail: [requestForm.sku, requestForm.product_name].filter(Boolean).join(' · '),
@@ -2352,6 +2383,15 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       }).select('id');
       if (error) throw new Error(`บันทึกไม่สำเร็จ: ${error.message}`);
       const newProductId = inserted?.[0]?.id ? String(inserted[0].id) : null;
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'salesupport',
+        summary: compactSummary([
+          `เพิ่ม New Product (${branchCodeLabel(productForm.branch)})`,
+          productForm.name_brand.trim(),
+          `Ask ${productForm.ask_qty}`,
+        ]),
+      });
       void notifyBranchUpdate(productForm.branch, {
         menuId: 'newproduct', tableName: 'ss_new_products', title: 'เพิ่ม New Product ใหม่',
         detail: productForm.name_brand,
@@ -2433,6 +2473,11 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
         if (error) throw new Error(`บันทึกไม่สำเร็จ: ${error.message}`);
       }
       setSupplierMsg(`✓ นำเข้า Supplier ${suppliers.length} รายการ`);
+      void logAuditEvent({
+        eventType: 'upload',
+        page: 'salesupport',
+        summary: compactSummary([`อัปโหลด Supplier`, `ไฟล์ ${file.name}`, `${suppliers.length.toLocaleString()} รายการ`]),
+      });
       void notifyBranchUpdate(undefined, {
         menuId: 'supplier', tableName: 'ss_suppliers', title: 'อัปเดต Supplier',
         detail: `นำเข้า Supplier ${suppliers.length.toLocaleString()} รายการ`,
@@ -2626,6 +2671,11 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       const summary = describeMasterDiff(diff);
       setMasterMsg(`✓ อัปเดต Product Master แล้ว — ${summary}`
         + (logError ? ` · ⚠️ บันทึกเวลาอัปโหลดไม่สำเร็จ (${logError.message})` : ''));
+      void logAuditEvent({
+        eventType: 'upload',
+        page: 'salesupport',
+        summary: compactSummary([`อัปโหลด Product Master`, `ไฟล์ ${parsed.fileName}`, summary]),
+      });
       // แจ้งเฉพาะ Sale Admin — ผู้ใช้สั่ง 2569-10-12 "การอัปโหลด Product Master ไม่ต้องแจ้งเตือนไปที่สาขา SRC/KKL/SSS"
       // ⚠️ ต้องส่ง 'SALE_ADMIN' ตรง ๆ ห้ามกลับไปส่ง undefined — undefined = fan-out ทั้ง NOTIFIED_BRANCHES (รวม SRC/KKL/SSS)
       // ⚠️ เฉพาะการอัปโหลดไฟล์ — ➕ เพิ่มสินค้า / ✏️ แก้ไขทีละตัว / อัปโหลด Supplier ยังแจ้งทุกสาขาเหมือนเดิม (ไม่ได้ขอ)
@@ -2675,6 +2725,11 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
         ? `SKU "${masterForm.sku.trim()}" มีอยู่ใน Product Master แล้ว`
         : `บันทึกไม่สำเร็จ: ${error.message}`);
     } else {
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'salesupport',
+        summary: compactSummary(['เพิ่ม Product Master', `SKU ${masterForm.sku.trim()}`, masterForm.name.trim() || null]),
+      });
       void notifyBranchUpdate(undefined, {
         menuId: 'products', tableName: 'product_master', recordId: masterForm.sku,
         title: 'เพิ่มสินค้าใน Product Master', detail: masterForm.sku,
@@ -2756,6 +2811,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     setSelectedOrder(o => (o ? { ...o, [step.key]: next } : o));
     setRows(prev => prev.map(r => (String(r.id) === id ? { ...r, [step.key]: next } : r)));
     setStampTick(t => t + 1);   // อัปเดต badge ทันที
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        `อัปเดตสถานะ ${orderDetailLabel}`,
+        selectedOrder.sku ? `SKU ${String(selectedOrder.sku)}` : null,
+        selectedOrder.product_name ? String(selectedOrder.product_name) : null,
+        `${step.label} → ${next}`,
+      ]),
+    });
     void notifyBranchUpdate(selectedOrder.branch, {
       menuId: orderDetailMenuId, tableName: selectedOrderTable, recordId: selectedOrder.id,
       title: `อัปเดตสถานะ ${orderDetailLabel}`, detail: `${step.label} → ${next}`,
@@ -2845,6 +2910,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     const detail = cancelling
       ? `ยกเลิกรายการ · เหตุผล: ${reason.trim()}`
       : 'คืนสถานะรายการที่เคยยกเลิก';
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        `${cancelling ? 'ยกเลิก' : 'คืนสถานะ'} ${orderDetailLabel}`,
+        selectedOrder.sku ? `SKU ${String(selectedOrder.sku)}` : null,
+        selectedOrder.product_name ? String(selectedOrder.product_name) : null,
+        detail,
+      ]),
+    });
     // ⚠️ ไม่เรียก notifyBranchUpdate เหมือน applyStepChange — guard ของมันคือ `!isPurchasing && !isWarehouse`
     //    แต่ปุ่มนี้มีเฉพาะสาขา จึงเป็น no-op ที่การันตีอยู่แล้ว · อีก 2 ตัว guard เป็น isBranchUser พอดี
     // ⚠️ meta ต้องใช้ orderDetailMenuId / selectedOrderTable ห้าม hardcode — ไม่งั้นแจ้งเตือนของ Order
@@ -2915,15 +2990,26 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       return;
     }
     setWhMsg('✓ บันทึกแล้ว');
+    const whChangedDetail = orderWarehouseFields
+      .filter(f => (whForm[f.key] ?? '') !== whSavedValues[f.key])
+      .map(f => `${f.label}: ${whForm[f.key] || 'ล้างค่า'}`)
+      .join(' · ');
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        `คลังสินค้าอัปเดต ${orderDetailLabel}`,
+        selectedOrder.sku ? `SKU ${String(selectedOrder.sku)}` : null,
+        selectedOrder.product_name ? String(selectedOrder.product_name) : null,
+        whChangedDetail || null,
+      ]),
+    });
     void notifyBranchUpdate(selectedOrder.branch, {
       menuId: orderDetailMenuId, tableName: selectedOrderTable, recordId: selectedOrder.id,
       title: `คลังสินค้าอัปเดต ${orderDetailLabel}`,
       itemSku: selectedOrder.sku,
       itemName: selectedOrder.product_name,
-      detail: orderWarehouseFields
-        .filter(f => (whForm[f.key] ?? '') !== whSavedValues[f.key])
-        .map(f => `${f.label}: ${whForm[f.key] || 'ล้างค่า'}`)
-        .join(' · '),
+      detail: whChangedDetail,
     });
     setSelectedOrder(o => (o ? { ...o, ...patch } : o));
     // อัปเดตแถวในตารางทันที ไม่ต้อง refetch — คอลัมน์เหล่านี้อยู่ในตารางอยู่แล้ว
@@ -2952,15 +3038,26 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       return;
     }
     setPurchasingOrderMsg('✓ บันทึกแล้ว');
+    const purChangedDetail = PURCHASING_ORDER_FIELDS
+      .filter(f => (purchasingOrderForm[f.key] ?? '') !== purchasingOrderSavedValues[f.key])
+      .map(f => `${f.label}: ${purchasingOrderForm[f.key] || 'ล้างค่า'}`)
+      .join(' · ');
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        'จัดซื้ออัปเดต Order',
+        selectedOrder.sku ? `SKU ${String(selectedOrder.sku)}` : null,
+        selectedOrder.product_name ? String(selectedOrder.product_name) : null,
+        purChangedDetail || null,
+      ]),
+    });
     void notifyBranchUpdate(selectedOrder.branch, {
       menuId: 'order', tableName: 'ss_orders', recordId: selectedOrder.id,
       title: 'จัดซื้ออัปเดต Order',
       itemSku: selectedOrder.sku,
       itemName: selectedOrder.product_name,
-      detail: PURCHASING_ORDER_FIELDS
-        .filter(f => (purchasingOrderForm[f.key] ?? '') !== purchasingOrderSavedValues[f.key])
-        .map(f => `${f.label}: ${purchasingOrderForm[f.key] || 'ล้างค่า'}`)
-        .join(' · '),
+      detail: purChangedDetail,
     });
     setSelectedOrder(order => (order ? { ...order, ...patch } : order));
     setRows(previous => previous.map(row => (String(row.id) === id ? { ...row, ...patch } : row)));
@@ -3057,6 +3154,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
         itemName: meta.itemName ?? patch.product_name ?? patch.name ?? patch.name_brand
           ?? sourceRow?.product_name ?? sourceRow?.name ?? sourceRow?.name_brand,
       };
+      void logAuditEvent({
+        eventType: 'update',
+        page: 'salesupport',
+        summary: compactSummary([
+          resolved.title || `แก้ไข ${menu.label}`,
+          resolved.itemSku ? `SKU ${String(resolved.itemSku)}` : null,
+          resolved.itemName ? String(resolved.itemName) : null,
+          resolved.detail,
+        ]),
+      });
       void notifyBranchUpdate(notificationBranch, resolved);
       // สาขาแก้แถวเดิม (เช่น เปลี่ยนจำนวน/วันที่ต้องการ) → แจ้งแผนกที่รับผิดชอบด้วย
       // 🚨 **ต้องเป็น whitelist ทีละเมนูเสมอ ห้ามกลับด้านเป็น "ทุกเมนูยกเว้น order"** — ฟังก์ชันนี้
@@ -3087,6 +3194,17 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     setRows(prev => prev.map(r => (String(r.id) === id ? { ...r, status } : r)));
     setSelectedRequest(prev => prev && String(prev.id) === id ? { ...prev, status } : prev);
     const statusMenu: MenuId = table === 'ss_request_items' ? 'request' : table === 'ss_new_products' ? 'newproduct' : 'ticket';
+    const tableLabel = table === 'ss_request_items' ? 'Request Item' : table === 'ss_new_products' ? 'New Product' : 'Ticket';
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        `อัปเดตสถานะ ${tableLabel}`,
+        itemSku ? `SKU ${String(itemSku)}` : null,
+        itemName ? String(itemName) : null,
+        `Status → ${status}`,
+      ]),
+    });
     void notifyBranchUpdate(branch, {
       menuId: statusMenu, tableName: table, recordId: id,
       title: 'อัปเดต Status', detail: `Status → ${status}`,
@@ -3100,6 +3218,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     if (error) { setError(`บันทึก Availability ไม่สำเร็จ: ${error.message}`); return; }
     setRows(prev => prev.map(r => (String(r.id) === id ? { ...r, availability } : r)));
     setSelectedRequest(prev => prev && String(prev.id) === id ? { ...prev, availability } : prev);
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        'อัปเดต Availability (Request Item)',
+        itemSku ? `SKU ${String(itemSku)}` : null,
+        itemName ? String(itemName) : null,
+        availability,
+      ]),
+    });
     void notifyBranchUpdate(branch, {
       menuId: 'request', tableName: 'ss_request_items', recordId: id,
       title: 'อัปเดต Availability', detail: `Availability → ${availability}`,
@@ -3116,6 +3244,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     if (error) { setError(`บันทึก MOQ ไม่สำเร็จ: ${error.message}`); return; }
     setRows(prev => prev.map(r => (String(r.id) === id ? { ...r, moq: value } : r)));
     setSelectedRequest(prev => prev && String(prev.id) === id ? { ...prev, moq: value } : prev);
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        'อัปเดต MOQ (Request Item)',
+        itemSku ? `SKU ${String(itemSku)}` : null,
+        itemName ? String(itemName) : null,
+        `MOQ → ${value ?? '(ว่าง)'}`,
+      ]),
+    });
     void notifyBranchUpdate(branch, {
       menuId: 'request', tableName: 'ss_request_items', recordId: id,
       title: 'อัปเดต MOQ', detail: `MOQ → ${value ?? '(ว่าง)'}`,
@@ -3132,6 +3270,15 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     if (error) { setError(`บันทึก SKU ไม่สำเร็จ: ${error.message}`); return; }
     setRows(prev => prev.map(r => (String(r.id) === id ? { ...r, sku: value } : r)));
     setSelectedRequest(prev => prev && String(prev.id) === id ? { ...prev, sku: value } : prev);
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        'อัปเดต SKU (Request Item)',
+        itemName ? String(itemName) : null,
+        `SKU → ${value ?? '(ว่าง)'}`,
+      ]),
+    });
     void notifyBranchUpdate(branch, {
       menuId: 'request', tableName: 'ss_request_items', recordId: id,
       title: 'อัปเดต SKU', detail: `SKU → ${value ?? '(ว่าง)'}`,
@@ -3150,6 +3297,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     if (error) { setError(`บันทึกเลขที่ PO ไม่สำเร็จ: ${error.message}`); return; }
     setRows(prev => prev.map(r => (String(r.id) === id ? { ...r, po_no: value } : r)));
     setSelectedOrder(prev => prev && String(prev.id) === id ? { ...prev, po_no: value } : prev);
+    void logAuditEvent({
+      eventType: 'update',
+      page: 'salesupport',
+      summary: compactSummary([
+        'อัปเดตเลขที่ PO (BackOrder)',
+        itemSku ? `SKU ${String(itemSku)}` : null,
+        itemName ? String(itemName) : null,
+        `PO → ${value ?? '(ว่าง)'}`,
+      ]),
+    });
     void notifyBranchUpdate(branch, {
       menuId: 'backorder', tableName: 'ss_backorders', recordId: id,
       title: 'อัปเดตเลขที่ PO', detail: `เลขที่ PO → ${value ?? '(ว่าง)'}`,
@@ -3189,6 +3346,16 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
     setSelectedOrder(prev => prev && String(prev.id) === deleteTarget.id ? null : prev);
     setSelectedRequest(prev => prev && String(prev.id) === deleteTarget.id ? null : prev);
     setDetailView(prev => prev && String(prev.row.id) === deleteTarget.id ? null : prev);
+    void logAuditEvent({
+      eventType: 'delete',
+      page: 'salesupport',
+      summary: compactSummary([
+        `ลบข้อมูล ${deleteTarget.label}`,
+        deleteTarget.branch ? `สาขา ${branchCodeLabel(deleteTarget.branch)}` : null,
+        deleteTarget.itemSku ? `SKU ${deleteTarget.itemSku}` : null,
+        deleteTarget.itemName || null,
+      ]),
+    });
     void notifyBranchUpdate(deleteTarget.branch, {
       menuId: deleteTarget.menuId, tableName: deleteTarget.table, recordId: deleteTarget.id,
       title: `ลบข้อมูล ${deleteTarget.label}`, detail: `รหัสรายการ ${deleteTarget.id}`,
@@ -3229,6 +3396,15 @@ export function SaleSupportPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, o
       setSaveError(`บันทึกไม่สำเร็จ: ${error.message}`);
     } else {
       const newTicketId = inserted?.[0]?.id ? String(inserted[0].id) : null;
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'salesupport',
+        summary: compactSummary([
+          `เพิ่ม Ticket (${branchCodeLabel(ticketForm.branch)})`,
+          `แผนก ${ticketForm.department}`,
+          ticketForm.issue.trim(),
+        ]),
+      });
       void notifyBranchUpdate(ticketForm.branch, {
         menuId: 'ticket', tableName: 'ss_tickets', title: 'เพิ่ม Ticket ใหม่',
         detail: ticketForm.issue,
