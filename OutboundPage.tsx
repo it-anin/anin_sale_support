@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { AnimatedLogoText } from './AnimatedLogo';
 import { PageNavRow } from './pageAccess';
 import { PROFILES } from './auth';
+import { compactSummary, logAuditEvent } from './auditLog';
 import * as XLSX from 'xlsx';
 
 const BRANCHES = ['SRC', 'KKL', 'SSS'] as const;
@@ -316,10 +317,37 @@ export function OutboundPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGo
       const saved = rowFromDb(data as DbOutboundRow);
       // `saved` มาจาก rowFromDb ซึ่งไม่มีค่าที่ไม่ได้เก็บใน DB — ต้องยกมาจากแถวเดิมเอง ไม่งั้น dropdown หน่วยหายทันทีหลัง insert
       setRows(prev => prev.map(r => (r.id === id ? { ...saved, stockQty: r.stockQty, stockChecked: r.stockChecked, unitOptions: merged.unitOptions ?? r.unitOptions } : r)));
+      void logAuditEvent({
+        eventType: 'create',
+        page: 'outbound',
+        summary: compactSummary([
+          `เพิ่มรายการเบิกด่วน (${merged.branch})`,
+          merged.sku ? `SKU ${merged.sku}` : null,
+          merged.name || null,
+          merged.qty ? `จำนวน ${merged.qty}${merged.unit ? ` ${merged.unit}` : ''}` : null,
+        ]),
+      });
     } else {
       const { error } = await supabase.from('outbound_requests').update(body).eq('id', merged.id);
       if (error) { window.alert(`บันทึกไม่สำเร็จ: ${error.message}`); return; }
       setRows(prev => prev.map(r => (r.id === id ? merged : r)));
+      const actionLabel = patch.approved && !current.approved
+        ? 'อนุมัติเบิกด่วน'
+        : patch.outOfStock !== undefined && patch.outOfStock !== current.outOfStock
+          ? (patch.outOfStock ? 'แจ้งของหมด (เบิกด่วน)' : 'ยกเลิกสถานะของหมด (เบิกด่วน)')
+          : patch.requested && !current.requested
+            ? 'ส่งคำขอเบิกด่วน'
+            : 'แก้ไขรายการเบิกด่วน';
+      void logAuditEvent({
+        eventType: 'update',
+        page: 'outbound',
+        summary: compactSummary([
+          `${actionLabel} (${merged.branch})`,
+          merged.sku ? `SKU ${merged.sku}` : null,
+          merged.name || null,
+          merged.qty ? `จำนวน ${merged.qty}${merged.unit ? ` ${merged.unit}` : ''}` : null,
+        ]),
+      });
     }
   };
 
@@ -418,6 +446,16 @@ export function OutboundPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGo
     if (error) { window.alert(`ลบไม่สำเร็จ: ${error.message}\nแถวนี้ยังอยู่ในระบบ`); return; }
     if (!data || data.length === 0) {
       window.alert('ไม่พบรายการนี้ในฐานข้อมูลแล้ว (อาจมีคนอื่นลบไปก่อน) — จะเอาออกจากหน้าจอให้');
+    } else {
+      void logAuditEvent({
+        eventType: 'delete',
+        page: 'outbound',
+        summary: compactSummary([
+          `ลบรายการเบิกด่วน (${target?.branch ?? activeBranch})`,
+          target?.sku ? `SKU ${target.sku}` : null,
+          target?.name || null,
+        ]),
+      });
     }
     dropRowLocally(id);
   };
@@ -431,6 +469,13 @@ export function OutboundPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGo
     if (error) { window.alert(`ลบไม่สำเร็จ: ${error.message}\nรายการยังอยู่ในระบบ`); return; }
     if (!data || data.length < ids.length) {
       window.alert('บางรายการไม่พบในฐานข้อมูลแล้ว (อาจมีคนอื่นลบไปก่อน) — จะเอาออกจากหน้าจอให้');
+    }
+    if (data && data.length > 0) {
+      void logAuditEvent({
+        eventType: 'delete',
+        page: 'outbound',
+        summary: `ลบรายการเบิกด่วนที่เลือก (${activeBranch}) จำนวน ${data.length.toLocaleString()} รายการ`,
+      });
     }
     const idSet = new Set(ids);
     setRows(prev => prev.filter(r => !idSet.has(r.id)));
@@ -452,6 +497,11 @@ export function OutboundPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGo
     if (idsToDelete.length > 0) {
       const { error } = await supabase.from('outbound_requests').delete().in('id', idsToDelete);
       if (error) { window.alert(`ลบไม่สำเร็จ: ${error.message}\nรายการยังอยู่ในระบบ`); return; }
+      void logAuditEvent({
+        eventType: 'delete',
+        page: 'outbound',
+        summary: `ล้างรายการเบิกด่วนทั้งหมดของสาขา ${activeBranch} (${idsToDelete.length.toLocaleString()} รายการ)`,
+      });
     }
     // ⚠️ ห้ามเติมแถวร่างว่างให้ activeBranch เหมือนโค้ดเดิม — ปุ่มนี้เห็นเฉพาะคลัง (isWarehouse) และคลังไม่ควร
     // มีแถวร่างในเครื่องเลยสักแถว (เหตุผลเดียวกับจุด fetchRows/เพิ่มแถว ด้านบน) ล้างแล้วปล่อยว่างจริง ๆ
@@ -482,7 +532,13 @@ export function OutboundPage({ onGoPriceTag, onGoDrugLabel, onGoStockCheck, onGo
     const sequence = Number(localStorage.getItem(sequenceKey) || '0') + 1;
     localStorage.setItem(sequenceKey, String(sequence));
     const picklistNumber = `${day}${month}${year}${String(sequence).padStart(3, '0')}`;
-    XLSX.writeFile(workbook, `Picklist_${activeBranch}_เบิกด่วน_${picklistNumber}.xlsx`);
+    const filename = `Picklist_${activeBranch}_เบิกด่วน_${picklistNumber}.xlsx`;
+    XLSX.writeFile(workbook, filename);
+    void logAuditEvent({
+      eventType: 'export',
+      page: 'outbound',
+      summary: `ส่งออก Picklist ${filename} (${branchRows.length.toLocaleString()} รายการ)`,
+    });
   };
 
   const approveRow = (id: string) => {

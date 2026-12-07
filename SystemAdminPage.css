@@ -1,0 +1,843 @@
+/* ── System Admin Page — scoped ทั้งหมดใต้ .sysadmin-page ตามธีมฟ้าใส-กรมท่าของ ANIN ── */
+
+.sysadmin-page {
+  min-height: 100vh;
+  background: #faf8f5;
+  color: #2d2a26;
+  font-family: 'Noto Sans Thai', 'Outfit', system-ui, sans-serif;
+  padding-bottom: 56px;
+}
+
+.sysadmin-page .sysadmin-userbar-exp {
+  font-size: 0.78rem;
+  color: #5a7fa6;
+  font-family: 'Outfit', 'Noto Sans Thai', sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  background: #eaf3fc;
+  border-radius: 999px;
+}
+
+.sysadmin-page .sysadmin-hero {
+  height: auto;
+  min-height: 248px;
+  padding: 58px 20px 30px;
+}
+
+.sysadmin-page .sysadmin-hero-content {
+  max-width: 1180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sysadmin-page .sysadmin-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.sysadmin-page .sysadmin-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.96);
+  color: #1e3a6e;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 37, 71, 0.16);
+  transition: transform 0.18s cubic-bezier(0.22, 0.9, 0.36, 1), background-color 0.18s, box-shadow 0.18s;
+}
+
+.sysadmin-page .sysadmin-hero-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sysadmin-page .sysadmin-hero-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(15, 37, 71, 0.22);
+}
+
+.sysadmin-page .sysadmin-hero-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.sysadmin-page .sysadmin-hero-btn--ghost {
+  background: rgba(15, 37, 71, 0.22);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+}
+
+.sysadmin-page .sysadmin-hero-btn--ghost:hover:not(:disabled) {
+  background: rgba(15, 37, 71, 0.35);
+  color: #ffffff;
+}
+
+.sysadmin-page .sysadmin-action-toast {
+  margin-top: 6px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1e3a6e;
+  font-size: 0.85rem;
+  font-weight: 500;
+  box-shadow: 0 4px 14px rgba(15, 37, 71, 0.14);
+}
+
+.sysadmin-page .sysadmin-action-toast.is-error {
+  background: #fdf1ef;
+  color: #b04a3a;
+  border: 1px solid #f3d8d3;
+}
+
+.sysadmin-page .sysadmin-main {
+  max-width: 1280px;
+  margin: 24px auto 0;
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sysadmin-page .sysadmin-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sysadmin-page .sysadmin-section-head h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #1e3a6e;
+}
+
+.sysadmin-page .sysadmin-section-sub {
+  margin: 3px 0 0;
+  font-size: 0.86rem;
+  color: #5a7fa6;
+}
+
+.sysadmin-page .sysadmin-updated-pill {
+  font-size: 0.8rem;
+  color: #4a6178;
+  background: #f3f7fb;
+  border: 1px solid #cfe0f2;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 6 Profile Summary Cards ── */
+.sysadmin-page .sysadmin-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sysadmin-page .sysadmin-profile-card {
+  text-align: left;
+  background: #ffffff;
+  border: 1.5px solid #cfe0f2;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  box-shadow: 0 4px 16px rgba(45, 108, 173, 0.07);
+  transition: transform 0.2s cubic-bezier(0.22, 0.9, 0.36, 1), border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+
+.sysadmin-page .sysadmin-profile-card:hover {
+  transform: translateY(-3px);
+  border-color: #4891db;
+  box-shadow: 0 8px 22px rgba(45, 108, 173, 0.13);
+}
+
+.sysadmin-page .sysadmin-profile-card.is-active {
+  background: #eaf3fc;
+  border-color: #2d6cad;
+  box-shadow: 0 0 0 3px rgba(72, 145, 219, 0.2);
+}
+
+.sysadmin-page .sysadmin-profile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sysadmin-page .sysadmin-profile-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #1e3a6e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sysadmin-page .sysadmin-today-badge {
+  font-family: 'Outfit', 'Noto Sans Thai', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f3f7fb;
+  color: #5a7fa6;
+  white-space: nowrap;
+}
+
+.sysadmin-page .sysadmin-today-badge.has-activity {
+  background: #eef8f0;
+  color: #2b6a3d;
+}
+
+.sysadmin-page .sysadmin-profile-time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sysadmin-page .sysadmin-profile-time strong {
+  font-size: 0.88rem;
+  color: #2d2a26;
+}
+
+.sysadmin-page .sysadmin-profile-time span {
+  font-family: 'Outfit', 'Noto Sans Thai', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  color: #5a7fa6;
+}
+
+.sysadmin-page .sysadmin-profile-meta {
+  border-top: 1px dashed #cfe0f2;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sysadmin-page .sysadmin-meta-device {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #2d6cad;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sysadmin-page .sysadmin-meta-sub {
+  font-size: 0.72rem;
+  color: #7a8da3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Shared White Cards ── */
+.sysadmin-page .sysadmin-card {
+  background: #ffffff;
+  border: 1.5px solid #cfe0f2;
+  border-radius: 18px;
+  box-shadow: 0 4px 18px rgba(45, 108, 173, 0.08);
+}
+
+.sysadmin-page .sysadmin-filter-card {
+  padding: 18px 20px;
+}
+
+.sysadmin-page .sysadmin-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sysadmin-page .sysadmin-filter-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sysadmin-page .sysadmin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sysadmin-page .sysadmin-field span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #4a6178;
+}
+
+.sysadmin-page .sysadmin-field select,
+.sysadmin-page .sysadmin-field input,
+.sysadmin-page .sysadmin-search-box input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1.5px solid #b8d3ee;
+  background: #f3f7fb;
+  color: #2d2a26;
+  font-family: inherit;
+  font-size: 0.9rem;
+  transition: border-color 0.16s, background-color 0.16s, box-shadow 0.16s;
+}
+
+.sysadmin-page .sysadmin-search-box input {
+  border-radius: 999px;
+  padding: 0 16px;
+}
+
+.sysadmin-page .sysadmin-field select:focus,
+.sysadmin-page .sysadmin-field input:focus,
+.sysadmin-page .sysadmin-search-box input:focus {
+  outline: none;
+  border-color: #4891db;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(72, 145, 219, 0.2);
+}
+
+.sysadmin-page .sysadmin-filter-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sysadmin-page .sysadmin-search-box {
+  flex: 1 1 280px;
+}
+
+.sysadmin-page .sysadmin-quick-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sysadmin-page .sysadmin-chip-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cfe0f2;
+  background: #f3f7fb;
+  color: #2d6cad;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s, border-color 0.16s;
+}
+
+.sysadmin-page .sysadmin-chip-btn:hover {
+  background: #eaf3fc;
+  border-color: #4891db;
+}
+
+.sysadmin-page .sysadmin-filter-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sysadmin-page .sysadmin-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.16s, background-color 0.16s, border-color 0.16s, box-shadow 0.16s;
+}
+
+.sysadmin-page .sysadmin-btn--sm {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 0.82rem;
+}
+
+.sysadmin-page .sysadmin-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.sysadmin-page .sysadmin-btn--primary {
+  background: linear-gradient(135deg, #2d6cad, #4891db);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(45, 108, 173, 0.24);
+}
+
+.sysadmin-page .sysadmin-btn--primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(45, 108, 173, 0.32);
+}
+
+.sysadmin-page .sysadmin-btn--secondary {
+  background: #ffffff;
+  color: #2d6cad;
+  border-color: #b8d3ee;
+}
+
+.sysadmin-page .sysadmin-btn--secondary:hover:not(:disabled) {
+  background: #eaf3fc;
+  border-color: #4891db;
+}
+
+.sysadmin-page .sysadmin-btn--export {
+  background: #eef8f0;
+  color: #2b6a3d;
+  border-color: #b8dfc3;
+}
+
+.sysadmin-page .sysadmin-btn--export:hover:not(:disabled) {
+  background: #dff3e4;
+  border-color: #3d8575;
+}
+
+.sysadmin-page .sysadmin-btn--danger {
+  background: #fdf1ef;
+  color: #b04a3a;
+  border-color: #f3d8d3;
+  margin-right: auto;
+}
+
+.sysadmin-page .sysadmin-btn--danger:hover:not(:disabled) {
+  background: #fbe3de;
+}
+
+.sysadmin-page .sysadmin-inline-notice {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #eef8f0;
+  border: 1px solid #c3e6cb;
+  color: #2b6a3d;
+  font-size: 0.86rem;
+}
+
+.sysadmin-page .sysadmin-inline-error {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #fdf1ef;
+  border: 1px solid #f3d8d3;
+  color: #b04a3a;
+  font-size: 0.86rem;
+}
+
+/* ── Log Table ── */
+.sysadmin-page .sysadmin-table-card {
+  overflow: hidden;
+}
+
+.sysadmin-page .sysadmin-table-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 20px;
+  background: #fbfdff;
+  border-bottom: 1px solid #e3eef9;
+}
+
+.sysadmin-page .sysadmin-table-bar--bottom {
+  border-bottom: 0;
+  border-top: 1px solid #e3eef9;
+}
+
+.sysadmin-page .sysadmin-table-count {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #4a6178;
+  font-variant-numeric: tabular-nums;
+}
+
+.sysadmin-page .sysadmin-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sysadmin-page .sysadmin-page-indicator {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #1e3a6e;
+  font-variant-numeric: tabular-nums;
+}
+
+.sysadmin-page .sysadmin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sysadmin-page .sysadmin-table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.sysadmin-page .sysadmin-table thead th {
+  background: #f3f7fb;
+  color: #1e3a6e;
+  font-weight: 700;
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1.5px solid #cfe0f2;
+  white-space: nowrap;
+}
+
+.sysadmin-page .sysadmin-table tbody td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #edf3fa;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.sysadmin-page .sysadmin-table tbody tr:hover {
+  background: #f6faff;
+}
+
+.sysadmin-page .sysadmin-table .col-time {
+  white-space: nowrap;
+  font-family: 'Outfit', 'Noto Sans Thai', sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #4a6178;
+  font-size: 0.83rem;
+}
+
+.sysadmin-page .sysadmin-table .col-profile,
+.sysadmin-page .sysadmin-table .col-event,
+.sysadmin-page .sysadmin-table .col-page,
+.sysadmin-page .sysadmin-table .col-ip {
+  white-space: nowrap;
+}
+
+.sysadmin-page .sysadmin-table .col-summary {
+  min-width: 240px;
+  color: #2d2a26;
+  word-break: break-word;
+}
+
+.sysadmin-page .sysadmin-empty-cell {
+  text-align: center;
+  padding: 40px 20px !important;
+  color: #7a8da3;
+}
+
+.sysadmin-page .sysadmin-profile-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eaf3fc;
+  color: #1e3a6e;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.sysadmin-page .sysadmin-profile-pill.is-admin {
+  background: #1e3a6e;
+  color: #ffffff;
+}
+
+.sysadmin-page .sysadmin-event-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.sysadmin-page .sysadmin-event-pill.tone-auth {
+  background: #eaf3fc;
+  color: #2d6cad;
+}
+
+.sysadmin-page .sysadmin-event-pill.tone-create {
+  background: #eef8f0;
+  color: #2b6a3d;
+}
+
+.sysadmin-page .sysadmin-event-pill.tone-update {
+  background: #edf6fc;
+  color: #1e5f8a;
+}
+
+.sysadmin-page .sysadmin-event-pill.tone-delete,
+.sysadmin-page .sysadmin-event-pill.tone-warn {
+  background: #fdf1ef;
+  color: #b04a3a;
+}
+
+.sysadmin-page .sysadmin-event-pill.tone-print {
+  background: #fff6ec;
+  color: #b14d00;
+}
+
+.sysadmin-page .sysadmin-event-pill.tone-admin {
+  background: #f3effc;
+  color: #5b3e96;
+}
+
+.sysadmin-page .sysadmin-mono {
+  font-family: 'Outfit', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.81rem;
+  color: #4a6178;
+}
+
+.sysadmin-page .sysadmin-device-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sysadmin-page .sysadmin-device-main {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sysadmin-page .sysadmin-device-alias {
+  color: #1e3a6e;
+  font-size: 0.84rem;
+}
+
+.sysadmin-page .sysadmin-device-id {
+  background: #f3f7fb;
+  border: 1px solid #dde9f6;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+}
+
+.sysadmin-page .sysadmin-device-info {
+  font-size: 0.76rem;
+  color: #7a8da3;
+}
+
+.sysadmin-page .sysadmin-rename-btn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1;
+  opacity: 0.75;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+
+.sysadmin-page .sysadmin-rename-btn:hover {
+  opacity: 1;
+  background: #eaf3fc;
+}
+
+.sysadmin-page .sysadmin-muted {
+  color: #7a8da3;
+  font-size: 0.84rem;
+}
+
+/* ── Modals ── */
+.sysadmin-page .sysadmin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 37, 71, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1200;
+  animation: sysadminFadeIn 0.2s cubic-bezier(0.22, 0.9, 0.36, 1);
+}
+
+.sysadmin-page .sysadmin-modal {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1.5px solid #cfe0f2;
+  border-radius: 20px;
+  box-shadow: 0 20px 48px rgba(15, 37, 71, 0.28);
+  overflow: hidden;
+  animation: sysadminPopIn 0.22s cubic-bezier(0.22, 0.9, 0.36, 1);
+}
+
+.sysadmin-page .sysadmin-modal--wide {
+  max-width: 520px;
+}
+
+.sysadmin-page .sysadmin-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: #f3f7fb;
+  border-bottom: 1px solid #cfe0f2;
+}
+
+.sysadmin-page .sysadmin-modal-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #1e3a6e;
+}
+
+.sysadmin-page .sysadmin-modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid #cfe0f2;
+  background: #ffffff;
+  color: #4a6178;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.sysadmin-page .sysadmin-modal-close:hover {
+  background: #eaf3fc;
+  color: #1e3a6e;
+}
+
+.sysadmin-page .sysadmin-modal-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sysadmin-page .sysadmin-device-badge-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f3f7fb;
+  border: 1px dashed #b8d3ee;
+}
+
+.sysadmin-page .sysadmin-device-badge-box small {
+  color: #5a7fa6;
+}
+
+.sysadmin-page .sysadmin-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sysadmin-page .sysadmin-labels-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.sysadmin-page .sysadmin-labels-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fbfdff;
+  border: 1px solid #dce8f5;
+}
+
+.sysadmin-page .sysadmin-labels-list li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sysadmin-page .sysadmin-labels-list strong {
+  color: #1e3a6e;
+  font-size: 0.9rem;
+}
+
+.sysadmin-page button:focus-visible,
+.sysadmin-page input:focus-visible,
+.sysadmin-page select:focus-visible {
+  outline: 3px solid rgba(72, 145, 219, 0.55);
+  outline-offset: 2px;
+}
+
+@keyframes sysadminFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sysadminPopIn {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@media (max-width: 1120px) {
+  .sysadmin-page .sysadmin-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sysadmin-page .sysadmin-filter-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .sysadmin-page .sysadmin-main {
+    padding: 0 12px;
+  }
+  .sysadmin-page .sysadmin-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sysadmin-page .sysadmin-filter-row {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .sysadmin-page .sysadmin-userbar-exp {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sysadmin-page *,
+  .sysadmin-page .sysadmin-modal-backdrop,
+  .sysadmin-page .sysadmin-modal {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -12,18 +12,35 @@ import {
   guidedPathKeyframes,
   type DepartmentId,
 } from "./departmentLogin";
+import {
+  logAuditEvent,
+  systemAdminLogin,
+  type SystemAdminSession,
+} from "./auditLog";
 import "./LoginPage.css";
 
 interface Props {
   onLogin: (profile: Profile) => void;
+  onSystemAdminLogin?: (session: SystemAdminSession) => void;
+  systemAdminNotice?: string;
 }
 
-export function LoginPage({ onLogin }: Props) {
+export function LoginPage({
+  onLogin,
+  onSystemAdminLogin,
+  systemAdminNotice,
+}: Props) {
   const [selected, setSelected] = useState<DepartmentId | null>(null);
   const [phase, setPhase] = useState<"idle" | "moving" | "password">("idle");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
+  const [showSysAdmin, setShowSysAdmin] = useState(false);
+  const [sysAdminPw, setSysAdminPw] = useState("");
+  const [sysAdminVisible, setSysAdminVisible] = useState(false);
+  const [sysAdminBusy, setSysAdminBusy] = useState(false);
+  const [sysAdminError, setSysAdminError] = useState("");
+  const sysAdminPwRef = useRef<HTMLInputElement>(null);
   const pwRef = useRef<HTMLInputElement>(null);
   const targetRef = useRef<HTMLSpanElement>(null);
   const nodeRefs = useRef<
@@ -119,6 +136,58 @@ export function LoginPage({ onLogin }: Props) {
     });
   };
 
+  useEffect(() => {
+    if (!showSysAdmin) return;
+    sysAdminPwRef.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !sysAdminBusy) {
+        setShowSysAdmin(false);
+        setSysAdminPw("");
+        setSysAdminError("");
+        setSysAdminVisible(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSysAdmin, sysAdminBusy]);
+
+  const openSysAdmin = () => {
+    setSysAdminPw("");
+    setSysAdminError("");
+    setSysAdminVisible(false);
+    setShowSysAdmin(true);
+  };
+
+  const closeSysAdmin = () => {
+    if (sysAdminBusy) return;
+    setShowSysAdmin(false);
+    setSysAdminPw("");
+    setSysAdminError("");
+    setSysAdminVisible(false);
+  };
+
+  const submitSysAdmin = async () => {
+    if (sysAdminBusy) return;
+    if (!sysAdminPw) {
+      setSysAdminError("กรุณาใส่รหัสผ่าน System Admin");
+      sysAdminPwRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    setSysAdminBusy(true);
+    setSysAdminError("");
+    const result = await systemAdminLogin(sysAdminPw);
+    setSysAdminBusy(false);
+    if (result.ok && result.session) {
+      setSysAdminPw("");
+      setShowSysAdmin(false);
+      onSystemAdminLogin?.(result.session);
+    } else {
+      setSysAdminError(result.error || "รหัสผ่านไม่ถูกต้อง");
+      setSysAdminPw("");
+      sysAdminPwRef.current?.focus({ preventScroll: true });
+    }
+  };
+
   const submit = () => {
     if (phase !== "password" || !selected || submittingRef.current) return;
     const profile = findDepartmentProfile(PROFILES, selected, password);
@@ -127,6 +196,14 @@ export function LoginPage({ onLogin }: Props) {
       setPassword("");
       onLogin(profile);
     } else {
+      if (password) {
+        void logAuditEvent({
+          profileId: "GUEST",
+          eventType: "login_failed",
+          page: "login",
+          summary: `เข้าสู่ระบบไม่สำเร็จ (${department?.label ?? selected})`,
+        });
+      }
       setError(
         password ? "รหัสผ่านไม่ถูกต้อง" : "กรุณาใส่รหัสผ่าน",
       );
@@ -140,7 +217,23 @@ export function LoginPage({ onLogin }: Props) {
       <header className="guided-header">
         <img src="/anincolor.png" alt="ANIN" />
         <span>WORKSPACE</span>
+        {onSystemAdminLogin && (
+          <button
+            type="button"
+            className="guided-sysadmin-btn"
+            onClick={openSysAdmin}
+            aria-label="เข้าสู่ระบบ System Admin"
+          >
+            <LoginIcon name="shield" />
+            <span>System Admin</span>
+          </button>
+        )}
       </header>
+      {systemAdminNotice && (
+        <div className="guided-sysadmin-notice" role="status" aria-live="polite">
+          {systemAdminNotice}
+        </div>
+      )}
       <main className="guided-main">
         <div className="guided-heading">
           <span>YOUR DEPARTMENT, YOUR WORKSPACE</span>
@@ -259,6 +352,102 @@ export function LoginPage({ onLogin }: Props) {
               : "ANIN / WORKSPACE"}
         </p>
       </main>
+      {showSysAdmin && (
+        <div
+          className="guided-sysadmin-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guided-sysadmin-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeSysAdmin();
+          }}
+        >
+          <div className="guided-sysadmin-card">
+            <div className="guided-sysadmin-head">
+              <div className="guided-sysadmin-badge">
+                <LoginIcon name="shield" />
+              </div>
+              <div>
+                <span className="guided-department-english">SYSTEM ADMIN</span>
+                <h2 id="guided-sysadmin-title">ผู้ดูแลระบบ</h2>
+              </div>
+              <button
+                type="button"
+                className="guided-sysadmin-close"
+                onClick={closeSysAdmin}
+                disabled={sysAdminBusy}
+                aria-label="ปิด"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="guided-sysadmin-desc">
+              ตรวจสอบประวัติการใช้งานระบบ (Audit Log) — ตรวจสอบรหัสผ่านฝั่งเซิร์ฟเวอร์
+            </p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitSysAdmin();
+              }}
+              noValidate
+            >
+              <label htmlFor="guided-sysadmin-password" className="guided-sysadmin-label">
+                รหัสผ่าน System Admin
+              </label>
+              <div className="guided-password-field">
+                <LoginIcon name="lock" />
+                <input
+                  id="guided-sysadmin-password"
+                  ref={sysAdminPwRef}
+                  type={sysAdminVisible ? "text" : "password"}
+                  name="sysadmin-password"
+                  placeholder="ใส่รหัสผ่าน System Admin"
+                  value={sysAdminPw}
+                  disabled={sysAdminBusy}
+                  autoComplete="current-password"
+                  aria-invalid={sysAdminError ? true : undefined}
+                  aria-describedby={
+                    sysAdminError ? "guided-sysadmin-error" : undefined
+                  }
+                  onChange={(event) => {
+                    setSysAdminPw(event.target.value);
+                    setSysAdminError("");
+                  }}
+                />
+                <button
+                  className="guided-password-toggle"
+                  type="button"
+                  onClick={() => {
+                    setSysAdminVisible(!sysAdminVisible);
+                    sysAdminPwRef.current?.focus({ preventScroll: true });
+                  }}
+                  aria-label={sysAdminVisible ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                  aria-pressed={sysAdminVisible}
+                >
+                  <LoginIcon name={sysAdminVisible ? "eyeOff" : "eye"} />
+                </button>
+              </div>
+              {sysAdminError && (
+                <p
+                  id="guided-sysadmin-error"
+                  className="guided-error"
+                  role="alert"
+                >
+                  {sysAdminError}
+                </p>
+              )}
+              <button
+                className="guided-submit"
+                type="submit"
+                disabled={sysAdminBusy}
+              >
+                {sysAdminBusy ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบ System Admin"}
+                {!sysAdminBusy && <LoginIcon name="arrow" />}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -266,7 +455,7 @@ export function LoginPage({ onLogin }: Props) {
 function LoginIcon({
   name,
 }: {
-  name: DepartmentId | "lock" | "back" | "arrow" | "eye" | "eyeOff";
+  name: DepartmentId | "lock" | "back" | "arrow" | "eye" | "eyeOff" | "shield";
 }) {
   const paths: Record<typeof name, ReactNode> = {
     sales: (
@@ -292,6 +481,12 @@ function LoginIcon({
       <>
         <rect x="5" y="10" width="14" height="11" rx="2" />
         <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+      </>
+    ),
+    shield: (
+      <>
+        <path d="M12 3 5 6v6c0 4.6 3 8.1 7 9 4-.9 7-4.4 7-9V6l-7-3Z" />
+        <path d="m9.5 12 1.8 1.8 3.5-3.6" />
       </>
     ),
     back: <path d="M20 12H4m6-6-6 6 6 6" />,

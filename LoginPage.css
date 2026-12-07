@@ -547,6 +547,131 @@
     font-size: 8px;
   }
 }
+.guided-login .guided-sysadmin-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gl-line);
+  background: #ffffff;
+  color: var(--gl-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: color 0.16s, border-color 0.16s, background-color 0.16s;
+}
+.guided-login .guided-sysadmin-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.guided-login .guided-sysadmin-btn:hover {
+  color: var(--gl-deep);
+  border-color: var(--gl-blue);
+  background: var(--gl-light);
+}
+.guided-login .guided-sysadmin-btn:focus-visible {
+  outline: 3px solid rgba(72, 145, 219, 0.45);
+  outline-offset: 2px;
+}
+.guided-login .guided-sysadmin-notice {
+  width: min(calc(100% - 32px), 520px);
+  margin: 0 auto 4px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #fff8e9;
+  border: 1px solid #f0d9a8;
+  color: #a35f00;
+  font-size: 13px;
+  text-align: center;
+}
+.guided-login .guided-sysadmin-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 37, 71, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 40;
+}
+.guided-login .guided-sysadmin-card {
+  width: 100%;
+  max-width: 400px;
+  background: #ffffff;
+  border: 1.5px solid var(--gl-line);
+  border-radius: 20px;
+  padding: 22px 24px 24px;
+  box-shadow: 0 18px 46px rgba(15, 37, 71, 0.22);
+}
+.guided-login .guided-sysadmin-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.guided-login .guided-sysadmin-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gl-light);
+  border: 1px solid var(--gl-line);
+  color: var(--gl-deep);
+  flex-shrink: 0;
+}
+.guided-login .guided-sysadmin-badge svg {
+  width: 21px;
+  height: 21px;
+}
+.guided-login .guided-sysadmin-head h2 {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #1e3a6e;
+}
+.guided-login .guided-sysadmin-close {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--gl-line);
+  background: #ffffff;
+  color: var(--gl-muted);
+  font-size: 14px;
+}
+.guided-login .guided-sysadmin-close:hover {
+  background: var(--gl-light);
+  color: var(--gl-deep);
+}
+.guided-login .guided-sysadmin-desc {
+  margin: 12px 0 16px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--gl-muted);
+}
+.guided-login .guided-sysadmin-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #264f78;
+}
+.guided-login .guided-sysadmin-card .guided-submit {
+  margin-top: 16px;
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .guided-login .guided-header {
+    padding: 20px 18px;
+    gap: 12px;
+  }
+  .guided-login .guided-sysadmin-btn {
+    padding: 6px 11px;
+    font-size: 11px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .guided-login *,
   .guided-login *::before,
