@@ -16,7 +16,6 @@ import { usePromotionSync } from './usePromotionSync';
 import { AnimatedLogoText } from './AnimatedLogo';
 import { SearchIcon } from './SearchIcon';
 import { LoginPage } from './LoginPage';
-import { parseR05106 } from './r05106';
 import { usePriceSync } from './usePriceSync';
 import { loadCurrentPriceRows, currentPriceProduct, refreshPriceMap } from './priceCache';
 import {
@@ -365,7 +364,7 @@ const App: React.FC = () => {
   // key = `${branch}|${category_no}` — 1 คำขอได้ครบทุกสาขาทุกหมวด (สูงสุด 36 แถว)
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number> | null>(null);
   const categoryReqRef = useRef(0);   // token กัน race เมื่อกดหลายหมวดเร็ว ๆ
-  // status แยกจาก uploadStatus ไม่งั้นอัปโหลด Location จะลบผลอัปโหลด CSV สินค้าทิ้ง
+  // สถานะการอัปโหลดไฟล์ Location (.xlsx)
   const [locationStatus, setLocationStatus] = useState('');
   const [locationBusy, setLocationBusy] = useState(false);
   const locationFileRef = useRef<HTMLInputElement>(null);
@@ -736,7 +735,7 @@ const App: React.FC = () => {
   // ── เปิด/ปิดปุ่มแต่ละหน้า (app_page_settings, ซิงค์ผ่าน Supabase) ──
   // ⚠️ หน้าจอสลับเปิด/ปิดถูกถอดออกจาก modal ⚙️ แล้ว (2569-09-25 ตามคำขอผู้ใช้) แต่ยังอ่านค่าจาก DB อยู่
   //    หน้าที่ visible=false แสดงเป็นปุ่มจางและกดไม่ได้ — เปลี่ยนค่าต้องใช้ SQL (CLAUDE.md หัวข้อ Page Visibility)
-  // modal ⚙️ Admin — ใส่รหัส admin แล้วอัปโหลด R05.106 ด่วน (handleR05106Upload ด้านล่าง)
+  // modal ⚙️ Admin — ใส่รหัส admin แล้วสั่งดึงข้อมูลราคา / โปรโมชั่นล่าสุดผ่าน Agent
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminPw, setAdminPw] = useState('');
   const [adminVerified, setAdminVerified] = useState(false);
@@ -797,7 +796,7 @@ const App: React.FC = () => {
     });
   }, []);
 
-  // โหลดวันที่ update ล่าสุดจาก Supabase ตอน mount (+ หลังอัปโหลด R05.106 ด่วนสำเร็จ)
+  // โหลดวันที่ update ล่าสุดจาก Supabase ตอน mount
   const fetchLastUpdated = useCallback(async () => {
     const { data } = await supabase
       .from('products')
@@ -816,61 +815,6 @@ const App: React.FC = () => {
       dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Bangkok',
     }));
   }, [priceUpdatedAt]);
-
-  // ── อัปโหลด R05.106 ด่วน (2569-09-25) — ราคาเปลี่ยนเร่งด่วน ไม่รอบอทรอบ 08:30 ──
-  // ⚠️ ไม่เขียน products ตรง ๆ — ส่งทั้งไฟล์ให้ RPC upload_products_from_web ซึ่งลง staging
-  //    แล้วเรียก swap_products_from_import() ตัวเดียวกับบอทใน transaction เดียว
-  //    (พังตรงไหนข้อมูลเดิมอยู่ครบ + log_price_changes ทำงาน → ปุ่ม Update Price ขึ้นแจ้งเตือน)
-  // ชุดกันพลาดเดียวกับอัปโหลด Location: เช็คหัวคอลัมน์ก่อนแตะ DB → confirm เดิม N → ใหม่ M
-  // → เตือน 🚨 ถ้าไฟล์หดเกิน 20% → reset input ใน finally
-  // อยู่ใน modal ⚙️ Admin (หลังใส่รหัส admin) — ไม่มีปุ่มแยกบน hero
-  const [uploadBusy, setUploadBusy] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState('');
-
-  const handleR05106Upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target;
-    const file = input.files?.[0];
-    if (!file) return;
-    setUploadBusy(true);
-    setUploadStatus(`กำลังอ่านไฟล์ ${file.name}...`);
-    try {
-      const { rows, csvRows, skipped } = parseR05106(await file.text());
-
-      const { count: existing, error: countErr } = await supabase
-        .from('products')
-        .select('id', { count: 'exact', head: true });
-      if (countErr) throw new Error(`นับข้อมูลเดิมไม่สำเร็จ: ${countErr.message}`);
-
-      const before = existing ?? 0;
-      const shrinkPct = before > 0 ? Math.round((1 - rows.length / before) * 100) : 0;
-      const force = shrinkPct > 20;
-      const msg = `อัปโหลด ${file.name}
-
-`
-        + `ข้อมูลเดิม ${before.toLocaleString()} → ใหม่ ${rows.length.toLocaleString()} รายการ
-`
-        + `(CSV ${csvRows.toLocaleString()} แถว · ข้ามที่ไม่มีบาร์โค้ด/SKU ${skipped.toLocaleString()} แถว)
-
-`
-        + (force ? `🚨 ไฟล์นี้น้อยกว่าข้อมูลเดิม ${shrinkPct}% — อาจ export มาไม่ครบ ตรวจให้แน่ใจก่อน!
-
-` : '')
-        + 'ข้อมูลสินค้าทั้งหมดจะถูกแทนที่ด้วยไฟล์นี้ ยืนยัน?';
-      if (!window.confirm(msg)) { setUploadStatus('ยกเลิกแล้ว — ยังไม่ได้แตะข้อมูลเดิม'); return; }
-
-      setUploadStatus(`กำลังอัปโหลด ${rows.length.toLocaleString()} รายการ...`);
-      const { data: swapped, error } = await supabase.rpc('upload_products_from_web', { p_rows: rows, p_force: force });
-      if (error) throw new Error(error.message);
-
-      setUploadStatus(`✅ อัปโหลดสำเร็จ ${Number(swapped ?? rows.length).toLocaleString()} รายการ`);
-      void fetchLastUpdated();
-    } catch (err) {
-      setUploadStatus(`❌ ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      input.value = '';   // เลือกไฟล์เดิมซ้ำได้ (ไม่ reset แล้ว onChange ไม่ยิง)
-      setUploadBusy(false);
-    }
-  };
 
   const saveQrSettings = (s: QrSettings) => {
     setQrSettings(s);
@@ -1752,7 +1696,7 @@ ${sheetsHtml}
       <div className="app-userbar">
         <span className="app-userbar-icon">{authProfile.icon}</span>
         <span className="app-userbar-name">{authProfile.label}</span>
-        <button className="app-userbar-gear" onClick={() => { setShowAdminModal(true); setAdminPw(''); setAdminVerified(false); setAdminPwError(false); setUploadStatus(''); }} title="Admin — ดึงข้อมูลราคา / โปรโมชั่น / อัปโหลด R05.106">⚙️</button>
+        <button className="app-userbar-gear" onClick={() => { setShowAdminModal(true); setAdminPw(''); setAdminVerified(false); setAdminPwError(false); }} title="Admin — ดึงข้อมูลราคา / โปรโมชั่น">⚙️</button>
         <button className="app-userbar-logout" onClick={handleLogout} title="ออกจากระบบ">ออกจากระบบ</button>
       </div>
 
@@ -2627,11 +2571,10 @@ ${sheetsHtml}
         )}
       </div>
 
-      {/* Admin Modal (ปุ่มเฟือง ⚙️) — ใส่รหัส admin แล้วอัปโหลด R05.106 ด่วน
-          (เดิมเป็น modal เปิด/ปิดปุ่มแต่ละหน้า — ถอดส่วนนั้นออก 2569-09-25 ตามคำขอผู้ใช้ · class ยังชื่อ page-settings-* ตามของเดิม)
+      {/* Admin Modal (ปุ่มเฟือง ⚙️) — ใส่รหัส admin แล้วสั่งดึงข้อมูลราคา / โปรโมชั่นผ่าน Agent
+          (เดิมเป็น modal เปิด/ปิดปุ่มแต่ละหน้า — ถอดส่วนนั้นออก 2569-09-25 และเอาส่วนอัปโหลด R05.106 CSV ด้วยมือออก 2026-12-07 · class ยังชื่อ page-settings-* ตามของเดิม)
           ⚠️ ปิดได้ทางปุ่ม ✕ เท่านั้น ห้ามใส่ onClick ปิดที่ .modal-overlay กลับมา (ผู้ใช้ขอ 2569-09-25) —
-             กดเมาส์ในกล่อง (เช่นลากคลุมรหัสในช่อง) แล้วไปปล่อยนอกกล่อง click จะตกที่ overlay → modal หายทั้งที่ไม่ได้ตั้งใจปิด
-          ⚠️ ปิดไม่ได้ระหว่างอัปโหลด — ไม่งั้นผลลัพธ์ (สำเร็จ/error) ไม่มีที่แสดง */}
+             กดเมาส์ในกล่อง (เช่นลากคลุมรหัสในช่อง) แล้วไปปล่อยนอกกล่อง click จะตกที่ overlay → modal หายทั้งที่ไม่ได้ตั้งใจปิด */}
       {showAdminModal && (
         <div className="modal-overlay">
           <div className="modal-content page-settings-modal">
@@ -2639,15 +2582,12 @@ ${sheetsHtml}
               <div className="modal-header">
                 <h2 style={{ margin: 0 }}>⚙️ Admin</h2>
                 {/* ปุ่มปิดดีไซน์ "Mini 3D Tile" — แบบที่ 7 จาก public/admin-close-btn-designs.html (2569-09-25)
-                    ⚠️ ใช้ .page-settings-close ไม่ใช่ .modal-close ตัวกลาง (ยังใช้กับ modal อื่นอีก 2 จุด)
-                    ระหว่างอัปโหลด disabled → ค้างอยู่ในท่ากดลง + title บอกเหตุผล */}
+                    ⚠️ ใช้ .page-settings-close ไม่ใช่ .modal-close ตัวกลาง (ยังใช้กับ modal อื่นอีก 2 จุด) */}
                 <button
                   type="button"
                   className="page-settings-close"
-                  disabled={uploadBusy}
                   onClick={() => setShowAdminModal(false)}
                   aria-label="ปิด"
-                  title={uploadBusy ? 'รออัปโหลดเสร็จก่อนจึงปิดได้' : undefined}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                 </button>
@@ -2715,10 +2655,10 @@ ${sheetsHtml}
                     type="button"
                     className="price-refresh-badge"
                     onClick={() => { void requestPriceRefresh(); }}
-                    disabled={uploadBusy || priceRefreshing || priceSyncAvailable !== true}
+                    disabled={priceRefreshing || priceSyncAvailable !== true}
                     aria-busy={priceRefreshing}
                   >
-                    {priceRefreshing ? <span className="r05106-spin" aria-hidden="true" /> : (
+                    {priceRefreshing ? <span className="price-refresh-spin" aria-hidden="true" /> : (
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17" /></svg>
                     )}
                     {priceRefreshing ? 'กำลังดึงข้อมูล…' : 'ดึงข้อมูลล่าสุด'}
@@ -2733,10 +2673,10 @@ ${sheetsHtml}
                     type="button"
                     className="price-refresh-badge"
                     onClick={() => { void promotion.requestRefresh(); }}
-                    disabled={uploadBusy || promotion.refreshing || promotion.available !== true}
+                    disabled={promotion.refreshing || promotion.available !== true}
                     aria-busy={promotion.refreshing}
                   >
-                    {promotion.refreshing ? <span className="r05106-spin" aria-hidden="true" /> : (
+                    {promotion.refreshing ? <span className="price-refresh-spin" aria-hidden="true" /> : (
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17" /></svg>
                     )}
                     {promotion.refreshing ? 'กำลังอัปเดต…' : 'อัปเดตข้อมูลโปรโมชั่น'}
@@ -2744,29 +2684,6 @@ ${sheetsHtml}
                   <div className={`price-refresh-status${promotion.refreshError && !promotion.refreshing ? ' is-error' : ''}`} role="status" aria-live="polite">
                     {promotion.refreshMessage || (promotion.available === false ? 'ระบบโปรโมชั่นยังไม่พร้อมใช้งาน' : 'อ่านข้อมูลโปรโมชั่นล่าสุดได้ทันทีเมื่อต้องการ')}
                   </div>
-                  <h3 className="page-settings-section-title">📤 Upload R05.106</h3>
-                  <p className="page-settings-section-sub">สำหรับอัปเดตราคาระหว่างวัน</p>
-                  {/* ปุ่มเลือกไฟล์ดีไซน์ "File Card" — แบบที่ 7 จาก public/r05106-upload-btn-designs.html (2569-09-25)
-                      บรรทัดล่างบอกเวลาของข้อมูลชุดที่อยู่ในระบบ (lastUpdated ตัวเดียวกับ badge) ให้เห็นก่อนกดแทนที่
-                      ระหว่างอัปโหลดบรรทัดนั้นแสดง uploadStatus แทน และซ่อนกล่องสถานะด้านล่างไว้ (ไม่งั้นข้อความซ้ำ 2 ที่) */}
-                  <label className={`r05106-card${uploadBusy ? ' is-busy' : ''}`}>
-                    <input type="file" accept=".csv,text/csv" disabled={uploadBusy || priceRefreshing} onChange={handleR05106Upload} />
-                    <span className="r05106-card-doc" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>
-                      <span className="r05106-card-tag">CSV</span>
-                    </span>
-                    <span className="r05106-card-main">
-                      <span className="r05106-card-name">R05.106.CSV</span>
-                      <span className="r05106-card-meta">
-                        {uploadBusy ? uploadStatus : lastUpdated ? `อัปเดทแล้ว → ${lastUpdated}` : 'คลิกเพื่อเลือกไฟล์จากเครื่อง'}
-                      </span>
-                    </span>
-                    <span className="r05106-card-cta">{uploadBusy ? <span className="r05106-spin" aria-hidden="true" /> : 'เลือกไฟล์'}</span>
-                    {uploadBusy && <span className="r05106-card-bar" aria-hidden="true" />}
-                  </label>
-                  {uploadStatus && !uploadBusy && (
-                    <div style={{ marginTop: 12, fontSize: 13, whiteSpace: 'pre-line', color: uploadStatus.startsWith('❌') ? '#c0392b' : '#2d3a48' }}>{uploadStatus}</div>
-                  )}
                 </>
               )}
             </div>
