@@ -36,11 +36,17 @@ export function LoginPage({
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
   const [showSysAdmin, setShowSysAdmin] = useState(false);
+  const [sysAdminStamping, setSysAdminStamping] = useState(false);
+  const [sysAdminStampKey, setSysAdminStampKey] = useState(0);
+  const [sysAdminClosing, setSysAdminClosing] = useState(false);
   const [sysAdminPw, setSysAdminPw] = useState("");
   const [sysAdminVisible, setSysAdminVisible] = useState(false);
   const [sysAdminBusy, setSysAdminBusy] = useState(false);
   const [sysAdminError, setSysAdminError] = useState("");
   const sysAdminPwRef = useRef<HTMLInputElement>(null);
+  const sysAdminOpenTimerRef = useRef<number | undefined>(undefined);
+  const sysAdminStampTimerRef = useRef<number | undefined>(undefined);
+  const sysAdminCloseTimerRef = useRef<number | undefined>(undefined);
   const pwRef = useRef<HTMLInputElement>(null);
   const targetRef = useRef<HTMLSpanElement>(null);
   const nodeRefs = useRef<
@@ -89,10 +95,35 @@ export function LoginPage({
     if (phase === "password") pwRef.current?.focus({ preventScroll: true });
   }, [phase]);
 
+  const SYSADMIN_STAMP_OPEN_MS = 340;
+  const SYSADMIN_STAMP_CLEANUP_MS = 680;
+  const SYSADMIN_MODAL_CLOSE_MS = 200;
+
+  const isReducedMotion = () =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const clearSysAdminTimers = () => {
+    if (sysAdminOpenTimerRef.current !== undefined) {
+      window.clearTimeout(sysAdminOpenTimerRef.current);
+      sysAdminOpenTimerRef.current = undefined;
+    }
+    if (sysAdminStampTimerRef.current !== undefined) {
+      window.clearTimeout(sysAdminStampTimerRef.current);
+      sysAdminStampTimerRef.current = undefined;
+    }
+    if (sysAdminCloseTimerRef.current !== undefined) {
+      window.clearTimeout(sysAdminCloseTimerRef.current);
+      sysAdminCloseTimerRef.current = undefined;
+    }
+  };
+
   useEffect(
     () => () => {
       generationRef.current++;
       movementRef.current?.cancel();
+      clearSysAdminTimers();
     },
     [],
   );
@@ -136,38 +167,72 @@ export function LoginPage({
     });
   };
 
+  const closeSysAdmin = () => {
+    if (sysAdminBusy || sysAdminClosing || !showSysAdmin) return;
+    if (isReducedMotion()) {
+      setShowSysAdmin(false);
+      setSysAdminClosing(false);
+      setSysAdminPw("");
+      setSysAdminError("");
+      setSysAdminVisible(false);
+      return;
+    }
+    setSysAdminClosing(true);
+    sysAdminCloseTimerRef.current = window.setTimeout(() => {
+      sysAdminCloseTimerRef.current = undefined;
+      setShowSysAdmin(false);
+      setSysAdminClosing(false);
+      setSysAdminPw("");
+      setSysAdminError("");
+      setSysAdminVisible(false);
+    }, SYSADMIN_MODAL_CLOSE_MS);
+  };
+
   useEffect(() => {
-    if (!showSysAdmin) return;
+    if (!showSysAdmin || sysAdminClosing) return;
     sysAdminPwRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !sysAdminBusy) {
-        setShowSysAdmin(false);
-        setSysAdminPw("");
-        setSysAdminError("");
-        setSysAdminVisible(false);
+        closeSysAdmin();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showSysAdmin, sysAdminBusy]);
+  }, [showSysAdmin, sysAdminBusy, sysAdminClosing]);
 
   const openSysAdmin = () => {
+    if (sysAdminOpenTimerRef.current !== undefined) return;
+    if (showSysAdmin && !sysAdminClosing) return;
+    if (sysAdminCloseTimerRef.current !== undefined) {
+      window.clearTimeout(sysAdminCloseTimerRef.current);
+      sysAdminCloseTimerRef.current = undefined;
+    }
+    setSysAdminClosing(false);
     setSysAdminPw("");
     setSysAdminError("");
     setSysAdminVisible(false);
-    setShowSysAdmin(true);
-  };
-
-  const closeSysAdmin = () => {
-    if (sysAdminBusy) return;
-    setShowSysAdmin(false);
-    setSysAdminPw("");
-    setSysAdminError("");
-    setSysAdminVisible(false);
+    if (isReducedMotion()) {
+      setShowSysAdmin(true);
+      return;
+    }
+    if (sysAdminStampTimerRef.current !== undefined) {
+      window.clearTimeout(sysAdminStampTimerRef.current);
+      sysAdminStampTimerRef.current = undefined;
+    }
+    setSysAdminStamping(true);
+    setSysAdminStampKey((prev) => prev + 1);
+    sysAdminOpenTimerRef.current = window.setTimeout(() => {
+      sysAdminOpenTimerRef.current = undefined;
+      setShowSysAdmin(true);
+    }, SYSADMIN_STAMP_OPEN_MS);
+    sysAdminStampTimerRef.current = window.setTimeout(() => {
+      sysAdminStampTimerRef.current = undefined;
+      setSysAdminStamping(false);
+    }, SYSADMIN_STAMP_CLEANUP_MS);
   };
 
   const submitSysAdmin = async () => {
-    if (sysAdminBusy) return;
+    if (sysAdminBusy || sysAdminClosing) return;
     if (!sysAdminPw) {
       setSysAdminError("Please enter your password.");
       sysAdminPwRef.current?.focus({ preventScroll: true });
@@ -178,6 +243,9 @@ export function LoginPage({
     const result = await systemAdminLogin(sysAdminPw);
     setSysAdminBusy(false);
     if (result.ok && result.session) {
+      clearSysAdminTimers();
+      setSysAdminStamping(false);
+      setSysAdminClosing(false);
       setSysAdminPw("");
       setShowSysAdmin(false);
       onSystemAdminLogin?.(result.session);
@@ -218,15 +286,28 @@ export function LoginPage({
         <img src="/anincolor.png" alt="ANIN" />
         <span>WORKSPACE</span>
         {onSystemAdminLogin && (
-          <button
-            type="button"
-            className="guided-sysadmin-btn"
-            onClick={openSysAdmin}
-            aria-label="เข้าสู่ระบบ System Admin"
-          >
-            <LoginIcon name="shield" />
-            <span>System Admin</span>
-          </button>
+          <div className="guided-sysadmin-wrap">
+            <button
+              type="button"
+              className={`guided-sysadmin-btn${sysAdminStamping ? " is-stamping" : ""}`}
+              onClick={openSysAdmin}
+              aria-label="เข้าสู่ระบบ System Admin"
+            >
+              <LoginIcon name="shield" />
+              <span>System Admin</span>
+            </button>
+            {sysAdminStamping && (
+              <span
+                key={sysAdminStampKey}
+                className="guided-sysadmin-stamp-fx"
+                aria-hidden="true"
+              >
+                <span className="guided-sysadmin-stamp-tag">ADMIN ✓</span>
+                <span className="guided-sysadmin-stamp-puff is-left" />
+                <span className="guided-sysadmin-stamp-puff is-right" />
+              </span>
+            )}
+          </div>
         )}
       </header>
       {systemAdminNotice && (
@@ -354,7 +435,7 @@ export function LoginPage({
       </main>
       {showSysAdmin && (
         <div
-          className="guided-sysadmin-overlay"
+          className={`guided-sysadmin-overlay${sysAdminClosing ? " is-closing" : ""}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="guided-sysadmin-title"

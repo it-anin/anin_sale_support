@@ -11,6 +11,7 @@
   background: #fff;
   color: #264f78;
   font-family: "Outfit", "Noto Sans Thai", sans-serif;
+  overflow-x: clip;
 }
 .guided-login *,
 .guided-login *::before,
@@ -547,8 +548,16 @@
     font-size: 8px;
   }
 }
-.guided-login .guided-sysadmin-btn {
+.guided-login .guided-sysadmin-wrap {
   margin-left: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.guided-login .guided-sysadmin-btn {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -565,6 +574,7 @@
   width: 15px;
   height: 15px;
   flex-shrink: 0;
+  transform-origin: center;
 }
 .guided-login .guided-sysadmin-btn:hover {
   color: var(--gl-deep);
@@ -574,6 +584,131 @@
 .guided-login .guided-sysadmin-btn:focus-visible {
   outline: 3px solid rgba(72, 145, 219, 0.45);
   outline-offset: 2px;
+}
+/* อนิเมชั่นตอนกดปุ่ม System Admin — แบบที่ 9: Stamp Slam + Shake (ตอกตราประทับแอดมิน) */
+.guided-login .guided-sysadmin-btn.is-stamping {
+  animation: guidedSysAdminStamp 0.5s cubic-bezier(0.22, 0.9, 0.36, 1) forwards;
+}
+.guided-login .guided-sysadmin-btn.is-stamping svg {
+  animation: guidedSysAdminStampIcon 0.5s ease-out forwards;
+}
+.guided-login .guided-sysadmin-stamp-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+.guided-login .guided-sysadmin-stamp-tag {
+  position: absolute;
+  right: 4px;
+  top: -12px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ff7a00;
+  color: #ffffff;
+  font-family: "Outfit", sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(255, 122, 0, 0.4);
+  transform-origin: center;
+  animation: guidedSysAdminTagPop 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.guided-login .guided-sysadmin-stamp-puff {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(72, 145, 219, 0.55), transparent 70%);
+  animation: guidedSysAdminPuff 0.42s 0.14s ease-out both;
+}
+.guided-login .guided-sysadmin-stamp-puff.is-left {
+  left: -6px;
+  --puff-dx: -18px;
+}
+.guided-login .guided-sysadmin-stamp-puff.is-right {
+  right: -6px;
+  --puff-dx: 18px;
+}
+@keyframes guidedSysAdminStamp {
+  0% {
+    transform: scale(1) rotate(0);
+  }
+  20% {
+    transform: scale(1.16) rotate(-4deg) translateY(-3px);
+    background: #1e3a6e;
+    color: #ffffff;
+    border-color: #1e3a6e;
+    box-shadow: 0 10px 22px rgba(30, 58, 110, 0.34);
+  }
+  38% {
+    transform: scale(0.89) rotate(2deg) translateY(2px);
+    background: #2d6cad;
+    color: #ffffff;
+    border-color: #1e3a6e;
+    box-shadow: 0 1px 4px rgba(30, 58, 110, 0.28);
+  }
+  52% {
+    transform: scale(1.03) rotate(-1.5deg) translateX(-2px);
+  }
+  66% {
+    transform: scale(0.99) rotate(1deg) translateX(2px);
+  }
+  82% {
+    transform: scale(1.01) rotate(0deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    background: var(--gl-light);
+    color: var(--gl-deep);
+    border-color: var(--gl-blue);
+    box-shadow: none;
+  }
+}
+@keyframes guidedSysAdminStampIcon {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  24% {
+    transform: scale(1.3);
+  }
+  42% {
+    transform: scale(0.84);
+  }
+}
+@keyframes guidedSysAdminTagPop {
+  0% {
+    transform: translateY(6px) scale(0.3) rotate(-14deg);
+    opacity: 0;
+  }
+  30% {
+    transform: translateY(-6px) scale(1.08) rotate(-6deg);
+    opacity: 1;
+  }
+  72% {
+    transform: translateY(-9px) scale(1) rotate(-4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-16px) scale(0.8) rotate(-2deg);
+    opacity: 0;
+  }
+}
+@keyframes guidedSysAdminPuff {
+  0% {
+    transform: translateX(0) scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(var(--puff-dx)) scale(2.1);
+    opacity: 0;
+  }
 }
 .guided-login .guided-sysadmin-notice {
   width: min(calc(100% - 32px), 520px);
@@ -590,11 +725,17 @@
   position: fixed;
   inset: 0;
   background: rgba(15, 37, 71, 0.42);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   z-index: 40;
+  animation: guidedSysAdminOverlayIn 0.24s ease-out both;
+}
+.guided-login .guided-sysadmin-overlay.is-closing {
+  animation: guidedSysAdminOverlayOut 0.2s ease-in both;
+  pointer-events: none;
 }
 .guided-login .guided-sysadmin-card {
   width: 100%;
@@ -604,6 +745,53 @@
   border-radius: 20px;
   padding: 22px 24px 24px;
   box-shadow: 0 18px 46px rgba(15, 37, 71, 0.22);
+  animation: guidedSysAdminCardIn 0.42s cubic-bezier(0.22, 0.9, 0.36, 1) both;
+}
+.guided-login .guided-sysadmin-overlay.is-closing .guided-sysadmin-card {
+  animation: guidedSysAdminCardOut 0.2s ease-in both;
+}
+@keyframes guidedSysAdminOverlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes guidedSysAdminOverlayOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes guidedSysAdminCardIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.2) translateY(-28px) rotate(-2deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.96) translateY(4px) rotate(0.8deg);
+  }
+  72% {
+    transform: scale(1.015) translateY(-2px) rotate(-0.4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes guidedSysAdminCardOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
 }
 .guided-login .guided-sysadmin-head {
   display: flex;
@@ -671,6 +859,10 @@
     padding: 6px 11px;
     font-size: 11px;
   }
+  .guided-login .guided-sysadmin-stamp-tag {
+    top: -8px;
+    font-size: 9.5px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .guided-login *,
@@ -679,5 +871,8 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .guided-login .guided-sysadmin-stamp-fx {
+    display: none;
   }
 }
