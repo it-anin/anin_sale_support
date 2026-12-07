@@ -354,7 +354,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
     const result = printPromotionLabels(entries, generateBarcode);
     if (!result.ok) {
       setMessage(result.reason === 'blocked'
-        ? 'เปิดหน้าต่างพิมพ์ไม่ได้ — กรุณาอนุญาต pop-ups ของเว็บนี้แล้วลองอีกครั้ง'
+        ? 'เปิดหน้าพิมพ์ไม่ได้ — กรุณาอนุญาต pop-ups ของเว็บนี้แล้วลองอีกครั้ง'
         : 'ไม่มีรายการที่พิมพ์ได้ (ต้องมีราคาโปรหรือข้อความโปร)');
     }
   }, [generateBarcode]);
@@ -483,7 +483,7 @@ export function PromotionPage({ handlers, promotion, priceDataVersion, generateB
             </button>
           )}
           <span className="promo-osum">
-            {summary.promotions.toLocaleString()} โปรโมชั่น · {summary.printable.toLocaleString()} รายการที่พิมพ์ได้
+            มี {summary.promotions.toLocaleString()} โปรโมชั่น · มีป้ายราคา {summary.printable.toLocaleString()} รายการที่พิมพ์ได้
             {!showUnpriced && unpriced.rows > 0 && <em title={UNPRICED_EXPLAIN}> · ซ่อน {unpriced.rows.toLocaleString()} รายการที่ไม่มีราคาโปรโมชั่น</em>}
             {showUnpriced && summary.printable < summary.rows && <em> · ไม่มีราคาโปรโมชั่น {(summary.rows - summary.printable).toLocaleString()}</em>}
             {loadState === 'loading' && <em> · กำลังอัปเดตรายการ…</em>}
