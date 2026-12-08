@@ -272,8 +272,7 @@ export default function ReturnRoundDialog({ canEdit, onClose }: ReturnRoundDialo
       </div>
 
       <div className={`rr-body${loading ? ' is-loading' : ''}`}>
-        {!canEdit && <div className="rr-ro">รหัสนี้ดูได้อย่างเดียว — เพิ่ม/แก้ไข/ลบได้เฉพาะรหัสคลังสินค้า</div>}
-
+        {/* รหัสที่ไม่ใช่คลังสินค้าแค่ไม่เห็นปุ่มเพิ่ม/แก้ไข/ลบ — ไม่มีแถบข้อความบอกว่าดูอย่างเดียว (ผู้ใช้สั่งเอาออก 2026-12-08 อย่าใส่กลับโดยไม่ถาม) */}
         <div className="rr-nav">
           <button type="button" className="rr-ib" onClick={() => changeMonth(-1)} disabled={atMin} aria-label="เดือนก่อนหน้า">‹</button>
           <h3 className="rr-month" aria-live="polite">{monthLabel}</h3>
