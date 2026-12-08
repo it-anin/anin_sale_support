@@ -6,8 +6,14 @@ import { transformWithEsbuild } from 'vite';
 
 // returnRoundData.ts import เฉพาะชนิด (import type) ซึ่ง esbuild ลบทิ้ง → โหลดผ่าน data: URL ได้ ไม่ต้องมี .env ของ Supabase
 const tsPath = fileURLToPath(new URL('./returnRoundData.ts', import.meta.url));
-const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
+const dataSource = readFileSync(tsPath, 'utf8');
+const { code } = await transformWithEsbuild(dataSource, tsPath, { loader: 'ts' });
 const D = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+// returnRounds.ts (ตรรกะบริสุทธิ์ ไม่ import อะไร) — โหลดมาเทียบชื่อรอบ/ชนิดรอบกับสำเนาในชั้นข้อมูล
+const logicPath = fileURLToPath(new URL('./returnRounds.ts', import.meta.url));
+const { code: logicCode } = await transformWithEsbuild(readFileSync(logicPath, 'utf8'), logicPath, { loader: 'ts' });
+const R = await import(`data:text/javascript;base64,${Buffer.from(logicCode).toString('base64')}`);
 
 /**
  * client จำลองที่ทำตัวเหมือน PostgREST ในจุดที่เคยกัดโปรเจกต์นี้:
@@ -15,17 +21,30 @@ const D = await import(`data:text/javascript;base64,${Buffer.from(code).toString
  *  - insert/update/delete ที่ไม่ต่อ .select() คืน data = null (return=minimal) — ต้องต่อ .select() ถึงรู้ว่าแถวไหนถูกแก้
  *  - แก้/ลบที่ไม่ตรงแถวไหนเลย "ไม่ใช่ error" (สำเร็จ 0 แถว)
  *  - คีย์หลัก = round_date ชนกัน → 23505 · หมายเหตุ > 200 → 23514 (เหมือน CHECK ใน return-round-setup.sql)
+ *  - มี 2 ตารางแยกกัน (return_rounds = รอบรถกลับ, picking_rounds = รอบจัดสินค้า) คีย์หลักของแต่ละตารางไม่ปนกัน
+ *    ชื่อตารางที่ไม่รู้จัก = PGRST205 เหมือน PostgREST
+ *
+ * ตัวเลือก: rows = แถวของ return_rounds · pickingRows = แถวของ picking_rounds
+ *  missingTable = true (ทุกตารางไม่มี) หรือรายชื่อตารางที่ไม่มี เช่น ['picking_rounds'] (เคยรัน SQL ฉบับเก่า)
+ *  failWith / throwWith = ทำให้ล้มเหลว · only = ล้มเฉพาะตารางนี้ (ไม่ใส่ = ทุกตาราง)
  */
-function createFakeClient({ rows = [], missingTable = false, failWith = null, throwWith = null } = {}) {
+function createFakeClient({ rows = [], pickingRows = [], missingTable = false, failWith = null, throwWith = null, only = null } = {}) {
   // ค่าของแต่ละแถวเก็บเฉพาะ { note } — วันที่คือกุญแจของ Map (เหมือนคีย์หลักในตาราง) ไม่เก็บซ้ำในค่า
-  const table = new Map(rows.map(({ round_date, note = '' }) => [round_date, { note }]));
+  const toMap = list => new Map(list.map(({ round_date, note = '' }) => [round_date, { note }]));
+  const tables = { return_rounds: toMap(rows), picking_rounds: toMap(pickingRows) };
+  const missing = missingTable === true ? new Set(Object.keys(tables)) : new Set(missingTable || []);
   const executed = [];
   const pgError = (code, message) => ({ data: null, error: { code, message, details: null, hint: null } });
   return {
-    table,
+    table: tables.return_rounds, // ทางลัดของเทสเดิม = รอบรถกลับ
+    pickingTable: tables.picking_rounds,
+    tables,
     executed,
     from(name) {
       const call = { name, op: 'select', columns: null, payload: null, filters: [], order: null, limit: null, returning: false };
+      const known = Object.prototype.hasOwnProperty.call(tables, name);
+      const table = known ? tables[name] : new Map();
+      const targeted = only === null || only === name;
       const matches = row => call.filters.every(([kind, column, value]) => {
         if (kind === 'eq') return row[column] === value;
         if (kind === 'gte') return row[column] >= value;
@@ -35,9 +54,9 @@ function createFakeClient({ rows = [], missingTable = false, failWith = null, th
       const project = list => list.map(row => (call.columns ? Object.fromEntries(call.columns.split(',').map(column => [column, row[column]])) : row));
       const execute = async () => {
         executed.push(call);
-        if (throwWith) throw throwWith;
-        if (missingTable) return pgError('PGRST205', "Could not find the table 'public.return_rounds' in the schema cache");
-        if (failWith) return { data: null, error: failWith };
+        if (throwWith && targeted) throw throwWith;
+        if (!known || missing.has(name)) return pgError('PGRST205', `Could not find the table 'public.${name}' in the schema cache`);
+        if (failWith && targeted) return { data: null, error: failWith };
         if (call.op === 'select') {
           let list = snapshot().filter(matches);
           if (call.order) list = list.sort((a, b) => (a[call.order[0]] < b[call.order[0]] ? -1 : 1) * (call.order[1]?.ascending === false ? -1 : 1));
@@ -46,16 +65,16 @@ function createFakeClient({ rows = [], missingTable = false, failWith = null, th
         }
         if (call.op === 'insert') {
           const { round_date, note = '' } = call.payload;
-          if (note.length > 200) return pgError('23514', 'new row for relation "return_rounds" violates check constraint "return_rounds_note_check"');
-          if (table.has(round_date)) return pgError('23505', 'duplicate key value violates unique constraint "return_rounds_pkey"');
+          if (note.length > 200) return pgError('23514', `new row for relation "${name}" violates check constraint "${name}_note_check"`);
+          if (table.has(round_date)) return pgError('23505', `duplicate key value violates unique constraint "${name}_pkey"`);
           table.set(round_date, { note });
           return { data: call.returning ? project([{ round_date, note }]) : null, error: null };
         }
         if (call.op === 'update') {
           const hit = snapshot().filter(matches);
-          if (typeof call.payload.note === 'string' && call.payload.note.length > 200) return pgError('23514', 'violates check constraint "return_rounds_note_check"');
+          if (typeof call.payload.note === 'string' && call.payload.note.length > 200) return pgError('23514', `violates check constraint "${name}_note_check"`);
           const targetDate = call.payload.round_date;
-          if (hit.length && targetDate !== undefined && table.has(targetDate)) return pgError('23505', 'duplicate key value violates unique constraint "return_rounds_pkey"');
+          if (hit.length && targetDate !== undefined && table.has(targetDate)) return pgError('23505', `duplicate key value violates unique constraint "${name}_pkey"`);
           const changed = [];
           for (const row of hit) {
             const next = { note: call.payload.note ?? row.note };
@@ -90,6 +109,11 @@ const kindOf = expected => error => {
   assert.equal(error.name, 'ReturnRoundError');
   assert.equal(error.kind, expected, `kind ต้องเป็น ${expected} แต่ได้ ${error.kind}: ${error.message}`);
   return true;
+};
+/** ข้อความของ error ที่คำสั่งนั้นโยนออกมา — ถ้าคำสั่งสำเร็จ (ที่ควรล้ม) เทสล้มทันที */
+const messageOf = async promise => {
+  try { await promise; } catch (error) { return error.message; }
+  throw new Error('คำสั่งนี้ควรล้มเหลว แต่สำเร็จ');
 };
 
 test('โหลดช่วง [from, to): วันสุดท้ายของเดือนนับ วันแรกของเดือนถัดไปไม่นับ · เรียงตามวัน · ขอเฉพาะ 2 คอลัมน์', async () => {
@@ -220,34 +244,36 @@ test('ไม่มีสิทธิ์ (42501): forbidden — บอกให�
   await assert.rejects(D.addRound(client, '2026-12-08', ''), error => kindOf('forbidden')(error) && /return-round-setup\.sql/.test(error.message));
 });
 
-test('เน็ตหลุด/หมดเวลา: ทั้งแบบ error ที่คืนมาและแบบ throw → failed ข้อความกลางตามประเภทงาน · ไม่รั่วข้อความดิบ แต่เก็บไว้ที่ raw', async () => {
-  const secret = 'TypeError: Failed to fetch (https://secret-host.internal:5432/rest/v1/return_rounds)';
-  for (const client of [createFakeClient({ failWith: { code: '', message: secret } }), createFakeClient({ throwWith: new TypeError(secret) })]) {
-    await assert.rejects(D.loadRoundsBetween(client, '2026-12-01', '2027-01-01'), error => kindOf('failed')(error) && error.message.includes('โหลด') && !error.message.includes('secret-host'));
-    await assert.rejects(D.addRound(client, '2026-12-08', ''), error => kindOf('failed')(error) && error.message.includes('บันทึก') && !error.message.includes('secret-host'));
-    await assert.rejects(D.updateRound(client, '2026-12-08', { date: '2026-12-08', note: '' }), error => kindOf('failed')(error) && error.message.includes('บันทึก'));
-    await assert.rejects(D.deleteRound(client, '2026-12-08'), error => kindOf('failed')(error) && error.message.includes('ลบ') && !error.message.includes('secret-host'));
-  }
-  const client = createFakeClient({ failWith: { code: '57014', message: secret } });
-  await assert.rejects(D.deleteRound(client, '2026-12-08'), error => {
-    assert.equal(error.raw.message, secret, 'ของดิบเก็บไว้ดีบั๊ก');
-    assert.ok(!error.message.includes('secret-host'), 'แต่ข้อความที่ผู้ใช้เห็นต้องไม่มี');
-    return true;
+for (const kind of ['return', 'picking']) {
+  test(`[${kind}] เน็ตหลุด/หมดเวลา: ทั้งแบบ error ที่คืนมาและแบบ throw → failed ข้อความกลางตามประเภทงาน · ไม่รั่วข้อความดิบ แต่เก็บไว้ที่ raw`, async () => {
+    const secret = 'TypeError: Failed to fetch (https://secret-host.internal:5432/rest/v1/return_rounds)';
+    for (const client of [createFakeClient({ failWith: { code: '', message: secret } }), createFakeClient({ throwWith: new TypeError(secret) })]) {
+      await assert.rejects(D.loadRoundsBetween(client, '2026-12-01', '2027-01-01', kind), error => kindOf('failed')(error) && error.message.includes('โหลด') && !error.message.includes('secret-host'));
+      await assert.rejects(D.addRound(client, '2026-12-08', '', kind), error => kindOf('failed')(error) && error.message.includes('บันทึก') && !error.message.includes('secret-host'));
+      await assert.rejects(D.updateRound(client, '2026-12-08', { date: '2026-12-08', note: '' }, kind), error => kindOf('failed')(error) && error.message.includes('บันทึก'));
+      await assert.rejects(D.deleteRound(client, '2026-12-08', kind), error => kindOf('failed')(error) && error.message.includes('ลบ') && !error.message.includes('secret-host'));
+    }
+    const client = createFakeClient({ failWith: { code: '57014', message: secret } });
+    await assert.rejects(D.deleteRound(client, '2026-12-08', kind), error => {
+      assert.equal(error.raw.message, secret, 'ของดิบเก็บไว้ดีบั๊ก');
+      assert.ok(!error.message.includes('secret-host'), 'แต่ข้อความที่ผู้ใช้เห็นต้องไม่มี');
+      return true;
+    });
   });
-});
 
-test('ข้อความที่ผู้ใช้เห็นทุกชนิดเป็นภาษาไทยและไม่มีชื่อ constraint/ชื่อตารางภายใน', async () => {
-  const messages = new Set();
-  for (const [code, message] of [['23505', 'duplicate key value violates unique constraint "return_rounds_pkey"'], ['23514', 'violates check constraint "return_rounds_note_check"'], ['PGRST205', "Could not find the table 'public.return_rounds'"], ['42501', 'permission denied for table return_rounds'], ['57014', 'canceling statement due to statement timeout']]) {
-    await assert.rejects(D.addRound(createFakeClient({ failWith: { code, message } }), '2026-12-08', ''), error => { messages.add(error.message); return true; });
-  }
-  await assert.rejects(D.deleteRound(createFakeClient(), '2026-12-08'), error => { messages.add(error.message); return true; });
-  assert.equal(messages.size, 6);
-  for (const text of messages) {
-    assert.match(text, /[฀-๿]/, 'ต้องมีภาษาไทย');
-    assert.doesNotMatch(text, /return_rounds_|constraint|violates|permission denied|statement timeout|PGRST/i, text);
-  }
-});
+  test(`[${kind}] ข้อความที่ผู้ใช้เห็นทุกชนิดเป็นภาษาไทยและไม่มีชื่อ constraint/ชื่อตารางภายใน`, async () => {
+    const messages = new Set();
+    for (const [code, message] of [['23505', 'duplicate key value violates unique constraint "return_rounds_pkey"'], ['23514', 'violates check constraint "picking_rounds_note_check"'], ['PGRST205', "Could not find the table 'public.picking_rounds'"], ['42501', 'permission denied for table return_rounds'], ['57014', 'canceling statement due to statement timeout']]) {
+      await assert.rejects(D.addRound(createFakeClient({ failWith: { code, message } }), '2026-12-08', '', kind), error => { messages.add(error.message); return true; });
+    }
+    await assert.rejects(D.deleteRound(createFakeClient(), '2026-12-08', kind), error => { messages.add(error.message); return true; });
+    assert.equal(messages.size, 6);
+    for (const text of messages) {
+      assert.match(text, /[฀-๿]/, 'ต้องมีภาษาไทย');
+      assert.doesNotMatch(text, /(return|picking)_rounds|constraint|violates|permission denied|statement timeout|PGRST/i, text);
+    }
+  });
+}
 
 test('ทุกฟังก์ชันส่งคำสั่งจริง (await builder) — เทียบกับ `void supabase.from(...)` ที่ไม่เคยวิ่ง', async () => {
   const client = createFakeClient();
@@ -262,4 +288,151 @@ test('ทุกฟังก์ชันส่งคำสั่งจริง (
   lazy.from('return_rounds').insert({ round_date: '2026-12-01', note: '' }).select('round_date,note');
   assert.equal(lazy.executed.length, 0);
   assert.equal(lazy.table.size, 0);
+});
+
+// ───────── ชนิดรอบ: รอบรถกลับ (return_rounds) + รอบจัดสินค้า (picking_rounds) ─────────
+
+test('ชนิดรอบ: ROUND_TABLES / ROUND_LABELS ในชั้นข้อมูลตรงกับ returnRounds.ts และชื่อตารางมีจริงใน return-round-setup.sql (ไฟล์นี้ import ค่าไม่ได้ จึงเก็บสำเนา — กันสองที่เพี้ยนกัน)', () => {
+  assert.deepEqual({ ...D.ROUND_LABELS }, { ...R.ROUND_LABELS });
+  assert.deepEqual(Object.keys(D.ROUND_TABLES).sort(), [...R.ROUND_KINDS].sort(), 'ทุกชนิดรอบต้องมีตาราง และไม่มีตารางเกิน');
+  assert.deepEqual({ ...D.ROUND_TABLES }, { return: 'return_rounds', picking: 'picking_rounds' });
+  assert.equal(D.RETURN_ROUND_TABLE, 'return_rounds');
+  const sql = readFileSync(new URL('./return-round-setup.sql', import.meta.url), 'utf8');
+  for (const name of Object.values(D.ROUND_TABLES)) assert.ok(sql.includes(`create table if not exists public.${name} (`), `${name} ต้องถูกสร้างใน return-round-setup.sql`);
+});
+
+test('ซอร์สชั้นข้อมูล: ทุกคำสั่งไปที่ตารางผ่าน tableOf(round) เท่านั้น — ชื่อตารางถูกเขียนตรง ๆ ที่เดียว (ROUND_TABLES) กันลืมส่งชนิดรอบแล้วไปแตะตารางผิด', () => {
+  const sourceCode = dataSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.equal((sourceCode.match(/client\.from\(/g) ?? []).length, 5, 'loadRoundsBetween/loadRoundOn/addRound/updateRound/deleteRound อย่างละ 1');
+  assert.equal((sourceCode.match(/client\.from\(tableOf\(round\)\)/g) ?? []).length, 5);
+  assert.equal((sourceCode.match(/'return_rounds'/g) ?? []).length, 1);
+  assert.equal((sourceCode.match(/'picking_rounds'/g) ?? []).length, 1);
+  assert.equal((sourceCode.match(/await settle\(/g) ?? []).length, 5, 'ทุกคำสั่งต้อง await (query builder เป็น thenable)');
+  assert.doesNotMatch(sourceCode, /\bvoid\s+client\b/);
+});
+
+for (const [kind, table, other] of [['return', 'return_rounds', 'picking_rounds'], ['picking', 'picking_rounds', 'return_rounds']]) {
+  test(`[${kind}] ทุกคำสั่งไปที่ตาราง ${table} ตารางเดียว — อีกตาราง (${other}) ไม่ถูกอ่านหรือแก้`, async () => {
+    const client = createFakeClient({
+      rows: [{ round_date: '2026-12-10', note: 'ของรอบรถกลับ' }],
+      pickingRows: [{ round_date: '2026-12-10', note: 'ของรอบจัดสินค้า' }],
+    });
+    const myNote = kind === 'return' ? 'ของรอบรถกลับ' : 'ของรอบจัดสินค้า';
+    const theirNote = kind === 'return' ? 'ของรอบจัดสินค้า' : 'ของรอบรถกลับ';
+
+    assert.deepEqual(await D.loadRoundsBetween(client, '2026-12-01', '2027-01-01', kind), [{ round_date: '2026-12-10', note: myNote }]);
+    assert.deepEqual(await D.loadRoundOn(client, '2026-12-10', kind), { round_date: '2026-12-10', note: myNote });
+    assert.deepEqual(await D.addRound(client, '2026-12-11', 'เพิ่ม', kind), { round_date: '2026-12-11', note: 'เพิ่ม' });
+    assert.deepEqual(await D.updateRound(client, '2026-12-11', { date: '2026-12-12', note: 'ย้าย' }, kind), { round_date: '2026-12-12', note: 'ย้าย' });
+    assert.equal(await D.deleteRound(client, '2026-12-12', kind), undefined);
+
+    assert.deepEqual(client.executed.map(call => [call.name, call.op]),
+      [[table, 'select'], [table, 'select'], [table, 'insert'], [table, 'update'], [table, 'delete']]);
+    assert.deepEqual([...client.tables[table].entries()], [['2026-12-10', { note: myNote }]], 'เพิ่ม→ย้าย→ลบ แล้วเหลือแถวเดิมแถวเดียว');
+    assert.deepEqual([...client.tables[other].entries()], [['2026-12-10', { note: theirNote }]], 'อีกตารางต้องไม่ถูกแตะ');
+  });
+}
+
+test('ไม่ส่งชนิด = รอบรถกลับ — ป๊อปอัปแจ้งเตือนตอนเข้าเว็บเรียก loadRoundOn โดยไม่ส่งชนิด จึงไม่เห็นรอบจัดสินค้า (ผู้ใช้ไม่ได้สั่งให้แจ้งเตือนรอบจัดสินค้า)', async () => {
+  const client = createFakeClient({ pickingRows: [{ round_date: '2026-12-08', note: 'จัดของวันนี้' }] });
+  assert.equal(await D.loadRoundOn(client, '2026-12-08'), null, 'วันนี้มีแต่รอบจัดสินค้า → ป๊อปอัปต้องไม่เห็น');
+  assert.deepEqual(await D.loadRoundsBetween(client, '2026-12-01', '2027-01-01'), []);
+  await D.addRound(client, '2026-12-08', 'รถ');
+  await D.updateRound(client, '2026-12-08', { date: '2026-12-09', note: 'รถ 2' });
+  await D.deleteRound(client, '2026-12-09');
+  assert.ok(client.executed.length === 5 && client.executed.every(call => call.name === 'return_rounds'), 'ทั้ง 5 ฟังก์ชันไปที่ return_rounds');
+  assert.deepEqual([...client.pickingTable.entries()], [['2026-12-08', { note: 'จัดของวันนี้' }]], 'รอบจัดสินค้าไม่ถูกแตะ');
+});
+
+test('วันเดียวกันมีได้ทั้งสองชนิด: เพิ่มข้ามชนิดไม่ซ้ำ · ซ้ำในชนิดเดียวกันถูกจับ · ย้ายไปวันที่อีกชนิดมีอยู่ได้ · ลบฝั่งหนึ่งไม่กระทบอีกฝั่ง', async () => {
+  const client = createFakeClient({ rows: [{ round_date: '2026-12-10', note: 'รถ 10' }, { round_date: '2026-12-12', note: 'รถ 12' }] });
+
+  assert.deepEqual(await D.addRound(client, '2026-12-10', 'จัด 10', 'picking'), { round_date: '2026-12-10', note: 'จัด 10' }, 'วันที่ 10 มีรอบรถกลับแล้ว แต่เพิ่มรอบจัดสินค้าได้');
+  await assert.rejects(D.addRound(client, '2026-12-10', 'ซ้ำ', 'picking'), kindOf('duplicate'));
+  await assert.rejects(D.addRound(client, '2026-12-10', 'ซ้ำ', 'return'), kindOf('duplicate'));
+
+  await D.addRound(client, '2026-12-11', 'จัด 11', 'picking');
+  const moved = await D.updateRound(client, '2026-12-11', { date: '2026-12-12', note: 'จัด 12' }, 'picking');
+  assert.deepEqual(moved, { round_date: '2026-12-12', note: 'จัด 12' }, 'ย้ายรอบจัดสินค้าไปวันที่ 12 ที่มีแต่รอบรถกลับ — ไม่ถือว่าซ้ำ');
+  await assert.rejects(D.updateRound(client, '2026-12-12', { date: '2026-12-10', note: 'x' }, 'picking'), kindOf('duplicate'), 'ย้ายไปวันที่รอบจัดสินค้ามีอยู่แล้วต้องซ้ำ');
+  assert.deepEqual([...client.pickingTable.keys()].sort(), ['2026-12-10', '2026-12-12'], 'ย้ายไม่สำเร็จ = ของเดิมไม่เปลี่ยน');
+
+  assert.equal(await D.deleteRound(client, '2026-12-10', 'picking'), undefined);
+  assert.deepEqual([...client.table.keys()].sort(), ['2026-12-10', '2026-12-12'], 'ลบรอบจัดสินค้าแล้วรอบรถกลับของวันเดียวกันยังอยู่');
+  assert.equal(client.table.get('2026-12-10').note, 'รถ 10');
+  await assert.rejects(D.deleteRound(client, '2026-12-10', 'picking'), kindOf('not-found'));
+});
+
+for (const kind of ['return', 'picking']) {
+  test(`[${kind}] ข้อความ error ระบุชื่อรอบให้ตรงชนิด (รอบรถกลับ = ข้อความเดิมก่อนมีรอบจัดสินค้าทุกตัวอักษร) · ข้อความโหลดล้มเหลวเป็นกลางตามชื่อหน้าต่างใหม่`, async () => {
+    const label = kind === 'return' ? 'รอบรถกลับ' : 'รอบจัดสินค้า';
+    assert.equal(D.ROUND_LABELS[kind], label);
+    const expected = {
+      notInstalled: `ยังไม่ได้ติดตั้งตาราง${label}ในระบบ — แจ้งผู้ดูแลให้รัน return-round-setup.sql ใน Supabase ก่อน`,
+      forbidden: `ระบบไม่อนุญาตให้เข้าถึงตาราง${label} — แจ้งผู้ดูแลให้รัน return-round-setup.sql ซ้ำใน Supabase`,
+      duplicate: `วันที่เลือกมี${label}อยู่แล้ว — 1 วันมีได้ 1 รอบ (อาจมีคนเพิ่งเพิ่มจากเครื่องอื่น)`,
+      notFound: `ไม่พบ${label}วันนั้นแล้ว — อาจถูกแก้ไขหรือลบจากเครื่องอื่นไปก่อน`,
+    };
+    if (kind === 'return') {
+      // ยึดข้อความจริงที่ใช้งานอยู่ก่อนเพิ่มรอบจัดสินค้า (2026-12-08) — เปลี่ยนต้องตั้งใจ
+      assert.equal(expected.notInstalled, 'ยังไม่ได้ติดตั้งตารางรอบรถกลับในระบบ — แจ้งผู้ดูแลให้รัน return-round-setup.sql ใน Supabase ก่อน');
+      assert.equal(expected.forbidden, 'ระบบไม่อนุญาตให้เข้าถึงตารางรอบรถกลับ — แจ้งผู้ดูแลให้รัน return-round-setup.sql ซ้ำใน Supabase');
+      assert.equal(expected.duplicate, 'วันที่เลือกมีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ (อาจมีคนเพิ่งเพิ่มจากเครื่องอื่น)');
+      assert.equal(expected.notFound, 'ไม่พบรอบรถกลับวันนั้นแล้ว — อาจถูกแก้ไขหรือลบจากเครื่องอื่นไปก่อน');
+    }
+
+    assert.equal(await messageOf(D.loadRoundOn(createFakeClient({ missingTable: true }), '2026-12-08', kind)), expected.notInstalled);
+    assert.equal(await messageOf(D.addRound(createFakeClient({ failWith: { code: '42501', message: 'denied' } }), '2026-12-08', '', kind)), expected.forbidden);
+    const occupied = createFakeClient({ rows: [{ round_date: '2026-12-08' }], pickingRows: [{ round_date: '2026-12-08' }] });
+    assert.equal(await messageOf(D.addRound(occupied, '2026-12-08', '', kind)), expected.duplicate);
+    assert.equal(await messageOf(D.updateRound(createFakeClient(), '2026-12-08', { date: '2026-12-09', note: '' }, kind)), expected.notFound);
+    assert.equal(await messageOf(D.deleteRound(createFakeClient(), '2026-12-08', kind)), expected.notFound);
+
+    const invalid = 'ข้อมูลไม่ถูกต้อง — ตรวจวันที่ และหมายเหตุต้องไม่เกิน 200 ตัวอักษร';
+    assert.equal(await messageOf(D.addRound(createFakeClient(), '2026-12-08', 'ก'.repeat(201), kind)), invalid);
+
+    const down = createFakeClient({ failWith: { code: '57014', message: 'timeout' } });
+    assert.equal(await messageOf(D.loadRoundsBetween(down, '2026-12-01', '2027-01-01', kind)), 'โหลดตารางจัดสินค้า + รอบรถกลับไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+    assert.equal(await messageOf(D.addRound(down, '2026-12-08', '', kind)), 'บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+    assert.equal(await messageOf(D.deleteRound(down, '2026-12-08', kind)), 'ลบไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+  });
+}
+
+test('ตารางรอบจัดสินค้ายังไม่มี (เคยรัน SQL ฉบับเก่า) → ชนิดจัดสินค้า not-installed ทุกคำสั่ง แต่รอบรถกลับใช้ได้ตามปกติ', async () => {
+  const client = createFakeClient({ rows: [{ round_date: '2026-12-10', note: 'รถ' }], missingTable: ['picking_rounds'] });
+
+  const checks = [
+    D.loadRoundsBetween(client, '2026-12-01', '2027-01-01', 'picking'),
+    D.loadRoundOn(client, '2026-12-08', 'picking'),
+    D.addRound(client, '2026-12-08', '', 'picking'),
+    D.updateRound(client, '2026-12-08', { date: '2026-12-09', note: '' }, 'picking'),
+    D.deleteRound(client, '2026-12-08', 'picking'),
+  ];
+  for (const check of checks) await assert.rejects(check, error => kindOf('not-installed')(error) && error.message.includes('รอบจัดสินค้า') && error.message.includes('return-round-setup.sql'));
+
+  assert.deepEqual(await D.loadRoundsBetween(client, '2026-12-01', '2027-01-01'), [{ round_date: '2026-12-10', note: 'รถ' }]);
+  assert.deepEqual(await D.loadRoundOn(client, '2026-12-10', 'return'), { round_date: '2026-12-10', note: 'รถ' });
+  assert.deepEqual(await D.addRound(client, '2026-12-11', 'รถ 2'), { round_date: '2026-12-11', note: 'รถ 2' });
+  assert.deepEqual([...client.table.keys()].sort(), ['2026-12-10', '2026-12-11']);
+});
+
+test('ตารางรอบจัดสินค้ามีแต่ไม่มีสิทธิ์ (42501) → forbidden เฉพาะชนิดนั้น · ชนิดอื่นไม่โดนลากไปด้วย', async () => {
+  const client = createFakeClient({ failWith: { code: '42501', message: 'permission denied for table picking_rounds' }, only: 'picking_rounds' });
+  await assert.rejects(D.loadRoundsBetween(client, '2026-12-01', '2027-01-01', 'picking'), error => kindOf('forbidden')(error) && error.message.includes('รอบจัดสินค้า'));
+  assert.deepEqual(await D.loadRoundsBetween(client, '2026-12-01', '2027-01-01', 'return'), []);
+  assert.equal((await D.addRound(client, '2026-12-08', 'ok', 'return')).round_date, '2026-12-08');
+});
+
+test('ชนิดรอบที่ไม่รู้จัก (หลุดจาก TypeScript มาตอนรัน) ล้มทันที ไม่ส่งคำสั่งไปที่ตารางชื่อ undefined — รวมชื่อที่ซ้อนกับ Object.prototype', async () => {
+  const client = createFakeClient();
+  for (const bad of ['รอบอื่น', 'constructor', '__proto__', 'toString', 'hasOwnProperty', 'RETURN', 'return_rounds', '', null, 0]) {
+    const unknown = /ไม่รู้จักชนิดรอบ/;
+    await assert.rejects(D.loadRoundsBetween(client, '2026-12-01', '2027-01-01', bad), unknown, String(bad));
+    await assert.rejects(D.loadRoundOn(client, '2026-12-01', bad), unknown, String(bad));
+    await assert.rejects(D.addRound(client, '2026-12-01', '', bad), unknown, String(bad));
+    await assert.rejects(D.updateRound(client, '2026-12-01', { date: '2026-12-02', note: '' }, bad), unknown, String(bad));
+    await assert.rejects(D.deleteRound(client, '2026-12-01', bad), unknown, String(bad));
+  }
+  assert.equal(client.executed.length, 0, 'ต้องล้มก่อนส่งคำสั่งใด ๆ');
+  assert.equal(client.table.size + client.pickingTable.size, 0);
 });

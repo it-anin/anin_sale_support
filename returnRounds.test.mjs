@@ -138,6 +138,34 @@ test('validateAdd / validateMove: 1 วัน 1 รอบ — ตรวจกั
   assert.match(R.validateMove('2026-12-10', '0026-12-10', loaded), /ปีต้องอยู่ระหว่าง/);
 });
 
+test('ชนิดรอบ: รอบจัดสินค้า + รอบรถกลับ — ลำดับแสดงผลและชื่อที่ผู้ใช้เห็น (ผู้ใช้ตั้งชื่อเอง ห้ามเปลี่ยนโดยไม่ถาม)', () => {
+  assert.deepEqual([...R.ROUND_KINDS], ['picking', 'return'], 'ลำดับเดียวกับชื่อหน้าต่าง "ตารางจัดสินค้า + รอบรถกลับ"');
+  assert.deepEqual({ ...R.ROUND_LABELS }, { picking: 'รอบจัดสินค้า', return: 'รอบรถกลับ' });
+  assert.deepEqual(Object.keys(R.ROUND_LABELS).sort(), [...R.ROUND_KINDS].sort(), 'ทุกชนิดต้องมีชื่อ และไม่มีชื่อเกิน');
+});
+
+test('validateAdd / validateMove ตามชนิดรอบ: ข้อความบอกชนิดที่ซ้ำ · ไม่ระบุชนิด = รอบรถกลับ (โค้ดเดิมทำงานเหมือนเดิม) · วันเดียวกันมีได้ทั้งสองชนิด', () => {
+  const returns = { '2026-12-10': 'รถ', '2026-12-12': '' };
+  const picks = { '2026-12-10': 'จัด', '2026-12-14': '' };
+
+  assert.match(R.validateAdd('2026-12-14', picks, 'picking'), /มีรอบจัดสินค้าอยู่แล้ว — 1 วันมีได้ 1 รอบ/);
+  assert.match(R.validateAdd('2026-12-12', returns, 'return'), /มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ/);
+  assert.equal(R.validateAdd('2026-12-12', returns), R.validateAdd('2026-12-12', returns, 'return'), 'ไม่ระบุชนิด = รอบรถกลับ');
+  assert.equal(R.validateAdd('', picks, 'picking'), 'เลือกวันที่ก่อน');
+
+  // ตรวจกับแผนที่ "ชนิดเดียวกัน" เท่านั้น → 12 ธ.ค. มีรอบรถกลับอยู่ แต่ยังเพิ่มรอบจัดสินค้าได้ และกลับกัน
+  assert.equal(R.validateAdd('2026-12-12', picks, 'picking'), null);
+  assert.equal(R.validateAdd('2026-12-14', returns, 'return'), null);
+
+  assert.match(R.validateMove('2026-12-10', '2026-12-14', picks, 'picking'), /มีรอบจัดสินค้าอยู่แล้ว — 1 วันมีได้ 1 รอบ จึงย้ายไปวันนั้นไม่ได้/);
+  assert.equal(R.validateMove('2026-12-10', '2026-12-12', picks, 'picking'), null, 'ย้ายรอบจัดสินค้าไปวันที่มีแต่รอบรถกลับได้');
+  assert.equal(R.validateMove('2026-12-10', '2026-12-10', picks, 'picking'), 'เป็นวันเดิมอยู่แล้ว');
+  assert.equal(R.validateMove('2026-12-10', '2026-12-12', returns), R.validateMove('2026-12-10', '2026-12-12', returns, 'return'));
+
+  assert.equal(R.duplicateMessage('2026-12-10'), R.duplicateMessage('2026-12-10', 'return'));
+  assert.notEqual(R.duplicateMessage('2026-12-10', 'picking'), R.duplicateMessage('2026-12-10', 'return'));
+});
+
 test('noticeFromRows: เด้งเฉพาะเมื่อ "วันนี้" มีรอบ — รอบเมื่อวาน/พรุ่งนี้ไม่เด้ง · หมายเหตุถูกตัดช่องว่าง', () => {
   assert.deepEqual({ ...R.noticeFromRows([{ round_date: '2026-12-08', note: '  ฝากของ SSS ด้วย ' }], '2026-12-08') }, { date: '2026-12-08', note: 'ฝากของ SSS ด้วย' });
   assert.deepEqual({ ...R.noticeFromRows([{ round_date: '2026-12-08', note: null }], '2026-12-08') }, { date: '2026-12-08', note: '' });
