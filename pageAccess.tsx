@@ -97,7 +97,7 @@ const IconPromotion = (
 );
 
 // ขอคืนเงิน: ลูกศรย้อนกลับรอบเหรียญ · ขนส่ง: จุดเริ่ม → ปักหมุดปลายทาง
-// (ไม่ใช้รูปรถบรรทุกเพราะปุ่ม Outbound ใช้อยู่แล้ว กันสับสน)
+// (ไม่ใช้รูปรถบรรทุกเดี่ยว ๆ เพราะปุ่ม Outbound ใช้อยู่แล้ว กันสับสน — ปุ่มตารางรอบรถด้านล่างใช้รถบรรทุกเล็กในปฏิทิน ซึ่งผู้ใช้เลือกเอง)
 const IconRefund = (
   <Svg>
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -118,6 +118,18 @@ const IconExternal = (
   <Svg>
     <path d="M7 17 17 7" />
     <path d="M8 7h9v9" />
+  </Svg>
+);
+
+// ตารางรอบรถ (รอบรถกลับ): ปฏิทิน + รถบรรทุกเล็ก — แบบ A5 ที่ผู้ใช้เลือก 2026-12-08 (public/return-round-designs.html)
+// export ไว้ให้หน้าต่างปฏิทิน/ป๊อปอัปแจ้งเตือนใช้ไอคอนเดียวกัน · ล้อรถเป็นจุด (path ยาว .01 + ปลายมน)
+export const IconReturnRound = (
+  <Svg>
+    <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+    <path d="M3 9.5h18M8 2.8v3.4M16 2.8v3.4" />
+    <path d="M5.8 12.4h6.4v5.4H5.8z" />
+    <path d="M12.2 14.2h2.7l2.3 2.4v1.2h-5" />
+    <path d="M8.3 19.1h.01M14.8 19.1h.01" />
   </Svg>
 );
 
@@ -162,6 +174,11 @@ export type PageNotifications = Partial<Record<PageId, boolean | number>>;
 export const PageNotificationContext = createContext<PageNotifications>({});
 export const usePageNotifications = () => useContext(PageNotificationContext);
 
+// ปุ่ม "ตารางรอบรถ" บน Hero เรียกฟังก์ชันนี้เพื่อเปิดหน้าต่างปฏิทิน — ตัวหน้าต่างอยู่ใน ReturnRoundHost (App ครอบไว้ครั้งเดียว)
+// ⚠️ ไฟล์นี้ห้าม import หน้าต่างปฏิทิน/Supabase: heroLinks.test.mjs โหลดไฟล์นี้ด้วย require เปล่า ๆ ใน vm (ไม่มี .tsx/.env)
+//    จึงส่งผ่าน context แทนการ import ตรง · null = ไม่มี Host (เช่นในเทส) → ปุ่มกดแล้วไม่ทำอะไร
+export const ReturnRoundContext = createContext<(() => void) | null>(null);
+
 export type NavHandlers = Record<Exclude<PageId, 'editprice'>, () => void>;
 
 // ลิงก์ไปเว็บฟอร์มภายนอก — เปิดแท็บใหม่ ทุกโปรไฟล์เห็นเหมือนกัน (ไม่ผูกกับสิทธิ์หน้า/app_page_settings)
@@ -182,9 +199,12 @@ export const EXTERNAL_LINKS: ExternalLinkDef[] = [
 // ปกติเป็นวงกลมไอคอน 40px ชี้เมาส์/โฟกัสด้วยคีย์บอร์ดแล้วขยายโชว์ชื่อ — สไตล์อยู่ App.css `.hero-link*`
 // ใช้ <a target="_blank"> ไม่ใช่ปุ่ม + window.open เพื่อให้คลิกขวา/คัดลอกลิงก์ได้
 // ⚠️ ต้องมี rel="noopener noreferrer" เสมอ — กันหน้าที่เปิดใหม่เข้าถึง window.opener ของแอป
+// ปุ่มที่ 3 "ตารางรอบรถ" (2026-12-08) เป็น <button> ไม่ใช่ลิงก์ (เปิดหน้าต่างในแอป ไม่ใช่เว็บอื่น) สไตล์เดียวกับสองปุ่มแรก
+// ⚠️ ต้องคงเป็น <button> — heroLinks.test.mjs นับ <a> ต้องเท่ากับ 2 พอดี (ลิงก์ภายนอกเท่านั้นที่มี rel/target)
 export function HeroLinkRail() {
+  const openReturnRounds = useContext(ReturnRoundContext);
   return (
-    <nav className="hero-links" aria-label="ลิงก์แบบฟอร์ม">
+    <nav className="hero-links" aria-label="ทางลัด: แบบฟอร์มและตารางรอบรถ">
       {EXTERNAL_LINKS.map(link => (
         <a
           key={link.id}
@@ -203,6 +223,21 @@ export function HeroLinkRail() {
           </span>
         </a>
       ))}
+      <button
+        type="button"
+        className="hero-link"
+        onClick={openReturnRounds ?? undefined}
+        title="ตารางรอบรถ"
+        aria-label="ตารางรอบรถ (เปิดหน้าต่างปฏิทิน)"
+        aria-haspopup="dialog"
+      >
+        <span className="hero-link-icon">{IconReturnRound}</span>
+        <span className="hero-link-more">
+          <span className="hero-link-clip">
+            <span className="hero-link-label">ตารางรอบรถ</span>
+          </span>
+        </span>
+      </button>
     </nav>
   );
 }
