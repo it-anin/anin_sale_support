@@ -402,6 +402,18 @@ body {
   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .hero-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* ปุ่มที่ 3 "ตารางรอบรถ" เป็น <button> ไม่ใช่ <a> (เปิดหน้าต่างในแอป) — ล้างค่าเริ่มต้นของเบราว์เซอร์ให้หน้าตาเหมือนสองลิงก์ข้างบน
+   ⚠️ ต้อง padding: 0 — ค่าเริ่มต้นของ <button> มี padding ซ้ายขวา ~6px ทำให้วงกลมไอคอนเยื้องและปุ่มกว้างเกิน 40px (ไม่เป็นวงกลม)
+   ⚠️ ต้อง font: inherit — ไม่งั้นป้ายชื่อใช้ฟอนต์ของระบบ ไม่ใช่ 'Noto Sans Thai' เหมือนปุ่มลิงก์ */
+button.hero-link {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
 
 /* วงกลมไอคอน: 40px − ขอบ 1.5px×2 = 37px */
 .hero-link-icon {
@@ -3923,6 +3935,60 @@ body.pulse-b .cart-inline-btn.in-cart {
 .app-userbar-gear:hover { background: #d5e8fb; transform: rotate(45deg); }
 .app-userbar-gear:active { transform: rotate(90deg) scale(0.92); }
 .app-userbar-gear.is-open { background: #d5e8fb; transform: rotate(90deg); }
+
+/* มือถือ (≤480px): แถบผู้ใช้ต้องไม่ทับรางปุ่มวงกลมซ้ายบนของ Hero
+   รางมี 3 ปุ่ม (ฟอร์มขอคืนเงิน / ฟอร์มขออนุมัติขนส่ง / ตารางรอบรถ) ยาวถึง x = 12 + 3×40 + 2×8 = 148px
+   แต่แถบผู้ใช้เดิมกว้าง 220–265px → ทับปุ่มบนจอ ≤ ~390px (รหัสคลังสินค้า/Sale Admin ทับปุ่มอยู่แล้วที่จอ ≤ 375/390px ตั้งแต่ก่อนมีปุ่มที่ 3)
+   วิธีแก้ (เฉพาะจอแคบ · เดสก์ท็อปไม่เปลี่ยน):
+   1) ปุ่มออกจากระบบเหลือไอคอนวงกลม 30×30 — ข้อความยังอยู่ใน DOM + title (ดันออกนอกกรอบด้วย text-indent ไม่ใช้ display:none / font-size:0
+      เพราะบาง screen reader ข้ามข้อความพวกนั้น) · สีไอคอนตาม currentColor จึงเปลี่ยนตอน hover เหมือนเดิม
+   2) ช่องไฟในแถบแคบลง + ชื่อที่ยาวเกินถูกตัดด้วย "…" — ความกว้างสูงสุดคิดจากความกว้างจอ ไม่ผูกกับความยาวชื่อของรหัสใดรหัสหนึ่ง
+      (เพิ่มรหัสใหม่/จอแคบกว่า 360px ก็ไม่ทับ)
+   ⚠️ สโคปที่ .app-container > .app-userbar เท่านั้น — หน้า System Admin ใช้ class .app-userbar เหมือนกัน แต่ไม่มีรางปุ่ม และมีข้อความวันหมดอายุยาวอยู่ในแถบ
+   ⚠️ max-width ใช้ % ไม่ใช่ vw: แถบเป็น position: fixed → % อิงความกว้าง viewport ที่ไม่รวม scrollbar
+      (vw รวม scrollbar → เบราว์เซอร์เดสก์ท็อปที่ลากหน้าต่างให้แคบจะคลาด ~15px แล้วกลับมาทับ)
+   ⚠️ 168 = 12 (ระยะขอบขวา) + 148 (ปลายรางปุ่ม) + 8 (ที่ว่างขั้นต่ำ) — เพิ่ม/ลดปุ่มบนรางต้องแก้เลขนี้ให้ตรง (เทส returnRoundPage.test.mjs เทียบให้) */
+@media (max-width: 480px) {
+  .app-container > .app-userbar {
+    right: 12px;
+    gap: 4px;
+    padding: 4px 4px 4px 10px;
+    max-width: calc(100% - 168px);
+  }
+  .app-container > .app-userbar > .app-userbar-icon,
+  .app-container > .app-userbar > .app-userbar-gear,
+  .app-container > .app-userbar > .app-userbar-logout { flex: none; }
+  .app-container > .app-userbar > .app-userbar-name {
+    min-width: 0;
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-container > .app-userbar > .app-userbar-logout {
+    position: relative;
+    width: 30px; height: 30px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-indent: 100%;
+  }
+  /* ไอคอน "ออกจากระบบ" (ประตู+ลูกศร) วาดด้วย mask เพื่อไม่ต้องแก้ JSX — ใช้ร่วมกับ SystemAdminPage ได้ถ้าวันหน้าขยายสโคป */
+  .app-container > .app-userbar > .app-userbar-logout::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 16px; height: 16px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='M16 17l5-5-5-5'/%3E%3Cpath d='M21 12H9'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='M16 17l5-5-5-5'/%3E%3Cpath d='M21 12H9'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  /* โหมดสีบังคับ (Windows High Contrast): พื้นหลังของ ::before ถูกบังคับเป็นสีพื้น → mask เลยมองไม่เห็น ต้องกำหนดสีระบบเอง */
+  @media (forced-colors: active) {
+    .app-container > .app-userbar > .app-userbar-logout::before { forced-color-adjust: none; background: ButtonText; }
+  }
+}
 
 /* ===== Admin Modal (ปุ่มเฟือง ⚙️) — รหัส admin → สั่งดึงข้อมูลราคา / โปรโมชั่นผ่าน Agent =====
    class ยังชื่อ page-settings-* ตามของเดิม (เดิมเป็น modal เปิด/ปิดปุ่มแต่ละหน้า — ถอดส่วนนั้นออก 2569-09-25 และเอาอัปโหลด R05.106 CSV ออก 2026-12-07)

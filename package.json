@@ -21,6 +21,7 @@
     "test:department-login": "node --test departmentLogin.test.mjs",
     "test:edit-price": "node --test editprice/*.test.mjs",
     "test:hero-links": "node --test heroLinks.test.mjs",
+    "test:return-round": "node --test return-round-setup.test.mjs returnRounds.test.mjs returnRoundData.test.mjs returnRoundPage.test.mjs heroLinks.test.mjs",
     "test:promotion": "node --test promotion-setup.test.mjs promotion-agent.test.mjs promotionRows.test.mjs promotionData.test.mjs promotionLabel.test.mjs promotionPage.test.mjs",
     "test:audit-log": "node --test auditLog.test.mjs audit-log-setup.test.mjs"
   },

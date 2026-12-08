@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เลือกดีไซน์ “ตารางรอบรถ” — ปุ่มบน Hero + หน้าต่างปฏิทิน (ต้นแบบ ทิ้งได้)</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  PROTOTYPE (ต้นแบบทิ้งได้) — ไม่ได้ import เข้าแอป · ข้อมูลจำลองอยู่ในหน่วยความจำ ไม่เรียก Supabase
+  คำถาม: ปุ่มวงกลมที่ 3 บน Hero + หน้าต่างปฏิทิน "ตารางรอบรถ" ควรหน้าตา/ทำงานแบบไหน
+    A = 5 ไอคอนปุ่ม · B = 5 หน้าตาปฏิทิน · C = 4 วิธีแก้ไขของคลังสินค้า · D = 3 แถบสรุป "วันนี้"
+  เลือกแล้วให้ลบไฟล์นี้ออกจาก master (เก็บบน branch ทิ้งได้ตามกติกา prototype)
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body { font-family: 'Noto Sans Thai', sans-serif; background: #eef1f5; color: #2d2a26; padding: 1.4rem 1.2rem 6.5rem; }
+  button { font-family: inherit; }
+
+  .proto { display: block; width: max-content; max-width: 100%; margin: 0 auto .6rem; background: #fff4d6; color: #8a5a00; border: 1px solid #efd48a; border-radius: 7px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }
+  .page-title { text-align: center; font-size: 1.6rem; font-weight: 600; margin-bottom: .25rem; }
+  .page-sub { text-align: center; color: #6f7a88; margin: 0 auto 1rem; font-weight: 300; max-width: 820px; line-height: 1.75; font-size: .92rem; }
+  .page-sub b { font-weight: 600; color: #2d6cad; }
+  .toc { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-bottom: .9rem; }
+  .toc a { text-decoration: none; color: #2d6cad; background: #fff; border: 1px solid #cfe0f2; border-radius: 999px; padding: .25rem .85rem; font-size: .8rem; font-weight: 500; }
+  .toc a:hover { background: #eaf3fc; }
+
+  /* ═══════════ แถบตัวควบคุมรวม (ลอยบนสุด) ═══════════ */
+  .gbar { position: sticky; top: 8px; z-index: 50; max-width: 1000px; margin: 0 auto 1.4rem; background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border: 1px solid #cfe0f2; border-radius: 14px; box-shadow: 0 6px 22px rgba(20,60,100,.14); padding: .55rem .8rem; display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; }
+  .g { display: flex; align-items: center; gap: .45rem; }
+  .gl { font-size: .72rem; color: #6f7a88; font-weight: 500; white-space: nowrap; }
+  .seg { display: inline-flex; border: 1px solid #b8d3ee; border-radius: 9px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; color: #2d6cad; font: 500 .78rem 'Noto Sans Thai', sans-serif; padding: .34rem .7rem; cursor: pointer; white-space: nowrap; }
+  .seg button.on { background: #2d6cad; color: #fff; }
+  .chk { font-size: .8rem; font-weight: 500; color: #2d6cad; cursor: pointer; display: flex; align-items: center; gap: .35rem; }
+  @media (max-width: 700px) { .gbar { position: static; } }
+
+  /* ═══════════ หัวข้อ A–D + การ์ดแต่ละแบบ ═══════════ */
+  .sec { max-width: 1000px; margin: 2.4rem auto 1rem; }
+  .sec-t { display: flex; align-items: center; gap: .7rem; font-size: 1.25rem; font-weight: 700; }
+  .sec-l { width: 34px; height: 34px; border-radius: 10px; background: #2d6cad; color: #fff; display: grid; place-items: center; font-family: 'Outfit', sans-serif; font-weight: 600; flex: none; }
+  .sec-q { color: #6f7a88; font-weight: 300; font-size: .9rem; margin: .3rem 0 0 calc(34px + .7rem); line-height: 1.65; }
+  .sec-q b { font-weight: 600; color: #2d6cad; }
+
+  .card { max-width: 1000px; margin: 0 auto 1.1rem; background: #fff; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.07); overflow: hidden; border: 2px solid transparent; transition: border-color .2s, box-shadow .2s; }
+  .card.picked { border-color: #4891db; box-shadow: 0 6px 26px rgba(72,145,219,.3); }
+  .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .7rem; padding: .85rem 1.2rem .5rem; }
+  .card-num { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 7px; border-radius: 14px; background: #2d6cad; color: #fff; font: 600 .85rem 'Outfit', sans-serif; flex: none; }
+  .card-name { font-weight: 600; font-size: 1.02rem; }
+  .card-place { font-size: .72rem; color: #2d6cad; background: #e5eef8; padding: 2px 8px; border-radius: 6px; font-weight: 500; }
+  .pickbtn { margin-left: auto; border: 1.5px solid #4891db; background: #fff; color: #2d6cad; border-radius: 999px; padding: .3rem .95rem; font: 600 .8rem 'Noto Sans Thai', sans-serif; cursor: pointer; white-space: nowrap; }
+  .pickbtn:hover { background: #eaf3fc; }
+  .card.picked .pickbtn { background: #2d6cad; color: #fff; border-color: #2d6cad; }
+  .card-desc { padding: 0 1.2rem .55rem; color: #5b6676; font-size: .84rem; line-height: 1.7; }
+  .card-desc b { font-weight: 600; color: #2d6cad; }
+  .pc { padding: 0 1.2rem .85rem; display: grid; gap: 2px; font-size: .8rem; line-height: 1.6; }
+  .pc p { padding-left: 1.2em; position: relative; color: #4a5565; }
+  .pc .pro::before { content: '＋'; position: absolute; left: 0; color: #1f8a57; font-weight: 700; }
+  .pc .con::before { content: '－'; position: absolute; left: 0; color: #b3261e; font-weight: 700; }
+  .pc .qry::before { content: '◎'; position: absolute; left: 0; color: #2d6cad; }
+  .pc .qry { color: #2d6cad; }
+
+  /* ═══════════ A: จำลอง Hero + ปุ่มวงกลม (สไตล์เดียวกับ .hero-link ของแอป) ═══════════ */
+  svg.ic { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .wave { position: absolute; inset: 0; background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.05" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,138.7C960,139,1056,117,1152,101.3C1248,85,1344,75,1392,69.3L1440,64L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>') bottom center no-repeat; background-size: cover; pointer-events: none; }
+  .stage { position: relative; background: #4891db; color: #faf8f5; overflow-x: auto; overflow-y: hidden; }
+  .stage::before { content: ''; position: absolute; inset: 0; background: inherit; }
+  .stage .wave { z-index: 0; }
+  .stage-inner { position: relative; z-index: 1; min-width: 740px; max-width: 900px; margin: 0 auto; padding: 2.2rem 1rem 2.2rem; text-align: center; }
+  .mock-logo { font-family: 'Lilita One', cursive; font-weight: 200; font-size: 34px; letter-spacing: 4px; line-height: 44px; margin-bottom: .6rem; }
+  .mock-tag { display: flex; align-items: center; justify-content: center; gap: .75rem; height: 34px; margin-bottom: 1rem; }
+  .badge { display: inline-flex; align-items: center; background: rgba(255,255,255,.12); color: #faf8f5; border: 1px solid rgba(255,255,255,.25); border-radius: 20px; font-size: 12px; font-weight: 500; padding: 3px 12px; white-space: nowrap; }
+  .mock-nav { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 66px; }
+  .mock-user { position: absolute; top: 12px; right: 16px; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; background: rgba(255,255,255,.95); border-radius: 999px; box-shadow: 0 3px 12px rgba(20,60,100,.25); font-size: .85rem; font-weight: 700; color: #2d6cad; }
+  .mock-user .gear { width: 30px; height: 30px; border-radius: 50%; background: #eaf3fc; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+  .mock-user .out { border-radius: 999px; padding: 5px 12px; background: #eaf3fc; font-size: .8rem; font-weight: 600; }
+  .nav-card { flex-shrink: 0; width: 72px; height: 66px; border-radius: 8px; border: none; background: rgba(255,255,255,.16); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+  .nav-card--active { background: #fff; color: #2d6cad; box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+  .nav-label { font-size: 12px; font-weight: 500; letter-spacing: .5px; font-family: 'Outfit', sans-serif; }
+
+  /* รางปุ่มวงกลมมุมซ้ายบน — ค่าเดียวกับ .hero-links / .hero-link ใน App.css */
+  .rail { position: absolute; top: 12px; left: 16px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .rail.row { flex-direction: row; top: 10px; left: 12px; }
+  .rl { display: inline-flex; align-items: center; height: 40px; min-width: 40px; border-radius: 999px; overflow: hidden; white-space: nowrap; background: rgba(255,255,255,.16); border: 1.5px solid rgba(255,255,255,.45); color: #fff; font: inherit; padding: 0; cursor: pointer; text-decoration: none; transition: background .25s, color .25s, border-color .25s, box-shadow .25s; }
+  .rl-ico { flex: 0 0 37px; height: 37px; display: grid; place-items: center; }
+  .rl-ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .rl-more { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns .3s cubic-bezier(.4,0,.2,1), opacity .2s; }
+  .rl-clip { min-width: 0; overflow: hidden; }
+  .rl-label { display: flex; align-items: center; gap: 7px; padding: 0 13px 0 2px; font-size: 12px; font-weight: 600; }
+  .rl-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .rl:hover, .rl:focus-visible, .rl.is-open { background: #fff; color: #2d6cad; border-color: #fff; box-shadow: 0 6px 14px rgba(0,0,0,.2); }
+  .rl:hover .rl-more, .rl:focus-visible .rl-more, .rl.is-open .rl-more { grid-template-columns: 1fr; opacity: 1; }
+  .rl.new { outline: 0; }
+  .rail.row .rl-more { display: none; }
+
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: .2rem 1.2rem 1rem; }
+  .pn { position: relative; height: 176px; border-radius: 12px; background: #4891db; overflow: hidden; color: #fff; }
+  .pn .cap { position: absolute; left: 8px; right: 8px; bottom: 7px; text-align: center; font-size: .7rem; opacity: .9; z-index: 2; line-height: 1.35; }
+  .pn.mob .cap { bottom: 7px; }
+  .zoom { display: flex; gap: 22px; align-items: center; padding: 0 1.2rem 1rem; flex-wrap: wrap; }
+  .zoom .zi { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .68rem; color: #6f7a88; }
+  .zoom .zc { width: 120px; height: 62px; border-radius: 10px; background: #4891db; display: grid; place-items: center; }
+  .zoom .zc .rl { pointer-events: none; }
+  .zoom .zc.big { width: 170px; height: 150px; }
+  .zoom .zc.big .rl { transform: scale(3); }
+  @media (max-width: 760px) { .panels { grid-template-columns: 1fr; } }
+
+  /* ═══════════ B/C/D: จำลองหน้าต่าง popup ซ้อนบนหน้าเดิม ═══════════ */
+  .backdrop { background: #6f86a8; padding: 20px 14px 24px; }
+  .frame { container-type: inline-size; width: min(var(--fw, 640px), 100%); margin: 0 auto; }
+  body[data-dev="m"] .frame { --fw: 390px !important; }
+  .dlg { position: relative; background: #fff; border-radius: 16px; box-shadow: 0 18px 50px rgba(15,40,80,.35); overflow: hidden; font-size: 14px; color: #1e2a3a; }
+  .dlg-h { display: flex; align-items: center; gap: 10px; padding: 11px 14px 11px 16px; border-bottom: 1px solid #e3edf7; }
+  .ttl { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.02rem; color: #2d6cad; }
+  .ttl svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .x { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; border: 1px solid #b8d3ee; background: #eaf3fc; color: #2d6cad; box-shadow: 0 2px 0 #b8d3ee; cursor: pointer; font-size: 14px; line-height: 1; flex: none; }
+  .x:active { transform: translateY(1px); box-shadow: 0 1px 0 #b8d3ee; }
+  .dlg-b { padding: 14px 16px 16px; }
+
+  .cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .cal-nav .sp { flex: 1; }
+  .cal-title { font-weight: 700; font-size: 1.05rem; min-width: 150px; text-align: center; color: #1e3a6e; }
+  .ib { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #b8d3ee; background: #fff; color: #2d6cad; font-size: 18px; cursor: pointer; line-height: 1; flex: none; }
+  .tb { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #b8d3ee; background: #fff; color: #2d6cad; font: 600 13px 'Noto Sans Thai', sans-serif; cursor: pointer; white-space: nowrap; }
+  .ib:hover, .tb:hover { background: #eaf3fc; }
+  .tb.danger { color: #b3261e; border-color: #f0c0ba; }
+  .tb.danger:hover { background: #fdecea; }
+  .pb { height: 34px; padding: 0 14px; border-radius: 8px; border: 0; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; font: 600 13px 'Noto Sans Thai', sans-serif; cursor: pointer; }
+  .pb.dg { background: #c0392b; }
+  .rfi { display: inline-block; }
+  /* หน้าต่างแคบ (มือถือ): ซ่อนคำว่า “รีเฟรช” เหลือไอคอน ↻ ให้แถบเดือนอยู่บรรทัดเดียว */
+  @container (max-width: 460px) { .rft { display: none; } .cal-title { min-width: 0; font-size: 1rem; } .cal-nav .tb { padding: 0 9px; } }
+  .is-loading .cal-grid { opacity: .4; }
+  .is-loading .rfi { animation: spin .6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .cal-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 12px; color: #6f7a88; font-weight: 600; margin-bottom: 4px; }
+  .cal-dow .sun { color: #c0554b; }
+  /* minmax(0,1fr): กันคอลัมน์ขยายตามเนื้อหาข้างใน (ไม่งั้นป้าย nowrap ดันตารางล้นกรอบบนจอแคบ) */
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; transition: opacity .15s; }
+  .cal-grid .cell { min-width: 0; overflow: hidden; }
+  .cell { font: inherit; cursor: pointer; }
+  .mut { color: #8c97a6; font-weight: 400; }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 600; border-radius: 5px; background: #2d6cad; color: #fff; padding: 0 6px; vertical-align: middle; }
+  .tag.m { background: #e8edf3; color: #6f7a88; }
+  .lg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 11.5px; color: #6f7a88; }
+  .lg .sw { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
+  .lg .sw.on { background: #4891db; }
+  .lg .sw.td { background: #2d6cad; border-radius: 50%; }
+
+  /* รายละเอียดวัน (ใช้ร่วม) */
+  .det { margin-top: 12px; border: 1px solid #cfe0f2; border-radius: 12px; padding: 10px 14px; background: #f8fbfe; }
+  .det.is-on { background: #eaf3fc; border-color: #a9d0f5; }
+  .det.empty { color: #6f7a88; font-size: 13px; text-align: center; }
+  .det-d { font-weight: 600; color: #1e3a6e; }
+  .det-s { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-weight: 600; color: #6f7a88; }
+  .det-s.on { color: #2d6cad; }
+  .det-s .dot { width: 9px; height: 9px; border-radius: 50%; background: #c4cfdb; }
+  .det-s.on .dot { background: #4891db; }
+  .det-n { margin-top: 3px; color: #2d2a26; font-size: 13.5px; word-break: break-word; }
+  .det-a { margin-top: 8px; }
+
+  /* B1 · คลาสสิก */
+  .b1 .cell { aspect-ratio: 1.18/1; min-height: 56px; border: 1px solid #e3edf7; border-radius: 10px; background: #fff; padding: 6px 7px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; color: #2d3a4c; }
+  .b1 .cell:hover { background: #f5f9fd; }
+  .b1 .cell .n { font: 600 13px 'Outfit', sans-serif; min-width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; padding: 0 3px; }
+  .b1 .cell.today .n { background: #2d6cad; color: #fff; }
+  .b1 .cell.past:not(.on) { color: #9aa6b6; }
+  .b1 .cell.on { background: #eaf3fc; border-color: #b8d3ee; }
+  .b1 .cell.sel { outline: 2.5px solid #1e3a6e; outline-offset: -2px; }
+  .b1 .pill { display: inline-flex; max-width: 100%; background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .b1 .pill .pn { display: none; }
+  @container (max-width: 520px) { .b1 .pill .pw { display: none; } .b1 .pill .pn { display: inline; } .b1 .pill { padding: 1px 4px; font-size: 10px; } .b1 .cell { aspect-ratio: 1/1.05; padding: 4px; min-height: 46px; } .b1 .cal-grid { gap: 3px; } }
+
+  /* จุด (B2, B5 และตารางเลือกวันของหัวข้อ C) */
+  .dotgrid { gap: 2px; }
+  /* ช่องสูงคงที่ 44px + วงกลมข้างในขนาดคงที่ 36px — ไม่ขยายตามความกว้างหน้าต่าง */
+  .dotgrid .cell { border: 0; background: transparent; height: 44px; padding: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #2d3a4c; }
+  .dotgrid .dn { position: relative; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 500 14px 'Outfit', sans-serif; }
+  .dotgrid .cell.on .dn { font-weight: 700; color: #2d6cad; }
+  .dotgrid .cell.on .dn::after { content: ''; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; background: #4891db; }
+  .dotgrid .cell.today .dn { background: #eaf3fc; }
+  .dotgrid .cell.sel .dn { background: #2d6cad; color: #fff; }
+  .dotgrid .cell.sel.on .dn::after { background: #fff; }
+  .dotgrid .cell.past:not(.on):not(.sel) .dn { color: #a7b1be; }
+  .dotgrid .cell:hover:not(.sel) .dn { background: #f0f6fc; }
+  .b2 .dlg-h { border: 0; padding-bottom: 0; }
+  .b2 .cal-nav { justify-content: center; gap: 4px; }
+  .b2 .cal-nav .sp { display: none; }
+  .b2 .cal-title { min-width: 128px; font-size: 1rem; }
+  .b2 .cal-nav .tb { border: 0; background: transparent; padding: 0 6px; height: 28px; font-size: 12px; }
+  .st-line { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cfe0f2; font-size: 13.5px; line-height: 1.6; text-align: center; word-break: break-word; }
+  .st-line .ok { color: #2d6cad; }
+  .st-a { text-align: center; margin-top: 6px; }
+
+  /* B3 · แยก 2 ฝั่ง */
+  .b3 .split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+  .b3 .cal-grid { gap: 3px; }
+  .b3 .cell { aspect-ratio: 1/1; border: 0; border-radius: 8px; background: #f4f8fc; font: 500 13px 'Outfit', sans-serif; display: flex; align-items: center; justify-content: center; color: #2d3a4c; min-height: 32px; }
+  .b3 .cell.on { background: #4891db; color: #fff; font-weight: 700; }
+  .b3 .cell.today { box-shadow: inset 0 0 0 2px #1e3a6e; }
+  .b3 .cell.sel { outline: 2.5px solid #1e3a6e; outline-offset: 1px; }
+  .b3 .cell.past:not(.on) { color: #a7b1be; background: #f8fafc; }
+  .b3 .side h4 { font-size: 12.5px; color: #6f7a88; font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+  .b3 .li { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid #e3edf7; background: #fff; border-radius: 10px; padding: 6px 10px 6px 6px; margin-bottom: 6px; cursor: pointer; color: inherit; }
+  .b3 .li .lb { width: 38px; height: 38px; border-radius: 9px; background: #eaf3fc; color: #2d6cad; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none; }
+  .b3 .li .lb b { font: 700 15px 'Outfit', sans-serif; }
+  .b3 .li .lb small { font-size: 10px; margin-top: 2px; }
+  .b3 .li .lt { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b3 .li.sel { border-color: #1e3a6e; box-shadow: 0 0 0 1px #1e3a6e; }
+  .b3 .li.past { opacity: .6; }
+  .b3 .li-none { border: 1px dashed #b8d3ee; border-radius: 10px; padding: 8px 10px; font-size: 13px; color: #6f7a88; margin-bottom: 8px; background: #f8fbfe; }
+  .b3 .empty-list { font-size: 13px; color: #8c97a6; padding: 10px 2px; }
+  @container (max-width: 620px) { .b3 .split { grid-template-columns: 1fr; } }
+
+  /* B4 · กระเบื้องสี */
+  .b4 .cal-grid { gap: 6px; }
+  .b4 .cell { aspect-ratio: 1.25/1; min-height: 58px; border: 0; border-radius: 12px; background: #f1f6fb; display: flex; flex-direction: column; align-items: flex-start; padding: 6px 8px; position: relative; text-align: left; color: #2d3a4c; overflow: hidden; transition: transform .12s, box-shadow .12s; }
+  .b4 .cell .n { font: 600 12px 'Outfit', sans-serif; }
+  .b4 .cell.on { background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; box-shadow: 0 3px 8px rgba(45,108,173,.35); }
+  .b4 .cell .gl { position: absolute; right: 7px; top: 6px; }
+  .b4 .cell .gl svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .b4 .cell .nt { margin-top: auto; font-size: 10.5px; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .95; }
+  .b4 .cell.today::before { content: ''; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px #1e3a6e; }
+  .b4 .cell.on.today::before { box-shadow: inset 0 0 0 2px #fff; }
+  .b4 .cell.sel { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(30,58,110,.35); }
+  .b4 .cell.past:not(.on) { color: #a7b1be; }
+  .b4f { margin-top: 12px; background: #1e3a6e; color: #fff; border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13.5px; }
+  .b4f b { font-weight: 600; }
+  .b4f .st { margin-left: auto; font-weight: 600; color: #a9d0f5; }
+  @container (max-width: 520px) { .b4 .cell .nt { display: none; } .b4 .cell { aspect-ratio: 1/1.05; min-height: 44px; padding: 5px; } .b4 .cell .gl svg { width: 13px; height: 13px; } .b4 .cal-grid { gap: 4px; } }
+
+  /* B5 · เริ่มที่วันนี้ */
+  .ag-hero { border-radius: 14px; padding: 14px 16px; background: #f3f7fb; border: 1px solid #cfe0f2; }
+  .ag-hero.on { background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; border-color: #2d6cad; }
+  .ag-k { font-size: 12px; opacity: .85; }
+  .ag-s { font-size: 1.4rem; font-weight: 700; margin-top: 2px; }
+  .ag-n { margin-top: 2px; font-size: 13.5px; word-break: break-word; }
+  .ag-x { margin-top: 8px; font-size: 13px; font-weight: 600; }
+  .ag-h { margin: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: #6f7a88; }
+  .ag-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid #e3edf7; border-radius: 10px; margin-bottom: 5px; background: #fff; width: 100%; text-align: left; cursor: pointer; color: inherit; font-size: 13px; }
+  .ag-row .dd { width: 56px; font: 600 12px 'Outfit', sans-serif; color: #2d6cad; flex: none; }
+  .ag-row .nn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ag-row .in { margin-left: auto; font-size: 11.5px; color: #6f7a88; flex: none; }
+  .ag-row.sel { border-color: #1e3a6e; box-shadow: 0 0 0 1px #1e3a6e; }
+  .acc { width: 100%; margin-top: 10px; border: 1px dashed #b8d3ee; background: #f8fbfe; border-radius: 10px; padding: 8px; color: #2d6cad; font: 600 13px 'Noto Sans Thai', sans-serif; cursor: pointer; }
+
+  /* C · แก้ไข */
+  .ro { margin-bottom: 10px; border: 1px solid #efd48a; background: #fff8e1; color: #7a5200; border-radius: 10px; padding: 7px 12px; font-size: 12.5px; }
+  .ed { border: 1px solid #a9d0f5; background: #f5faff; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
+  .ed-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; color: #1e3a6e; }
+  .chip { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 9px; background: #e8edf3; color: #6f7a88; }
+  .chip.on { background: #4891db; color: #fff; }
+  .ed-b { margin-top: 8px; }
+  .fl { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: #44546a; }
+  .fl small { font-weight: 400; color: #8c97a6; }
+  .fl textarea, .fl input { display: block; width: 100%; margin-top: 4px; border: 1px solid #b8d3ee; border-radius: 8px; padding: 7px 9px; font: 400 13.5px 'Noto Sans Thai', sans-serif; background: #fff; color: #1e2a3a; }
+  .fl textarea { resize: vertical; }
+  .cnt { text-align: right; font-size: 11px; color: #8c97a6; margin-top: 2px; }
+  .ed-r { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .err { margin-top: 6px; color: #b3261e; background: #fdecea; border: 1px solid #f4c7c3; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; }
+  .cf { margin-top: 10px; border: 1px solid #f4c7c3; background: #fff6f5; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .cf span { color: #7a5a56; font-size: 12px; }
+  .x2 { margin-left: auto; border: 0; background: transparent; color: #6f7a88; cursor: pointer; font-size: 14px; padding: 2px 6px; }
+  .cal-wrap { position: relative; }
+  .pop { position: absolute; z-index: 10; width: 292px; max-width: 100%; background: #fff; border: 1px solid #a9d0f5; border-radius: 12px; box-shadow: 0 12px 30px rgba(30,58,110,.3); }
+  .pop .ed { margin: 4px; border: 0; background: transparent; padding: 6px 8px; }
+  .pop::before { content: ''; position: absolute; top: -6px; left: var(--ax, 50%); width: 10px; height: 10px; background: #fff; border-left: 1px solid #a9d0f5; border-top: 1px solid #a9d0f5; transform: translateX(-50%) rotate(45deg); }
+  .pop.up::before { top: auto; bottom: -6px; transform: translateX(-50%) rotate(225deg); }
+  .toast { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: #1e3a6e; color: #fff; border-radius: 10px; padding: 8px 14px; font-size: 12.5px; max-width: 92%; box-shadow: 0 6px 18px rgba(0,0,0,.3); z-index: 30; display: flex; gap: 12px; align-items: center; animation: tin .18s ease; }
+  .toast button { background: none; border: 0; color: #a9d0f5; font: 700 12.5px 'Noto Sans Thai', sans-serif; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+  @keyframes tin { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .frm { margin-top: 12px; border: 1px solid #a9d0f5; background: #f5faff; border-radius: 12px; padding: 10px 12px; }
+  .frm > b { color: #1e3a6e; font-size: 13.5px; }
+  .frm-g { display: grid; grid-template-columns: 170px 1fr; gap: 10px; }
+  @container (max-width: 520px) { .frm-g { grid-template-columns: 1fr; gap: 0; } }
+  .lst { margin-top: 12px; }
+  .lst h4 { font-size: 12.5px; color: #6f7a88; font-weight: 600; margin-bottom: 6px; }
+  .lr { display: flex; align-items: center; gap: 8px 10px; border: 1px solid #e3edf7; border-radius: 10px; padding: 7px 10px; margin-bottom: 6px; background: #fff; flex-wrap: wrap; }
+  .lr .dd { font: 600 13px 'Outfit', sans-serif; color: #2d6cad; width: 86px; flex: none; }
+  .lr .nn { flex: 1; min-width: 110px; font-size: 13px; word-break: break-word; }
+  .lr .ac { display: flex; gap: 6px; margin-left: auto; }
+  .lr .ac button { width: 30px; height: 30px; border: 1px solid #b8d3ee; border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; }
+  .lr.editing { background: #f5faff; border-color: #a9d0f5; display: block; }
+  .lr.past { opacity: .65; }
+
+  /* D · แถบสรุป */
+  .dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .dgrid { grid-template-columns: 1fr; } }
+  .dcap { font-size: 12px; font-weight: 600; color: #fff; margin-bottom: 6px; text-align: center; }
+  .banner { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; background: #f3f7fb; color: #44546a; border-bottom: 1px solid #e3edf7; flex-wrap: wrap; }
+  .banner.on { background: #eaf3fc; color: #2d6cad; }
+  .banner .dot { width: 9px; height: 9px; border-radius: 50%; background: #c4cfdb; flex: none; }
+  .banner.on .dot { background: #4891db; box-shadow: 0 0 0 3px rgba(72,145,219,.25); }
+  .scard { display: flex; gap: 14px; align-items: center; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #f3f7fb; border: 1px solid #cfe0f2; }
+  .scard.on { background: linear-gradient(135deg, #2d6cad, #4891db); color: #fff; border-color: #2d6cad; }
+  .scard .sd { width: 54px; height: 58px; border-radius: 12px; background: rgba(255,255,255,.9); color: #2d6cad; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none; }
+  .scard:not(.on) .sd { background: #e5eef8; }
+  .scard .sd b { font: 700 22px 'Outfit', sans-serif; }
+  .scard .sd small { font-size: 11px; margin-top: 3px; font-weight: 600; }
+  .scard .s1 { font-weight: 700; font-size: 1.05rem; }
+  .scard .s2 { font-size: 13px; margin-top: 1px; }
+  .scard .s3 { font-size: 12.5px; margin-top: 4px; font-weight: 600; opacity: .95; }
+  .sk { height: 11px; border-radius: 6px; background: #eef2f7; margin: 9px 0; }
+
+  /* ที่เก็บข้อมูลจำลอง */
+  .store { max-width: 1000px; margin: 0 auto 1rem; background: #fff; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.07); padding: .9rem 1.2rem 1rem; }
+  .store h3 { font-size: .95rem; font-weight: 600; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .store h3 small { font-weight: 300; color: #6f7a88; font-size: .78rem; }
+  .store pre { margin-top: .5rem; background: #0f2540; color: #cfe6ff; border-radius: 10px; padding: .7rem .9rem; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-height: 190px; overflow: auto; white-space: pre-wrap; }
+
+  .notes { max-width: 1000px; margin: 2.4rem auto 0; background: #fff; border-radius: 16px; padding: 1.1rem 1.4rem; box-shadow: 0 4px 20px rgba(0,0,0,.07); }
+  .notes h2 { font-size: 1rem; font-weight: 600; margin-bottom: .5rem; }
+  .notes li { margin: .3rem 0 .3rem 1.1rem; color: #4a5565; font-size: .84rem; line-height: 1.75; }
+  .notes code { background: #eef3f9; border-radius: 4px; padding: 0 5px; font-size: .78rem; }
+
+  /* แถบสรุปตัวเลือกที่เลือก (ลอยล่าง) */
+  .pbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 60; max-width: calc(100% - 16px); background: #1e3a6e; color: #fff; border-radius: 999px; box-shadow: 0 8px 26px rgba(10,30,70,.4); padding: .45rem .55rem .45rem 1rem; display: flex; align-items: center; gap: .6rem; font-size: .82rem; flex-wrap: wrap; justify-content: center; }
+  .pbar .pc-l { color: #a9d0f5; font-weight: 500; }
+  .pbar b { font: 600 .85rem 'Outfit', sans-serif; background: rgba(255,255,255,.12); border-radius: 999px; padding: .12rem .65rem; min-width: 38px; text-align: center; }
+  .pbar b.set { background: #4891db; }
+  .pbar button { border: 0; border-radius: 999px; padding: .35rem .85rem; font: 600 .78rem 'Noto Sans Thai', sans-serif; cursor: pointer; background: #fff; color: #2d6cad; }
+  .pbar button.ghost { background: transparent; color: #a9d0f5; }
+  .pbar #copyPick { max-width: 62vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 560px) {
+    .pbar { left: 8px; right: 8px; transform: none; max-width: none; border-radius: 16px; padding: .4rem .5rem; gap: .35rem; flex-wrap: nowrap; justify-content: space-between; }
+    .pbar .pc-l { display: none; }
+    .pbar b { min-width: 0; padding: .12rem .5rem; font-size: .78rem; }
+    .pbar button { padding: .35rem .65rem; }
+  }
+  @media (max-width: 700px) { body { padding-left: .7rem; padding-right: .7rem; } .card-head, .card-desc, .pc { padding-left: .9rem; padding-right: .9rem; } .panels { padding-left: .9rem; padding-right: .9rem; } .sec-q { margin-left: 0; } }
+</style>
+</head>
+<body data-dev="d">
+
+<span class="proto">PROTOTYPE · ต้นแบบทิ้งได้ · ข้อมูลจำลอง ไม่เชื่อม Supabase</span>
+<h1 class="page-title">เลือกดีไซน์ “ตารางรอบรถ”</h1>
+<p class="page-sub">
+  ปฏิทินที่ระบุวันที่ <b>มีรอบรถกลับ</b> (ขนส่งภายนอกมาส่งของและรับของกลับพร้อมกัน) ตั้งไว้ล่วงหน้า — ทุกรหัสดูได้ <b>เฉพาะรหัสคลังสินค้า</b> เพิ่ม/แก้ไข/ลบได้<br>
+  กดปุ่ม <b>“เลือกแบบนี้”</b> ในแต่ละหัวข้อ (A–D) แล้วกด <b>“คัดลอก”</b> ที่แถบล่าง ส่งมาเช่น <b>A2 · B3 · C1 · D2</b> — จะผสมก็ได้ เช่น “หน้าตา B3 แต่แก้ไขแบบ C2”<br>
+  ลองกดในหน้าต่างได้จริง (เปลี่ยนเดือน · แตะวัน · เพิ่ม/ย้าย/ลบ) แต่ข้อมูลอยู่แค่ในหน้านี้ รีเฟรชแล้วหาย
+</p>
+<nav class="toc">
+  <a href="#secA">A · ไอคอนปุ่มบน Hero</a>
+  <a href="#secB">B · หน้าตาปฏิทิน</a>
+  <a href="#secC">C · วิธีแก้ไขของคลัง</a>
+  <a href="#secD">D · แถบสรุป “วันนี้”</a>
+</nav>
+
+<div class="gbar">
+  <div class="g"><span class="gl">รหัสที่ล็อกอิน</span>
+    <div class="seg" data-seg="role"><button type="button" data-v="wh" class="on">คลังสินค้า · แก้ไขได้</button><button type="button" data-v="ro">รหัสอื่น · ดูอย่างเดียว</button></div></div>
+  <div class="g"><span class="gl">ขนาดหน้าต่าง</span>
+    <div class="seg" data-seg="dev"><button type="button" data-v="d" class="on">เดสก์ท็อป</button><button type="button" data-v="m">มือถือ 390px</button></div></div>
+  <label class="g chk"><input type="checkbox" id="todayOn" checked> วันนี้มีรอบรถกลับ</label>
+  <button type="button" class="tb" id="resetBtn">รีเซ็ตข้อมูลจำลอง</button>
+</div>
+
+<!-- ═══════════════════════ A ═══════════════════════ -->
+<section class="sec" id="secA">
+  <h2 class="sec-t"><span class="sec-l">A</span>ไอคอนปุ่มวงกลมที่ 3 บน Hero</h2>
+  <p class="sec-q">วงกลมที่ 3 วางต่อจาก “แบบฟอร์มขอคืนเงิน” และ “แบบฟอร์มขออนุมัติขนส่ง” (ชี้เมาส์แล้วขยายโชว์ชื่อ “ตารางรอบรถ”) · เป็น <b>&lt;button&gt;</b> เปิด popup ไม่ใช่ลิงก์ จึงไม่มีลูกศร ↗ · <b>มือถือไม่มีชื่อให้ขยาย</b> ไอคอนต้องสื่อเอง · ปุ่มไม่มีจุดแดง (ไม่ query ตอนเปิดทุกหน้า)</p>
+</section>
+
+<div class="card ctx">
+  <div class="card-head"><span class="card-name">ตัวอย่างบน Hero เต็ม</span><span class="card-place">ใช้ไอคอนของแบบที่เลือกอยู่ (ยังไม่เลือก = แบบ A1) · ชี้เมาส์ที่วงกลมที่ 3 ได้</span></div>
+  <div id="stageHost"></div>
+  <div style="height:.6rem"></div>
+</div>
+
+<div class="card" data-id="A1">
+  <div class="card-head"><span class="card-num">A1</span><span class="card-name">ปฏิทิน + ธง</span><span class="card-place">ปักธงบนวัน = วันที่ตั้งแผน</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="panels" data-a="A1"></div>
+  <div class="zoom" data-z="A1"></div>
+  <div class="pc"><p class="pro">สื่อ “ปักวันตามแผนล่วงหน้า” ตรงกับที่ตกลงว่าเป็นแผน ไม่ใช่บันทึกผล · ไม่ซ้ำไอคอนเมนูใดในแอป</p><p class="con">ธงเล็กในกรอบ 19px อ่านเป็นขีดสั้นๆ ได้ถ้ามองไกล</p></div>
+</div>
+<div class="card" data-id="A2">
+  <div class="card-head"><span class="card-num">A2</span><span class="card-name">ปฏิทิน + ลูกศรวนกลับ</span><span class="card-place">ลูกศรกลับตัว (U-turn)</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="panels" data-a="A2"></div>
+  <div class="zoom" data-z="A2"></div>
+  <div class="pc"><p class="pro">สื่อคำว่า “รถกลับ” ตรงตัวที่สุด</p><p class="con">ลูกศรโค้งใกล้เคียงไอคอนขอคืนเงิน (ลูกศรวน) ที่อยู่เหนือขึ้นไปสองวง — วางติดกันอาจดูเป็นชุดเดียวกัน</p></div>
+</div>
+<div class="card" data-id="A3">
+  <div class="card-head"><span class="card-num">A3</span><span class="card-name">ปฏิทิน + จุดวัน วงล้อมหนึ่งวัน</span><span class="card-place">“ทำเครื่องหมายบางวัน”</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="panels" data-a="A3"></div>
+  <div class="zoom" data-z="A3"></div>
+  <div class="pc"><p class="pro">เรียบ อ่านง่ายสุด และสื่อตัวฟีเจอร์ตรงๆ (ปฏิทินที่มีบางวันถูกเลือก)</p><p class="con">ไม่มีนัยเรื่องรถ/ขนส่งเลย — ต้องพึ่งชื่อตอนชี้เมาส์ ซึ่งมือถือไม่มี</p></div>
+</div>
+<div class="card" data-id="A4">
+  <div class="card-head"><span class="card-num">A4</span><span class="card-name">ปฏิทิน + ลูกศรสวนทาง ⇄</span><span class="card-place">ส่งของ + รับของกลับพร้อมกัน</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="panels" data-a="A4"></div>
+  <div class="zoom" data-z="A4"></div>
+  <div class="pc"><p class="pro">ตรงกับนิยามรอบรถกลับ (ขนส่งส่งของและเอาของกลับในเที่ยวเดียว)</p><p class="con">ลูกศร 2 เส้นในกรอบเล็กค่อนข้างแน่น ที่ขนาดเล็กอาจดูเป็นเส้นคู่</p></div>
+</div>
+<div class="card" data-id="A5">
+  <div class="card-head"><span class="card-num">A5</span><span class="card-name">ปฏิทิน + รถบรรทุกเล็ก</span><span class="card-place">ตรงตัวที่สุด</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="panels" data-a="A5"></div>
+  <div class="zoom" data-z="A5"></div>
+  <div class="pc"><p class="pro">รู้ทันทีว่าเกี่ยวกับรถ</p><p class="con">รายละเอียดเยอะสุดในกรอบ 19px อ่านยากที่สุด · และคล้ายไอคอนรถของปุ่ม Outbound ที่อยู่ในแถบเมนู</p></div>
+</div>
+
+<!-- ═══════════════════════ B ═══════════════════════ -->
+<section class="sec" id="secB">
+  <h2 class="sec-t"><span class="sec-l">B</span>หน้าตาหน้าต่างปฏิทิน</h2>
+  <p class="sec-q">ทุกแบบ: ปี <b>ค.ศ.</b> ชื่อเดือนไทย · สัปดาห์เริ่ม<b>วันอาทิตย์</b> · “วันนี้” = เวลาไทย · มี ‹ › วันนี้ ↻ รีเฟรช · ปิดด้วย ✕ / Esc เท่านั้น · ช่องวันนอกเดือนปล่อยว่าง (โหลดเฉพาะเดือนที่เห็น) · สลับ “รหัสที่ล็อกอิน” ที่แถบบนเพื่อดูว่าปุ่มแก้ไขขึ้นเฉพาะคลังสินค้า · สลับ “มือถือ 390px” เพื่อดูการจัดเรียงใหม่</p>
+</section>
+
+<div class="card" data-id="B1">
+  <div class="card-head"><span class="card-num">B1</span><span class="card-name">ปฏิทินคลาสสิก</span><span class="card-place">ตารางเต็มช่อง + ป้ายในช่อง</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">ตารางเต็มช่อง วันที่มีรอบมีป้าย <b>“รอบรถกลับ”</b> ในช่อง · แตะวันแล้วแผงรายละเอียด/หมายเหตุอยู่ใต้ตาราง</div>
+  <div class="backdrop"><div class="frame" style="--fw:640px"><div class="dlg b1" data-w="B1"></div></div></div>
+  <div class="pc"><p class="pro">คุ้นตาที่สุด ป้ายบอกความหมายตรงๆ ไม่ต้องเดา</p><p class="con">กว้าง/สูงที่สุดในกลุ่ม · มือถือป้ายเหลือคำว่า “รอบ” เพราะช่องแคบ</p><p class="qry">โหลดข้อมูล: เฉพาะเดือนที่เห็น (ไม่เพิ่มคิวรี)</p></div>
+</div>
+<div class="card" data-id="B2">
+  <div class="card-head"><span class="card-num">B2</span><span class="card-name">จุดมินิมอล</span><span class="card-place">หน้าต่างเล็ก ~380px</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">ตัวเลขวงกลม + <b>จุดฟ้า</b>ใต้วันที่มีรอบ · แตะวันแล้วมีบรรทัดสรุป 1 บรรทัดใต้ตาราง · ไม่มีรายการรวมทั้งเดือน</div>
+  <div class="backdrop"><div class="frame" style="--fw:380px"><div class="dlg b2" data-w="B2"></div></div></div>
+  <div class="pc"><p class="pro">เล็ก เบา สะอาด เหมาะกับมือถือที่สุด</p><p class="con">หมายเหตุไม่เห็นบนตาราง ต้องแตะทีละวัน · ไม่เห็นภาพรวมรอบทั้งเดือนเป็นรายการ</p><p class="qry">โหลดข้อมูล: เฉพาะเดือนที่เห็น (ไม่เพิ่มคิวรี)</p></div>
+</div>
+<div class="card" data-id="B3">
+  <div class="card-head"><span class="card-num">B3</span><span class="card-name">แยก 2 ฝั่ง: ปฏิทิน + รายการประจำเดือน</span><span class="card-place">หน้าต่างกว้าง ~820px</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">ซ้าย = ปฏิทินกะทัดรัด (ช่องฟ้า = มีรอบ) · ขวา = <b>รายการรอบของเดือนนี้พร้อมหมายเหตุ</b> เรียงตามวัน · แตะฝั่งไหนก็ไฮไลต์อีกฝั่งตาม</div>
+  <div class="backdrop"><div class="frame" style="--fw:820px"><div class="dlg b3" data-w="B3"></div></div></div>
+  <div class="pc"><p class="pro">เห็นทุกรอบของเดือนพร้อมหมายเหตุในที่เดียว ไม่ต้องไล่แตะทีละวัน</p><p class="con">หน้าต่างกว้าง · มือถือรายการซ้อนลงใต้ปฏิทินทำให้ยาว</p><p class="qry">โหลดข้อมูล: เฉพาะเดือนที่เห็น (ไม่เพิ่มคิวรี)</p></div>
+</div>
+<div class="card" data-id="B4">
+  <div class="card-head"><span class="card-num">B4</span><span class="card-name">กระเบื้องสี (Tiles)</span><span class="card-place">หมายเหตุสั้นๆ อยู่บนกระเบื้อง</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">วันที่มีรอบเป็นกระเบื้อง<b>สีเต็ม + ไอคอนกลับตัว</b> และโชว์หมายเหตุบรรทัดเดียวบนกระเบื้อง · แตะแล้วขึ้นแถบสีเข้มด้านล่างอ่านเต็มๆ</div>
+  <div class="backdrop"><div class="frame" style="--fw:720px"><div class="dlg b4" data-w="B4"></div></div></div>
+  <div class="pc"><p class="pro">วันที่มีรอบเด่นสุด เห็นแว้บเดียว + เห็นหมายเหตุบนตารางเลย</p><p class="con">ใช้สีเยอะ · มือถือหมายเหตุบนกระเบื้องถูกซ่อน เหลือแค่ไอคอน</p><p class="qry">โหลดข้อมูล: เฉพาะเดือนที่เห็น (ไม่เพิ่มคิวรี)</p></div>
+</div>
+<div class="card" data-id="B5">
+  <div class="card-head"><span class="card-num">B5</span><span class="card-name">เริ่มที่ “วันนี้ / รอบถัดไป” (Agenda-first)</span><span class="card-place">ปฏิทินพับเก็บได้</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">บนสุดเป็นการ์ดใหญ่ <b>“วันนี้มี/ไม่มีรอบรถกลับ”</b> + รอบที่กำลังจะมาถึง 5 รอบ · ปฏิทินทั้งเดือนอยู่ด้านล่าง กดพับ/กางได้</div>
+  <div class="backdrop"><div class="frame" style="--fw:520px"><div class="dlg b5" data-w="B5"></div></div></div>
+  <div class="pc"><p class="pro">ตอบคำถามที่พนักงานน่าจะถามบ่อยสุดทันที “วันนี้มีรถไหม / รอบหน้าเมื่อไหร่”</p><p class="con">ปฏิทินกลายเป็นตัวรอง · ต้องดึงรอบข้ามเดือน · สูงที่สุดในกลุ่ม B (~950px เมื่อกางปฏิทิน) เกินจอแล็ปท็อป ต้องเลื่อนในหน้าต่าง — ตั้งค่าเริ่มต้นเป็น “พับปฏิทิน” ได้ถ้าเลือกแบบนี้</p><p class="qry">โหลดข้อมูล: เดือนที่เห็น + <b>1 คิวรีเล็กเพิ่ม</b> (รอบถัดไปจากวันนี้) ต่อการเปิด</p></div>
+</div>
+
+<!-- ═══════════════════════ C ═══════════════════════ -->
+<section class="sec" id="secC">
+  <h2 class="sec-t"><span class="sec-l">C</span>วิธีเพิ่ม / แก้ไข / ลบ (เฉพาะรหัสคลังสินค้า)</h2>
+  <p class="sec-q">กฎที่ตกลงแล้วใส่ครบ: 1 วันมีได้ 1 รอบ · หมายเหตุไม่บังคับ ≤200 ตัวอักษร · แก้ไข = แก้หมายเหตุหรือย้ายวัน (ย้ายไปวันที่มีรอบอยู่แล้วไม่ได้) · <b>ลบต้องยืนยัน</b> · ไม่จำกัดวัน (ย้อนหลัง/ล่วงหน้าไกลได้) · ลองเพิ่ม “ย้ายไปวันที่มีรอบอยู่แล้ว” ดูข้อความเตือน · สลับเป็น “รหัสอื่น” ที่แถบบนเพื่อดูมุมมองดูอย่างเดียว</p>
+</section>
+
+<div class="card" data-id="C1">
+  <div class="card-head"><span class="card-num">C1</span><span class="card-name">แผงใต้ปฏิทิน</span><span class="card-place">แตะวัน → แผงแก้ไขเปิดใต้ตาราง</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">แตะวัน → ถ้ายังไม่มีรอบมีปุ่ม “ทำเครื่องหมายว่ามีรอบรถกลับ” · ถ้ามีรอบแล้วแผงแสดงหมายเหตุ + บันทึก / ย้ายไปวันอื่น / ลบ</div>
+  <div class="backdrop"><div class="frame" style="--fw:600px"><div class="dlg c1" data-w="C1"></div></div></div>
+  <div class="pc"><p class="pro">ทุกอย่างอยู่ที่เดียว ไม่มีของลอย ทำง่ายและไม่พังบนมือถือ</p><p class="con">เพิ่ม 1 วัน = 2 แตะ (แตะวัน + กดเพิ่ม) · แผงดันเนื้อหาด้านล่างลงไป</p></div>
+</div>
+<div class="card" data-id="C2">
+  <div class="card-head"><span class="card-num">C2</span><span class="card-name">ป๊อปโอเวอร์ที่ช่องวัน</span><span class="card-place">ฟอร์มลอยข้างวันที่แตะ</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">แตะวัน → ฟอร์มเล็กลอยอยู่ข้างๆ ช่องวันนั้น เนื้อหาเหมือน C1 แต่ไม่ดันตารางลง · ปิดด้วย ✕ หรือแตะวันอื่น</div>
+  <div class="backdrop"><div class="frame" style="--fw:600px"><div class="dlg c2" data-w="C2"></div></div></div>
+  <div class="pc"><p class="pro">ใกล้มือ แก้ตรงที่แตะ ไม่ต้องเลื่อนสายตาลงล่าง</p><p class="con">ต้องคำนวณตำแหน่ง/ขอบหน้าต่าง · บังช่องวันข้างใต้ · มือถือกินพื้นที่ทับปฏิทิน</p></div>
+</div>
+<div class="card" data-id="C3">
+  <div class="card-head"><span class="card-num">C3</span><span class="card-name">แตะครั้งเดียวเพิ่ม + เลิกทำ</span><span class="card-place">เร็วที่สุด สำหรับกรอกรายวัน</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">แตะ<b>วันว่าง = เพิ่มรอบทันที</b> (มีปุ่ม “เลิกทำ” 6 วินาที) · แตะวันที่มีรอบ = เปิดแถบแก้ไข/ย้าย/ลบ (ลบยังต้องยืนยัน) · ใส่หมายเหตุทีหลังได้</div>
+  <div class="backdrop"><div class="frame" style="--fw:600px"><div class="dlg c3" data-w="C3"></div></div></div>
+  <div class="pc"><p class="pro">เติมแผนทั้งเดือนได้ด้วยการแตะรัวๆ — ตรงกับที่ตกลงว่า “กรอกรายวัน”</p><p class="con">แตะพลาด = เพิ่มโดยไม่ถาม (กู้ด้วย “เลิกทำ”) · ใส่หมายเหตุต้องแตะซ้ำอีกรอบ</p></div>
+</div>
+<div class="card" data-id="C4">
+  <div class="card-head"><span class="card-num">C4</span><span class="card-name">ฟอร์ม + รายการ</span><span class="card-place">พิมพ์วันที่เอง · ปฏิทินเป็นตัวช่วยดู</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="card-desc">ฟอร์ม <b>“เพิ่มรอบรถกลับ”</b> (ช่องวันที่ + หมายเหตุ) บนรายการรอบของเดือน · แต่ละแถวมี ✎ แก้ไข (เปลี่ยนวัน/หมายเหตุ) และ 🗑 ลบ (ยืนยัน) · แตะวันบนปฏิทินเพื่อเติมช่องวันที่</div>
+  <div class="backdrop"><div class="frame" style="--fw:640px"><div class="dlg c4" data-w="C4"></div></div></div>
+  <div class="pc"><p class="pro">ระบุวันที่ตรงๆ ใส่ล่วงหน้าไกลๆ ได้แม่น · เห็นรายการทั้งเดือนพร้อมปุ่มจัดการ</p><p class="con">หลายขั้นกว่า (กรอก → กดเพิ่ม) · ปฏิทินกลายเป็นตัวรอง · สูงที่สุดในกลุ่ม C (~1,000px) เกินจอแล็ปท็อป ต้องเลื่อนในหน้าต่าง</p></div>
+</div>
+
+<div class="store">
+  <h3>สถานะข้อมูลจำลอง <small>(เหมือนแถวที่จะอยู่ในตารางบน Supabase: วันที่ + หมายเหตุ — ทุกหัวข้อ B/C ใช้ชุดเดียวกัน)</small></h3>
+  <pre id="storeView"></pre>
+</div>
+
+<!-- ═══════════════════════ D ═══════════════════════ -->
+<section class="sec" id="secD">
+  <h2 class="sec-t"><span class="sec-l">D</span>แถบสรุป “วันนี้” บนหัวหน้าต่าง</h2>
+  <p class="sec-q">ตอบคำถามเดียวคือ “วันนี้มีรอบรถกลับไหม” โดยไม่ต้องหาบนตาราง · แต่ละแบบแสดงทั้ง 2 กรณี (วันนี้มีรอบ / ไม่มี) พร้อมกัน · ใช้กับหน้าต่างแบบ B ใดก็ได้</p>
+</section>
+
+<div class="card" data-id="D1">
+  <div class="card-head"><span class="card-num">D1</span><span class="card-name">ไม่มีแถบสรุป</span><span class="card-place">เปิดมาเป็นเดือนปัจจุบันตรงๆ</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="backdrop"><div class="dgrid" data-d="D1"></div></div>
+  <div class="pc"><p class="pro">เรียบสุด ไม่มีอะไรเพิ่ม</p><p class="con">ต้องมองหาวันนี้บนตารางเอง (วันนี้มีวงเน้นอยู่แล้ว แต่ไม่มีข้อความบอก)</p><p class="qry">โหลดข้อมูล: ไม่เพิ่มคิวรี</p></div>
+</div>
+<div class="card" data-id="D2">
+  <div class="card-head"><span class="card-num">D2</span><span class="card-name">แถบบรรทัดเดียว</span><span class="card-place">ใต้หัวหน้าต่าง</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="backdrop"><div class="dgrid" data-d="D2"></div></div>
+  <div class="pc"><p class="pro">บอก “วันนี้…” ทันทีใน 1 บรรทัด · ใช้ข้อมูลเดือนที่โหลดอยู่แล้ว</p><p class="con">“รอบถัดไป” จะขึ้นเฉพาะเมื่อรอบนั้นอยู่ในเดือนที่เห็น (ข้ามเดือนไม่ขึ้น)</p><p class="qry">โหลดข้อมูล: ไม่เพิ่มคิวรี (วันนี้อยู่ในเดือนที่เปิดมาอยู่แล้ว)</p></div>
+</div>
+<div class="card" data-id="D3">
+  <div class="card-head"><span class="card-num">D3</span><span class="card-name">การ์ดสถานะ</span><span class="card-place">ใหญ่ อ่านแว้บเดียว · นับถอยหลังวัน</span><button type="button" class="pickbtn">เลือกแบบนี้</button></div>
+  <div class="backdrop"><div class="dgrid" data-d="D3"></div></div>
+  <div class="pc"><p class="pro">เด่นสุด มีหมายเหตุของวันนี้ + นับถอยหลังถึงรอบถัดไป (ข้ามเดือนได้)</p><p class="con">กินพื้นที่แนวตั้ง</p><p class="qry">โหลดข้อมูล: <b>+1 คิวรีเล็ก</b> (หารอบถัดไปจากวันนี้) ต่อการเปิด — ประมาณการ: สมมติเปิดวันละ ~200 ครั้ง ใช้ราว 0.6 MB/เดือน ต่ำกว่า 0.1% ของ Egress ฟรี 5 GB (ประมาณการ ไม่ใช่ยอดใช้จริง)</p></div>
+</div>
+
+<div class="notes">
+  <h2>ข้อสังเกตสำหรับตอนสร้างจริง</h2>
+  <ul>
+    <li><b>ปุ่ม</b>เป็น <code>&lt;button&gt;</code> ต่อท้ายราง <code>HeroLinkRail</code> ใน <code>pageAccess.tsx</code> จึงขึ้นครบทุกหน้าที่มีแถบเมนู · ตัวหน้าต่างโหลดแบบ lazy เพื่อไม่ให้ <code>pageAccess.tsx</code> import supabase (เทส <code>heroLinks.test.mjs</code> โหลดไฟล์นี้โดยไม่มี env)</li>
+    <li><b>ไม่มีจุดแดง/Realtime/polling</b> ตามที่ตกลง — หน้าต่างที่เปิดค้างอาจเก่า ใช้ปุ่ม ↻ รีเฟรช</li>
+    <li><b>ข้อมูล</b>: 1 วัน = 1 แถว (วันที่เป็นคีย์หลัก) + หมายเหตุ ≤200 ตัวอักษร ไม่มีเวลา/เส้นทาง/ทะเบียน/สถานะ · ไม่แตะ Audit · ไม่สร้างหน้า (<code>PageId</code>) ใหม่</li>
+    <li><b>สิทธิ์</b>เป็นระดับ UI เหมือนส่วนอื่นของแอป (anon key + RLS แบบเปิด) — ไม่ใช่ความปลอดภัยจริง</li>
+    <li><b>ประมาณการโควตา Supabase ฟรี</b> (ไม่ใช่ยอดใช้จริง · ยังเข้า Usage ไม่ได้): ≤365 แถว/ปี ฐานข้อมูลต่ำกว่า 0.1% ของ 500 MB · Egress ต่ำกว่า 1% ของ 5 GB เมื่อเปิดราว 200 ครั้ง/วัน</li>
+    <li>ข้อมูลในหน้านี้สร้างจาก “วันนี้” ของเครื่องที่เปิด (เวลาไทย) ไม่ใช่ข้อมูลจริง ตัวอย่างหมายเหตุเป็นข้อความสมมติ</li>
+  </ul>
+</div>
+
+<div class="pbar" id="pbar">
+  <span class="pc-l">ที่เลือก</span>
+  <b data-s="A">A –</b><b data-s="B">B –</b><b data-s="C">C –</b><b data-s="D">D –</b>
+  <button type="button" id="copyPick">คัดลอก</button>
+  <button type="button" class="ghost" id="clearPick">ล้าง</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ───────── ตัวช่วยวันที่: ค.ศ. · เริ่มวันอาทิตย์ · “วันนี้” = เวลาไทย ───────── */
+  const TH_M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const TH_D = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+  const TH_DF = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+  const pad = n => (n < 10 ? '0' : '') + n;
+  const mk = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
+  const pk = k => { const p = k.split('-'); return { y: +p[0], m: +p[1] - 1, d: +p[2] }; };
+  const utc = k => { const p = pk(k); return new Date(Date.UTC(p.y, p.m, p.d)); };
+  const addDays = (k, n) => { const d = utc(k); d.setUTCDate(d.getUTCDate() + n); return mk(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+  const dow = k => utc(k).getUTCDay();
+  const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const diffDays = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+  const longDate = k => { const p = pk(k); return 'วัน' + TH_DF[dow(k)] + 'ที่ ' + p.d + ' ' + TH_M[p.m] + ' ' + p.y; };
+  const shortDate = k => { const p = pk(k); return TH_D[dow(k)] + ' ' + p.d + ' ' + TH_MS[p.m]; };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const q = (s, r) => (r || document).querySelector(s);
+  const qa = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+  function bangkokToday() {
+    try {
+      const s = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    } catch (e) { /* ใช้เวลาเครื่องแทน */ }
+    const d = new Date(); return mk(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  const TODAY = bangkokToday();
+  const TP = pk(TODAY);
+
+  /* ───────── ข้อมูลจำลอง (ชุดเดียวกันทุกหัวข้อ) ───────── */
+  const SEED = [[-13, ''], [-9, 'ของคืนจาก KKL ~5 กล่อง'], [-5, ''], [-2, 'เลื่อนมาจากวันที่ 8'], [3, 'ฝากของ SSS กลับไปด้วย'], [6, ''], [10, 'ขนส่งแจ้งให้เตรียมของคืนไว้ก่อน'], [13, ''], [17, ''], [24, 'ของคืนจาก SRC']];
+  const TODAY_NOTE = 'ฝากของกลับสาขา SSS ด้วย';
+  const DB = { rounds: {} };
+  let ROLE = 'wh';
+  const isWh = () => ROLE === 'wh';
+  const has = k => Object.prototype.hasOwnProperty.call(DB.rounds, k);
+  function seedDB(withToday) {
+    DB.rounds = {};
+    SEED.forEach(s => { DB.rounds[addDays(TODAY, s[0])] = s[1]; });
+    if (withToday) DB.rounds[TODAY] = TODAY_NOTE;
+  }
+  const sortedKeys = () => Object.keys(DB.rounds).sort();
+  const nextRound = from => sortedKeys().find(k => k > from) || null;
+  const monthKeys = st => sortedKeys().filter(k => { const p = pk(k); return p.y === st.y && p.m === st.m; });
+
+  /* ───────── ไอคอน (24×24 เส้น stroke 1.75) ───────── */
+  const svg = (inner, cls) => '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" aria-hidden="true">' + inner + '</svg>';
+  const REFUND = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><circle cx="12" cy="12" r="2.8"/>';
+  const ROUTE = '<circle cx="6" cy="18" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 3-3"/><path d="M18 2.8a4 4 0 0 0-4 4c0 3.1 4 7.2 4 7.2s4-4.1 4-7.2a4 4 0 0 0-4-4Z"/><circle cx="18" cy="6.8" r="1.2"/>';
+  const EXT = '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>';
+  const RET = '<path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>';
+  const NAVI = {
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8Z"/><circle cx="7" cy="7" r="1.4"/>',
+    label: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+    box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+    card: '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="10.2" r="2"/><path d="M14 9.5h4"/><path d="M14 13h4"/><path d="M5.2 16.6c.7-1.4 1.9-2.1 3.3-2.1s2.6.7 3.3 2.1"/>',
+    truck: '<path d="M1 5h13v11H1z"/><path d="M14 9h4l3 3.2V16h-7z"/><circle cx="6" cy="18.4" r="2"/><circle cx="17.5" cy="18.4" r="2"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    doc: '<path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v3"/><path d="M14 3v5h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15.2V17l1.3 1"/>',
+    cart: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.4 11.5a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L21 8H6"/><path d="M13.5 8.8v4M11.5 10.8h4"/>'
+  };
+  const NAV_ITEMS = [['tag', 'Price'], ['label', 'Label'], ['box', 'Stock'], ['card', 'Customer'], ['truck', 'Outbound'], ['bell', 'Support'], ['doc', 'Pending'], ['cart', 'Promotion']];
+  const CAL = '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.8v3.4M16 2.8v3.4"/>';
+  const ICONS = {
+    A1: CAL + '<path d="M8.4 19.1V12"/><path d="M8.4 12.5c1.9-1.1 3.4 1.1 6.9 0v4c-3.5 1.1-5-1.1-6.9 0"/>',
+    A2: CAL + '<path d="M8.5 13.7h6.2a1.9 1.9 0 0 1 0 3.8H9.4"/><path d="m11 15.9-1.6 1.6 1.6 1.6"/>',
+    A3: CAL + '<path d="M8 13.2h.01M12 13.2h.01M16 13.2h.01M8 17.2h.01M12 17.2h.01"/><circle cx="16" cy="17.2" r="1.7"/>',
+    A4: CAL + '<path d="M8 13.3h8"/><path d="m14.3 11.6 1.7 1.7-1.7 1.7"/><path d="M16 17.5H8"/><path d="m9.7 15.8-1.7 1.7 1.7 1.7"/>',
+    A5: CAL + '<path d="M5.8 12.4h6.4v5.4H5.8z"/><path d="M12.2 14.2h2.7l2.3 2.4v1.2h-5"/><path d="M8.3 19.1h.01M14.8 19.1h.01"/>'
+  };
+
+  /* ───────── ตัวเลือกที่เลือก (เก็บใน URL hash เพื่อแชร์/รีเฟรชได้) ───────── */
+  const PICKS = { A: null, B: null, C: null, D: null };
+  const curA = () => PICKS.A || 'A1';
+
+  /* ───────── A: ราง Hero ───────── */
+  function railHTML(id, o) {
+    o = o || {};
+    const old = (ico, label) => '<span class="rl" title="' + label + ' — เปิดในแท็บใหม่"><span class="rl-ico">' + svg(ico) + '</span><span class="rl-more"><span class="rl-clip"><span class="rl-label">' + label + svg(EXT) + '</span></span></span></span>';
+    const nw = '<button type="button" class="rl new' + (o.open ? ' is-open' : '') + '" title="ตารางรอบรถ" aria-label="ตารางรอบรถ"><span class="rl-ico">' + svg(ICONS[id]) + '</span><span class="rl-more"><span class="rl-clip"><span class="rl-label">ตารางรอบรถ</span></span></span></button>';
+    return '<nav class="rail' + (o.row ? ' row' : '') + '">' + old(REFUND, 'แบบฟอร์มขอคืนเงิน') + old(ROUTE, 'แบบฟอร์มขออนุมัติขนส่ง') + nw + '</nav>';
+  }
+  function panelsHTML(id) {
+    const cap = t => '<span class="cap">' + t + '</span>';
+    return '<div class="pn"><span class="wave"></span>' + railHTML(id) + cap('ปกติ (เดสก์ท็อป)') + '</div>' +
+      '<div class="pn"><span class="wave"></span>' + railHTML(id, { open: true }) + cap('ชี้เมาส์ / โฟกัส → ขยายโชว์ชื่อ') + '</div>' +
+      '<div class="pn mob"><span class="wave"></span>' + railHTML(id, { row: true }) + cap('มือถือ ≤768px — เรียงแนวนอน ไม่มีชื่อ') + '</div>';
+  }
+  function zoomHTML(id) {
+    const chip = (big, t) => '<div class="zi"><div class="zc' + (big ? ' big' : '') + '"><button type="button" class="rl new" tabindex="-1" aria-hidden="true"><span class="rl-ico">' + svg(ICONS[id]) + '</span></button></div>' + t + '</div>';
+    return chip(false, 'ขนาดจริง (ไอคอน 19px)') + chip(true, 'ขยาย 3 เท่า — ดูรายละเอียดเส้น');
+  }
+  function stageHTML(id) {
+    const cards = NAV_ITEMS.map((n, i) => '<span class="nav-card' + (i === 0 ? ' nav-card--active' : '') + '"><span class="nav-icon">' + svg(NAVI[n[0]]) + '</span><span class="nav-label">' + n[1] + '</span></span>').join('');
+    return '<div class="stage"><span class="wave"></span><div class="stage-inner"><div class="mock-user">🏪 SRC <span class="gear">⚙️</span><span class="out">ออกจากระบบ</span></div><h2 class="mock-logo">Price Tag and QR CODE</h2><div class="mock-tag"><span class="badge">Last Updated : 22/11/2569 08:00</span></div><div class="mock-nav">' + cards + '</div></div>' + railHTML(id) + '</div>';
+  }
+
+  /* ───────── ตัวช่วยสร้างหน้าต่างปฏิทิน ───────── */
+  const head = () => '<div class="dlg-h"><div class="ttl">' + svg(ICONS[curA()]) + 'ตารางรอบรถ</div><button type="button" class="x" data-act="close" aria-label="ปิด" title="ปิดได้ด้วย ✕ หรือ Esc เท่านั้น">✕</button></div>';
+  const nav = st => '<div class="cal-nav"><button type="button" class="ib" data-act="prev" aria-label="เดือนก่อนหน้า">‹</button><div class="cal-title">' + TH_M[st.m] + ' ' + st.y + '</div><button type="button" class="ib" data-act="next" aria-label="เดือนถัดไป">›</button><span class="sp"></span><button type="button" class="tb" data-act="today">วันนี้</button><button type="button" class="tb" data-act="refresh" title="โหลดข้อมูลเดือนนี้ใหม่"><span class="rfi">↻</span><span class="rft"> รีเฟรช</span></button></div>';
+  function grid(st, cell, cls) {
+    let h = '<div class="cal-dow">';
+    for (let i = 0; i < 7; i++) h += '<span' + (i === 0 ? ' class="sun"' : '') + '>' + TH_D[i] + '</span>';
+    h += '</div><div class="cal-grid' + (cls ? ' ' + cls : '') + '">';
+    const first = new Date(Date.UTC(st.y, st.m, 1)).getUTCDay(), n = dim(st.y, st.m);
+    let tot = 0;
+    for (let i = 0; i < first; i++) { h += '<span class="cal-empty"></span>'; tot++; }
+    for (let d = 1; d <= n; d++) { h += cell(mk(st.y, st.m, d), d); tot++; }
+    while (tot % 7) { h += '<span class="cal-empty"></span>'; tot++; }
+    return h + '</div>';
+  }
+  const cls = (k, st, base) => base + (has(k) ? ' on' : '') + (k === TODAY ? ' today' : '') + (k === st.sel ? ' sel' : '') + (k < TODAY ? ' past' : '');
+  const dotCell = (st, act) => (k, d) => '<button type="button" class="' + cls(k, st, 'cell') + '" data-act="' + act + '" data-k="' + k + '" aria-label="' + longDate(k) + (has(k) ? ' มีรอบรถกลับ' : '') + '"><span class="dn">' + d + '</span></button>';
+  function det(k) {
+    if (!k) return '<div class="det empty">แตะวันที่เพื่อดูรายละเอียด</div>';
+    const on = has(k), note = DB.rounds[k] || '';
+    let h = '<div class="det' + (on ? ' is-on' : '') + '"><div class="det-d">' + longDate(k) + (k === TODAY ? ' <span class="tag">วันนี้</span>' : '') + '</div>';
+    h += on ? '<div class="det-s on"><i class="dot"></i>มีรอบรถกลับ</div><div class="det-n">' + (note ? esc(note) : '<span class="mut">ไม่มีหมายเหตุ</span>') + '</div>' : '<div class="det-s"><i class="dot"></i>ไม่มีรอบรถกลับ</div>';
+    if (isWh()) h += '<div class="det-a"><button type="button" class="tb" data-act="stub">' + (on ? '✏️ แก้ไข' : '➕ เพิ่มรอบรถกลับ') + '</button></div>';
+    return h + '</div>';
+  }
+  const roBanner = () => isWh() ? '' : '<div class="ro">รหัสนี้ดูได้อย่างเดียว — ไม่มีปุ่มเพิ่ม/แก้ไข/ลบ (เฉพาะรหัสคลังสินค้า)</div>';
+
+  /* ───────── วิดเจ็ต: สถานะของแต่ละหน้าต่างแยกกัน ข้อมูลใช้ร่วมกัน ───────── */
+  const W = [];
+  function busy(el) { el.classList.add('is-loading'); clearTimeout(el._bt); el._bt = setTimeout(() => el.classList.remove('is-loading'), 380); }
+  function toast(el, msg, undoBtn) {
+    const old = q('.toast', el); if (old) old.remove();
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; el.appendChild(t);
+    clearTimeout(el._tt); el._tt = setTimeout(() => t.remove(), 2600);
+  }
+  function mkWidget(el, opts) {
+    const st = Object.assign({ y: TP.y, m: TP.m, sel: TODAY, mode: 'view', draft: null, moveTo: '', err: '' }, opts.init || {});
+    const w = { el, st };
+    w.render = () => { el.innerHTML = opts.view(st); if (opts.after) opts.after(el, st); };
+    el.addEventListener('click', e => {
+      const t = e.target.closest('[data-act]'); if (!t || !el.contains(t)) return;
+      const a = t.getAttribute('data-act'), k = t.getAttribute('data-k');
+      if (a === 'prev' || a === 'next') {
+        const dt = new Date(Date.UTC(st.y, st.m + (a === 'next' ? 1 : -1), 1)); st.y = dt.getUTCFullYear(); st.m = dt.getUTCMonth(); busy(el);
+      } else if (a === 'today') { st.y = TP.y; st.m = TP.m; st.sel = TODAY; busy(el); }
+      else if (a === 'refresh') { busy(el); }
+      else if (a === 'sel') { st.sel = k; st.mode = 'view'; st.draft = null; st.err = ''; }
+      else if (a === 'close') { toast(el, 'ในแอปจริง ✕ นี้ปิดหน้าต่าง — ปิดได้ด้วย ✕ หรือ Esc เท่านั้น (คลิกนอกกรอบไม่ปิด)'); return; }
+      else if (a === 'stub') { toast(el, 'ตัวอย่างเท่านั้น — วิธีแก้ไขจริงดูที่หัวข้อ C'); return; }
+      else if (opts.act) { if (opts.act(a, t, st, k, w) === false) return; }
+      w.render();
+    });
+    el.addEventListener('input', e => { if (opts.input) opts.input(e, st, el); });
+    W.push(w); w.render(); return w;
+  }
+
+  /* ───────── B1–B5 ───────── */
+  const B1 = st => head() + '<div class="dlg-b">' + nav(st) + grid(st, (k, d) => {
+    const on = has(k);
+    return '<button type="button" class="' + cls(k, st, 'cell') + '" data-act="sel" data-k="' + k + '" aria-label="' + longDate(k) + (on ? ' มีรอบรถกลับ' : '') + '"><span class="n">' + d + '</span>' + (on ? '<span class="pill"><span class="pw">รอบรถกลับ</span><span class="pn">รอบ</span></span>' : '') + '</button>';
+  }) + det(st.sel) + '<div class="lg"><span><i class="sw on"></i>มีรอบรถกลับ</span><span><i class="sw td"></i>วันนี้</span></div></div>';
+
+  function B2(st) {
+    const k = st.sel, on = k && has(k);
+    const line = !k ? 'แตะวันที่เพื่อดูรายละเอียด' : shortDate(k) + ' · ' + (on ? '<b class="ok">มีรอบรถกลับ</b>' + (DB.rounds[k] ? ' — ' + esc(DB.rounds[k]) : '') : '<span class="mut">ไม่มีรอบรถกลับ</span>');
+    return head() + '<div class="dlg-b">' + nav(st) + grid(st, dotCell(st, 'sel'), 'dotgrid') + '<div class="st-line">' + line + '</div>' + (isWh() && k ? '<div class="st-a"><button type="button" class="tb" data-act="stub">' + (on ? '✏️ แก้ไข' : '➕ เพิ่ม') + '</button></div>' : '') + '</div>';
+  }
+
+  function B3(st) {
+    const keys = monthKeys(st);
+    const rows = keys.map(k => '<button type="button" class="li' + (k === st.sel ? ' sel' : '') + (k < TODAY ? ' past' : '') + '" data-act="sel" data-k="' + k + '"><span class="lb"><b>' + pk(k).d + '</b><small>' + TH_D[dow(k)] + '</small></span><span class="lt">' + (DB.rounds[k] ? esc(DB.rounds[k]) : '<span class="mut">ไม่มีหมายเหตุ</span>') + '</span>' + (k === TODAY ? '<span class="tag">วันนี้</span>' : (k < TODAY ? '<span class="tag m">ผ่านแล้ว</span>' : '')) + '</button>').join('');
+    const none = st.sel && !has(st.sel) ? '<div class="li-none">' + shortDate(st.sel) + ' — ไม่มีรอบรถกลับ' + (isWh() ? ' <button type="button" class="tb" data-act="stub" style="margin-left:6px">➕ เพิ่ม</button>' : '') + '</div>' : '';
+    return head() + '<div class="dlg-b">' + nav(st) + '<div class="split"><div>' + grid(st, dotCell(st, 'sel'), '') + '</div><div class="side"><h4><span>รอบรถกลับเดือนนี้</span><span>' + keys.length + ' รอบ</span></h4>' + none + (rows || '<div class="empty-list">เดือนนี้ยังไม่มีรอบรถกลับ</div>') + '</div></div></div>';
+  }
+
+  function B4(st) {
+    const k = st.sel, on = k && has(k);
+    const foot = k ? '<div class="b4f"><b>' + longDate(k) + '</b><span>' + (on ? (DB.rounds[k] ? esc(DB.rounds[k]) : '<span style="opacity:.7">ไม่มีหมายเหตุ</span>') : '<span style="opacity:.7">ไม่มีรอบรถกลับ</span>') + '</span><span class="st">' + (on ? '● มีรอบรถกลับ' : '○ ไม่มีรอบ') + '</span>' + (isWh() ? '<button type="button" class="tb" data-act="stub">' + (on ? '✏️ แก้ไข' : '➕ เพิ่ม') + '</button>' : '') + '</div>' : '<div class="b4f"><span style="opacity:.8">แตะกระเบื้องวันที่เพื่อดูรายละเอียด</span></div>';
+    return head() + '<div class="dlg-b">' + nav(st) + grid(st, (kk, d) => {
+      const o = has(kk), note = DB.rounds[kk];
+      return '<button type="button" class="' + cls(kk, st, 'cell') + '" data-act="sel" data-k="' + kk + '" aria-label="' + longDate(kk) + (o ? ' มีรอบรถกลับ' : '') + '"><span class="n">' + d + '</span>' + (o ? '<span class="gl">' + svg(RET) + '</span>' + (note ? '<span class="nt">' + esc(note) + '</span>' : '') : '') + '</button>';
+    }) + foot + '</div>';
+  }
+
+  function B5(st) {
+    const nowOn = has(TODAY), nxt = nextRound(TODAY);
+    const up = sortedKeys().filter(k => k >= TODAY).slice(0, 5);
+    const hero = '<div class="ag-hero' + (nowOn ? ' on' : '') + '"><div class="ag-k">วันนี้ · ' + longDate(TODAY) + '</div><div class="ag-s">' + (nowOn ? 'วันนี้มีรอบรถกลับ' : 'วันนี้ไม่มีรอบรถกลับ') + '</div>' + (nowOn && DB.rounds[TODAY] ? '<div class="ag-n">' + esc(DB.rounds[TODAY]) + '</div>' : '') + '<div class="ag-x">' + (nxt ? 'รอบถัดไป: ' + shortDate(nxt) + ' · อีก ' + diffDays(TODAY, nxt) + ' วัน' : 'ยังไม่มีรอบที่ตั้งไว้ล่วงหน้า') + '</div></div>';
+    const rows = up.map(k => '<button type="button" class="ag-row' + (k === st.sel ? ' sel' : '') + '" data-act="sel" data-k="' + k + '"><span class="dd">' + shortDate(k) + '</span><span class="nn">' + (DB.rounds[k] ? esc(DB.rounds[k]) : '<span class="mut">ไม่มีหมายเหตุ</span>') + '</span><span class="in">' + (k === TODAY ? 'วันนี้' : 'อีก ' + diffDays(TODAY, k) + ' วัน') + '</span></button>').join('');
+    const cal = st.open ? nav(st) + grid(st, dotCell(st, 'sel'), 'dotgrid') + det(st.sel) : '';
+    return head() + '<div class="dlg-b">' + hero + '<div class="ag-h">รอบที่กำลังจะมาถึง</div>' + (rows || '<div class="mut" style="font-size:13px">ไม่มีรอบที่กำลังจะมาถึง</div>') + '<button type="button" class="acc" data-act="tg">' + (st.open ? 'ซ่อนปฏิทินทั้งเดือน ▴' : 'ดูปฏิทินทั้งเดือน ▾') + '</button>' + (st.open ? '<div style="margin-top:10px">' + cal + '</div>' : '') + '</div>';
+  }
+
+  /* ───────── ตัวแก้ไข (ใช้ร่วม C1–C3) ───────── */
+  function editor(k, st, closeBtn, compact) {
+    const on = has(k), v = st.draft != null ? st.draft : (DB.rounds[k] || '');
+    let h = '<div class="ed"><div class="ed-h">' + (compact ? shortDate(k) : longDate(k)) + (k === TODAY ? ' <span class="tag">วันนี้</span>' : '') + '<span class="chip' + (on ? ' on' : '') + '">' + (on ? 'มีรอบรถกลับ' : 'ยังไม่มีรอบ') + '</span>' + (closeBtn ? '<button type="button" class="x2" data-act="unsel" aria-label="ปิดแผงนี้">✕</button>' : '') + '</div>';
+    if (!on) {
+      h += '<div class="ed-b"><button type="button" class="pb" data-act="add" data-k="' + k + '">➕ ทำเครื่องหมายว่า “มีรอบรถกลับ”</button></div>';
+    } else {
+      h += '<label class="fl">หมายเหตุ <small>(ไม่บังคับ)</small><textarea data-f="note" maxlength="200" rows="2" placeholder="เช่น ของคืนจาก KKL ~5 กล่อง">' + esc(v) + '</textarea></label><div class="cnt"><span data-cnt>' + v.length + '</span>/200</div>';
+      if (st.mode === 'move') {
+        h += '<div class="mv"><label class="fl">ย้ายไปวันที่<input type="date" data-f="moveTo" value="' + esc(st.moveTo || '') + '"></label>' + (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') + '<div class="ed-r"><button type="button" class="pb" data-act="moveok" data-k="' + k + '">ย้าย</button><button type="button" class="tb" data-act="cancel">ยกเลิก</button></div></div>';
+      } else if (st.mode === 'del') {
+        h += '<div class="cf"><b>ลบรอบรถกลับ ' + shortDate(k) + ' ?</b><span>ลบแล้วกู้คืนไม่ได้ (ต้องเพิ่มใหม่เอง)</span><div class="ed-r"><button type="button" class="pb dg" data-act="delok" data-k="' + k + '">ลบ</button><button type="button" class="tb" data-act="cancel">ยกเลิก</button></div></div>';
+      } else {
+        h += '<div class="ed-r"><button type="button" class="pb" data-act="save" data-k="' + k + '">บันทึก</button><button type="button" class="tb" data-act="movemode">ย้ายไปวันอื่น…</button><button type="button" class="tb danger" data-act="delask">🗑 ลบ…</button></div>';
+      }
+    }
+    return h + '</div>';
+  }
+  function editAct(a, t, st, k, w) {
+    const key = k || st.sel, el = w.el;
+    switch (a) {
+      case 'add': DB.rounds[key] = ''; st.mode = 'view'; st.draft = null; emit(); return false;
+      case 'save': DB.rounds[key] = st.draft != null ? st.draft : (DB.rounds[key] || ''); st.draft = null; emit(); toast(el, 'บันทึกหมายเหตุแล้ว'); return false;
+      case 'movemode': st.mode = 'move'; st.moveTo = ''; st.err = ''; return true;
+      case 'moveok': {
+        const to = st.moveTo;
+        if (!to) { st.err = 'เลือกวันที่ที่จะย้ายไปก่อน'; return true; }
+        if (to === key) { st.err = 'เป็นวันเดิมอยู่แล้ว'; return true; }
+        if (has(to)) { st.err = longDate(to) + ' มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ จึงย้ายไปวันนั้นไม่ได้'; return true; }
+        const note = st.draft != null ? st.draft : (DB.rounds[key] || '');
+        delete DB.rounds[key]; DB.rounds[to] = note;
+        const p = pk(to); st.y = p.y; st.m = p.m; st.sel = to; st.mode = 'view'; st.draft = null; st.err = '';
+        emit(); toast(el, 'ย้ายไป ' + shortDate(to) + ' แล้ว'); return false;
+      }
+      case 'delask': st.mode = 'del'; return true;
+      case 'delok': delete DB.rounds[key]; st.mode = 'view'; st.draft = null; emit(); toast(el, 'ลบรอบรถกลับแล้ว'); return false;
+      case 'cancel': st.mode = 'view'; st.err = ''; return true;
+      case 'unsel': st.sel = null; st.mode = 'view'; st.draft = null; st.err = ''; return true;
+    }
+    return true;
+  }
+  function editInput(e, st, el) {
+    const f = e.target.getAttribute && e.target.getAttribute('data-f'); if (!f) return;
+    const v = e.target.value;
+    if (f === 'note') { st.draft = v; const c = q('[data-cnt]', el); if (c) c.textContent = v.length; }
+    else if (f === 'moveTo') { st.moveTo = v; }
+    else if (f === 'fdate') { st.form.date = v; }
+    else if (f === 'fnote') { st.form.note = v; const c = q('[data-cnt2]', el); if (c) c.textContent = v.length; }
+    else if (f === 'edate') { st.edit.date = v; }
+    else if (f === 'enote') { st.edit.note = v; }
+  }
+
+  /* ───────── C1–C4 ───────── */
+  const hintEdit = '<div class="det empty">แตะวันที่เพื่อเพิ่ม / แก้ไขรอบรถกลับ</div>';
+  const C1 = st => head() + '<div class="dlg-b">' + roBanner() + nav(st) + grid(st, dotCell(st, 'sel'), 'dotgrid') + (isWh() ? (st.sel ? editor(st.sel, st) : hintEdit) : det(st.sel)) + '</div>';
+
+  const C2 = st => head() + '<div class="dlg-b">' + roBanner() + nav(st) + '<div class="cal-wrap">' + grid(st, dotCell(st, 'sel'), 'dotgrid') + (isWh() && st.sel ? '<div class="pop">' + editor(st.sel, st, true, true) + '</div>' : '') + '</div>' + (isWh() ? '' : det(st.sel)) + '</div>';
+  function placePop(el) {
+    const pop = q('.pop', el), cell = q('.cal-grid .cell.sel', el), wrap = q('.cal-wrap', el);
+    if (!pop || !cell || !wrap) return;
+    wrap.style.minHeight = '';
+    const pw = pop.offsetWidth, ph = pop.offsetHeight, ww = wrap.clientWidth, wh = wrap.clientHeight;
+    const cx = cell.offsetLeft + cell.offsetWidth / 2;
+    const left = Math.max(0, Math.min(cx - pw / 2, ww - pw));
+    const down = cell.offsetTop + cell.offsetHeight + 8;
+    const up = cell.offsetTop - ph - 8;
+    const useUp = down + ph > wh + 10 && up >= 0;
+    pop.style.left = left + 'px'; pop.style.top = (useUp ? up : down) + 'px';
+    pop.style.setProperty('--ax', Math.max(14, Math.min(cx - left, pw - 14)) + 'px');
+    pop.classList.toggle('up', useUp);
+    if (!useUp && down + ph > wh) wrap.style.minHeight = (down + ph) + 'px';
+  }
+
+  function C3(st) {
+    const bar = isWh() ? (st.sel && has(st.sel) ? editor(st.sel, st, true) : '<div class="det empty">แตะวันว่าง = เพิ่มรอบทันที · แตะวันที่มีรอบ = แก้ไข / ย้าย / ลบ</div>') : det(st.sel);
+    const undo = st.undo ? '<div class="toast">เพิ่มรอบรถกลับ ' + shortDate(st.undo.k) + ' แล้ว <button type="button" data-act="undo">เลิกทำ</button></div>' : '';
+    return head() + '<div class="dlg-b">' + roBanner() + nav(st) + grid(st, dotCell(st, 'c3'), 'dotgrid') + bar + '</div>' + undo;
+  }
+  function c3act(a, t, st, k, w) {
+    if (a === 'c3') {
+      if (!isWh() || has(k)) { st.sel = k; st.mode = 'view'; st.draft = null; st.err = ''; return true; }
+      DB.rounds[k] = ''; st.sel = null; st.undo = { k }; clearTimeout(st.ut);
+      st.ut = setTimeout(() => { st.undo = null; w.render(); }, 6000);
+      emit(); return false;
+    }
+    if (a === 'undo') { if (st.undo) { delete DB.rounds[st.undo.k]; st.undo = null; clearTimeout(st.ut); } emit(); return false; }
+    return editAct(a, t, st, k, w);
+  }
+
+  function C4(st) {
+    const keys = monthKeys(st);
+    const frm = isWh() ? '<div class="frm"><b>➕ เพิ่มรอบรถกลับ</b><div class="frm-g"><label class="fl">วันที่<input type="date" data-f="fdate" value="' + esc(st.form.date) + '"></label><label class="fl">หมายเหตุ <small>(ไม่บังคับ)</small><input type="text" data-f="fnote" maxlength="200" value="' + esc(st.form.note) + '" placeholder="เช่น ของคืนจาก KKL ~5 กล่อง"></label></div><div class="cnt"><span data-cnt2>' + st.form.note.length + '</span>/200</div>' + (!st.edit && st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') + '<div class="ed-r"><button type="button" class="pb" data-act="fadd">เพิ่มรอบ</button></div></div>' : '';
+    const rows = keys.map(k => {
+      if (st.edit && st.edit.k === k) {
+        return '<div class="lr editing"><div class="frm-g"><label class="fl">วันที่ (เปลี่ยนเพื่อย้าย)<input type="date" data-f="edate" value="' + esc(st.edit.date) + '"></label><label class="fl">หมายเหตุ<input type="text" data-f="enote" maxlength="200" value="' + esc(st.edit.note) + '"></label></div>' + (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') + '<div class="ed-r"><button type="button" class="pb" data-act="esave">บันทึก</button><button type="button" class="tb" data-act="ecancel">ยกเลิก</button></div></div>';
+      }
+      if (st.del === k) {
+        return '<div class="lr"><div class="cf" style="flex:1;margin:0"><b>ลบรอบรถกลับ ' + shortDate(k) + ' ?</b><span>ลบแล้วกู้คืนไม่ได้</span><div class="ed-r"><button type="button" class="pb dg" data-act="dok">ลบ</button><button type="button" class="tb" data-act="ecancel">ยกเลิก</button></div></div></div>';
+      }
+      return '<div class="lr' + (k < TODAY ? ' past' : '') + '"><span class="dd">' + shortDate(k) + '</span><span class="nn">' + (DB.rounds[k] ? esc(DB.rounds[k]) : '<span class="mut">ไม่มีหมายเหตุ</span>') + (k === TODAY ? ' <span class="tag">วันนี้</span>' : '') + '</span>' + (isWh() ? '<span class="ac"><button type="button" data-act="eedit" data-k="' + k + '" aria-label="แก้ไข" title="แก้ไข">✎</button><button type="button" data-act="dask" data-k="' + k + '" aria-label="ลบ" title="ลบ">🗑</button></span>' : '') + '</div>';
+    }).join('');
+    return head() + '<div class="dlg-b">' + roBanner() + nav(st) + grid(st, dotCell(st, 'c4pick'), 'dotgrid') + frm + '<div class="lst"><h4>รอบรถกลับเดือนนี้ · ' + keys.length + ' รอบ</h4>' + (rows || '<div class="mut" style="font-size:13px">เดือนนี้ยังไม่มีรอบรถกลับ</div>') + '</div></div>';
+  }
+  function c4act(a, t, st, k, w) {
+    const el = w.el;
+    switch (a) {
+      case 'c4pick': st.sel = k; if (isWh()) st.form.date = k; return true;
+      case 'fadd': {
+        const d = st.form.date;
+        if (!d) { st.err = 'เลือกวันที่ก่อน'; return true; }
+        if (has(d)) { st.err = longDate(d) + ' มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ (กด ✎ ที่รายการนั้นเพื่อแก้ไข)'; return true; }
+        DB.rounds[d] = st.form.note || ''; const p = pk(d); st.y = p.y; st.m = p.m; st.form.note = ''; st.err = '';
+        emit(); toast(el, 'เพิ่มรอบรถกลับ ' + shortDate(d) + ' แล้ว'); return false;
+      }
+      case 'eedit': st.edit = { k, date: k, note: DB.rounds[k] || '' }; st.del = null; st.err = ''; return true;
+      case 'esave': {
+        const e = st.edit;
+        if (!e.date) { st.err = 'เลือกวันที่ก่อน'; return true; }
+        if (e.date !== e.k && has(e.date)) { st.err = longDate(e.date) + ' มีรอบรถกลับอยู่แล้ว — ย้ายไปวันนั้นไม่ได้'; return true; }
+        delete DB.rounds[e.k]; DB.rounds[e.date] = e.note; const p = pk(e.date); st.y = p.y; st.m = p.m; st.edit = null; st.err = '';
+        emit(); toast(el, 'บันทึกแล้ว'); return false;
+      }
+      case 'ecancel': st.edit = null; st.del = null; st.err = ''; return true;
+      case 'dask': st.del = k; st.edit = null; st.err = ''; return true;
+      case 'dok': delete DB.rounds[st.del]; st.del = null; emit(); toast(el, 'ลบรอบรถกลับแล้ว'); return false;
+    }
+    return true;
+  }
+
+  /* ───────── D: แถบสรุป (ตัวอย่างคงที่ 2 กรณีเทียบกัน) ───────── */
+  function dFrame(kind, on) {
+    const nx = addDays(TODAY, 3), cnt = 3, tp = TH_M[TP.m] + ' ' + TP.y;
+    const sk = '<div class="sk" style="width:55%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:78%"></div>';
+    let top = '', inner = '';
+    if (kind === 'D2') top = '<div class="banner' + (on ? ' on' : '') + '"><i class="dot"></i>' + (on ? 'วันนี้มีรอบรถกลับ' : 'วันนี้ไม่มีรอบรถกลับ') + (on ? '' : ' <span class="mut">· รอบถัดไป ' + shortDate(nx) + ' (อีก ' + cnt + ' วัน)</span>') + '</div>';
+    if (kind === 'D3') inner = '<div class="scard' + (on ? ' on' : '') + '"><div class="sd"><b>' + TP.d + '</b><small>' + TH_D[dow(TODAY)] + '</small></div><div><div class="s1">' + (on ? 'วันนี้มีรอบรถกลับ' : 'วันนี้ไม่มีรอบรถกลับ') + '</div>' + (on ? '<div class="s2">' + esc(TODAY_NOTE) + '</div>' : '') + '<div class="s3">รอบถัดไป ' + shortDate(nx) + ' · อีก ' + cnt + ' วัน</div></div></div>';
+    return '<div><div class="dcap">' + (on ? 'กรณี: วันนี้มีรอบ' : 'กรณี: วันนี้ไม่มีรอบ') + '</div><div class="frame" style="--fw:480px"><div class="dlg">' + head() + top + '<div class="dlg-b">' + inner + '<div class="cal-nav"><span class="cal-title" style="min-width:0">' + tp + '</span></div>' + sk + '</div></div></div></div>';
+  }
+  function renderD() { qa('[data-d]').forEach(el => { const kd = el.getAttribute('data-d'); el.innerHTML = dFrame(kd, true) + dFrame(kd, false); }); }
+
+  /* ───────── ที่เก็บข้อมูลจำลอง + emit ───────── */
+  function renderStore() {
+    const ks = sortedKeys();
+    q('#storeView').textContent = 'round_date    (วัน)  note        — ' + ks.length + ' แถว\n' + ks.map(k => k + '  (' + TH_D[dow(k)].padEnd(2, ' ') + ')  ' + (DB.rounds[k] ? DB.rounds[k] : '—') + (k === TODAY ? '   ← วันนี้' : '')).join('\n');
+  }
+  function renderStage() { q('#stageHost').innerHTML = stageHTML(curA()); }
+  function emit() {
+    q('#todayOn').checked = has(TODAY);
+    W.forEach(w => w.render()); renderStore(); renderD(); renderStage();
+  }
+
+  /* ───────── ประกอบหน้า ───────── */
+  qa('[data-a]').forEach(el => { el.innerHTML = panelsHTML(el.getAttribute('data-a')); });
+  qa('[data-z]').forEach(el => { el.innerHTML = zoomHTML(el.getAttribute('data-z')); });
+  seedDB(true);
+
+  mkWidget(q('[data-w=B1]'), { view: B1 });
+  mkWidget(q('[data-w=B2]'), { view: B2 });
+  mkWidget(q('[data-w=B3]'), { view: B3 });
+  mkWidget(q('[data-w=B4]'), { view: B4 });
+  mkWidget(q('[data-w=B5]'), { view: B5, init: { open: true }, act: (a, t, st) => { if (a === 'tg') { st.open = !st.open; } return true; } });
+  mkWidget(q('[data-w=C1]'), { view: C1, act: editAct, input: editInput });
+  mkWidget(q('[data-w=C2]'), { view: C2, act: editAct, input: editInput, after: placePop });
+  mkWidget(q('[data-w=C3]'), { view: C3, act: c3act, input: editInput, init: { sel: null, undo: null } });
+  mkWidget(q('[data-w=C4]'), { view: C4, act: c4act, input: editInput, init: { sel: null, form: { date: '', note: '' }, edit: null, del: null } });
+  renderD(); renderStore(); renderStage();
+
+  /* ───────── แถบควบคุมบนสุด ───────── */
+  qa('.seg').forEach(seg => {
+    seg.addEventListener('click', e => {
+      const b = e.target.closest('button[data-v]'); if (!b) return;
+      qa('button', seg).forEach(x => x.classList.toggle('on', x === b));
+      const v = b.getAttribute('data-v');
+      if (seg.getAttribute('data-seg') === 'role') { ROLE = v; emit(); }
+      else { document.body.setAttribute('data-dev', v); setTimeout(() => W.forEach(w => w.render()), 0); }
+    });
+  });
+  q('#todayOn').addEventListener('change', e => {
+    if (e.target.checked) { DB.rounds[TODAY] = DB.rounds[TODAY] != null ? DB.rounds[TODAY] : TODAY_NOTE; } else { delete DB.rounds[TODAY]; }
+    emit();
+  });
+  q('#resetBtn').addEventListener('click', () => {
+    seedDB(true);
+    W.forEach(w => { const s = w.st; s.y = TP.y; s.m = TP.m; s.mode = 'view'; s.draft = null; s.err = ''; if (s.undo) s.undo = null; if (s.edit) s.edit = null; if (s.del) s.del = null; });
+    emit();
+  });
+
+  /* ───────── เลือกแบบ + แถบล่าง + hash ───────── */
+  function syncPicks() {
+    qa('.card[data-id]').forEach(c => {
+      const id = c.getAttribute('data-id'), on = PICKS[id.charAt(0)] === id;
+      c.classList.toggle('picked', on);
+      q('.pickbtn', c).textContent = on ? '✓ เลือกแล้ว' : 'เลือกแบบนี้';
+    });
+    ['A', 'B', 'C', 'D'].forEach(s => { const b = q('#pbar [data-s=' + s + ']'); b.textContent = PICKS[s] || (s + ' –'); b.classList.toggle('set', !!PICKS[s]); });
+    const txt = ['A', 'B', 'C', 'D'].filter(s => PICKS[s]).map(s => PICKS[s]).join('-');
+    try { history.replaceState(null, '', txt ? '#' + txt : location.pathname + location.search); } catch (e) { /* ไม่เป็นไร */ }
+    emit();
+  }
+  const pickText = () => ['A', 'B', 'C', 'D'].filter(s => PICKS[s]).map(s => PICKS[s]).join(' · ');
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.pickbtn'); if (!b) return;
+    const id = b.closest('.card').getAttribute('data-id'), s = id.charAt(0);
+    PICKS[s] = PICKS[s] === id ? null : id; syncPicks();
+  });
+  q('#clearPick').addEventListener('click', () => { PICKS.A = PICKS.B = PICKS.C = PICKS.D = null; syncPicks(); });
+  q('#copyPick').addEventListener('click', () => {
+    const txt = pickText() || '(ยังไม่ได้เลือก)', btn = q('#copyPick');
+    const done = ok => { btn.textContent = ok ? 'คัดลอกแล้ว ✓' : 'คัดลอกเองได้: ' + txt; setTimeout(() => { btn.textContent = 'คัดลอก'; }, 2200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); else done(false);
+  });
+  (location.hash.match(/[ABCD]\d/g) || []).forEach(id => { if (q('.card[data-id=' + id + ']')) PICKS[id.charAt(0)] = id; });
+  syncPicks();
+})();
+</script>
+</body>
+</html>

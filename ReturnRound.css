@@ -1,0 +1,414 @@
+/* ตารางรอบรถ (รอบรถกลับ) — หน้าต่างปฏิทิน + ป๊อปอัปแจ้งเตือนเมื่อวันนี้มีรอบ
+   ดีไซน์ที่ผู้ใช้เลือก 2026-12-08 จาก public/return-round-designs.html: B1 ปฏิทินคลาสสิก + C2 ป๊อปโอเวอร์ที่ช่องวัน
+   ทุกคลาสขึ้นต้น rr- เพื่อไม่ชนกับ App.css (ไม่มี style ที่ขึ้นกับหน้าอื่น) · ตัวหน้าต่างเป็น <dialog>.showModal() ซึ่งอยู่ใน top layer
+   จึงไม่ต้องตั้ง z-index และไม่รับ style ของ Hero ที่ครอบอยู่ · ค่าความกว้างหน้าต่างปฏิทินคุมที่ .rr-dialog (container สำหรับ @container ด้านล่าง) */
+
+.rr-dialog,
+.rr-notice {
+  box-sizing: border-box;
+  /* ⚠️ margin: auto ห้ามเอาออก: App.css มี `* { margin: 0 }` ซึ่งชนะ `dialog { margin: auto }` ของเบราว์เซอร์ (stylesheet ของผู้เขียนชนะเสมอ)
+     ไม่ใส่ = หน้าต่างเกาะมุมซ้ายบนของจอแทนที่จะอยู่กลางจอ (เจอจริงตอนทดสอบ) — .ep-missing-unit-dialog ของ Edit Price ก็ทำแบบเดียวกัน */
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #1e2a3a;
+  box-shadow: 0 18px 50px rgba(15, 40, 80, 0.35);
+  font-family: 'Noto Sans Thai', 'Sarabun', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  overflow: auto;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+.rr-dialog *,
+.rr-notice * { box-sizing: border-box; }
+.rr-dialog button,
+.rr-dialog input,
+.rr-dialog textarea,
+.rr-notice button,
+.rr-notice input { font-family: inherit; }
+.rr-dialog::backdrop,
+.rr-notice::backdrop { background: rgba(15, 37, 64, 0.55); }
+
+/* ⚠️ ห้ามตั้ง display บน .rr-dialog/.rr-notice ตรง ๆ — จะทับ `dialog:not([open]) { display: none }` ของเบราว์เซอร์ แล้วหน้าต่างโผล่ทั้งที่ยังไม่เปิด */
+.rr-dialog {
+  width: min(640px, calc(100vw - 16px));
+  /* container ให้ @container ภายในปรับตามความกว้างหน้าต่างจริง (มือถือ ≈ 374px) ไม่ใช่ความกว้างจอ */
+  container-type: inline-size;
+}
+.rr-notice { width: min(420px, calc(100vw - 24px)); }
+
+/* ─── หัวหน้าต่าง (ติดบนสุดเมื่อเลื่อน เพื่อให้ ✕ อยู่ในสายตาเสมอ บนมือถือ) ─── */
+.rr-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px 11px 16px;
+  border-bottom: 1px solid #e3edf7;
+  background: #fff;
+}
+.rr-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #2d6cad;
+}
+.rr-title svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rr-x {
+  flex: none;
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #b8d3ee;
+  background: #eaf3fc;
+  color: #2d6cad;
+  box-shadow: 0 2px 0 #b8d3ee;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.rr-x:active { transform: translateY(1px); box-shadow: 0 1px 0 #b8d3ee; }
+.rr-x:focus-visible,
+.rr-ib:focus-visible,
+.rr-tb:focus-visible,
+.rr-pb:focus-visible,
+.rr-x2:focus-visible,
+.rr-cell:focus-visible,
+.rr-fl textarea:focus-visible,
+.rr-fl input:focus-visible,
+.rr-notice-check input:focus-visible { outline: 3px solid #2d6cad; outline-offset: 2px; }
+
+.rr-body { padding: 14px 16px 16px; }
+.rr-ro {
+  margin-bottom: 10px;
+  padding: 7px 12px;
+  border: 1px solid #efd48a;
+  border-radius: 10px;
+  background: #fff8e1;
+  color: #7a5200;
+  font-size: 12.5px;
+}
+
+/* ─── แถบเดือน ─── */
+.rr-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.rr-sp { flex: 1; }
+.rr-month { min-width: 150px; margin: 0; text-align: center; font-size: 1.05rem; font-weight: 700; color: #1e3a6e; }
+.rr-ib,
+.rr-tb {
+  border: 1px solid #b8d3ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #2d6cad;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rr-ib { flex: none; width: 32px; height: 32px; font-size: 18px; line-height: 1; }
+.rr-tb { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.rr-ib:hover,
+.rr-tb:hover { background: #eaf3fc; }
+.rr-ib:disabled,
+.rr-tb:disabled,
+.rr-pb:disabled { opacity: 0.5; cursor: not-allowed; }
+.rr-ib:disabled:hover,
+.rr-tb:disabled:hover { background: #fff; }
+.rr-tb.is-danger { color: #b3261e; border-color: #f0c0ba; }
+.rr-tb.is-danger:hover { background: #fdecea; }
+.rr-rfi { display: inline-block; }
+.rr-body.is-loading .rr-rfi { animation: rr-spin 0.6s linear infinite; }
+@keyframes rr-spin { to { transform: rotate(360deg); } }
+/* หน้าต่างแคบ (มือถือ): ซ่อนคำว่า "รีเฟรช" เหลือไอคอน ↻ ให้แถบเดือนอยู่บรรทัดเดียว */
+@container (max-width: 460px) {
+  .rr-rft { display: none; }
+  .rr-month { min-width: 0; font-size: 1rem; }
+  .rr-nav .rr-tb { padding: 0 9px; }
+}
+
+/* ─── ปฏิทิน (B1: ช่องเต็ม + ป้าย "รอบรถกลับ" ในช่อง) ─── */
+.rr-cal-wrap { position: relative; }
+.rr-dow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6676;
+}
+.rr-dow .rr-sun { color: #b4463c; }
+/* minmax(0,1fr): กันคอลัมน์ขยายตามเนื้อหา (ป้าย nowrap ไม่ดันตารางล้นกรอบบนจอแคบ) */
+.rr-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  transition: opacity 0.15s;
+}
+.rr-body.is-loading .rr-grid { opacity: 0.4; }
+
+.rr-cell {
+  min-width: 0;
+  min-height: 56px;
+  aspect-ratio: 1.18 / 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 7px;
+  border: 1px solid #e3edf7;
+  border-radius: 10px;
+  background: #fff;
+  color: #2d3a4c;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rr-cell:hover { background: #f5f9fd; }
+.rr-n {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 600 13px 'Outfit', 'Noto Sans Thai', sans-serif;
+}
+.rr-cell.is-today .rr-n { background: #2d6cad; color: #fff; }
+.rr-cell.is-past:not(.is-on) { color: #7b8696; }
+.rr-cell.is-on { background: #eaf3fc; border-color: #b8d3ee; }
+/* วันที่เลือกใช้ box-shadow ในช่อง (ไม่ใช้ outline) เพื่อไม่ชนกับวงโฟกัสคีย์บอร์ดที่ใช้ outline */
+.rr-cell.is-selected { box-shadow: inset 0 0 0 2.5px #1e3a6e; }
+.rr-empty { min-width: 0; }
+
+/* ป้ายสีเข้มพอให้ตัวหนังสือขาว 11px อ่านชัด (ปลายอ่อนของ gradient เดิม #4891db ได้เพียง 3.3:1) */
+.rr-pill {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #245a91, #2d6cad);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rr-pill-short { display: none; }
+@container (max-width: 520px) {
+  .rr-pill-full { display: none; }
+  .rr-pill-short { display: inline; }
+  .rr-pill { padding: 1px 4px; font-size: 10px; }
+  .rr-cell { min-height: 46px; aspect-ratio: 1 / 1.05; padding: 4px; }
+  .rr-grid { gap: 3px; }
+}
+
+.rr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 11.5px; color: #5b6676; }
+.rr-sw { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 4px; vertical-align: -2px; }
+.rr-sw.is-on { background: #4891db; }
+.rr-sw.is-today { background: #2d6cad; border-radius: 50%; }
+
+/* ─── รายละเอียดวัน (รหัสที่ดูอย่างเดียว) + คำใบ้ (คลังสินค้า) ─── */
+.rr-det { margin-top: 12px; padding: 10px 14px; border: 1px solid #cfe0f2; border-radius: 12px; background: #f8fbfe; }
+.rr-det.is-on { border-color: #a9d0f5; background: #eaf3fc; }
+.rr-det.is-empty,
+.rr-hint { color: #5b6676; font-size: 13px; text-align: center; }
+.rr-hint { margin-top: 12px; padding: 8px 12px; border: 1px dashed #b8d3ee; border-radius: 12px; background: #f8fbfe; }
+.rr-det-d { font-weight: 600; color: #1e3a6e; }
+.rr-det-s { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-weight: 600; color: #5b6676; }
+.rr-det-s.is-on { color: #2d6cad; }
+.rr-dot { width: 9px; height: 9px; border-radius: 50%; background: #c4cfdb; }
+.rr-det-s.is-on .rr-dot { background: #4891db; }
+.rr-det-n { margin-top: 3px; color: #2d2a26; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rr-mut { color: #6f7a88; font-weight: 400; }
+.rr-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #2d6cad;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* ─── ป๊อปโอเวอร์ที่ช่องวัน (C2 · เฉพาะคลังสินค้า) — ตำแหน่ง left/top/--rr-ax คำนวณใน ReturnRoundDialog.tsx ─── */
+.rr-pop {
+  position: absolute;
+  z-index: 1; /* ต่ำกว่า .rr-head (2) — เลื่อนแล้วหัวหน้าต่างทับป๊อปโอเวอร์ ไม่ใช่กลับกัน */
+  left: 0;
+  top: 0;
+  width: 292px;
+  max-width: 100%;
+  border: 1px solid #a9d0f5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(30, 58, 110, 0.3);
+  outline: none; /* รับโฟกัสแบบโปรแกรมเมื่อเปิด (tabIndex -1) ไม่ใช่ตัวควบคุม จึงไม่ต้องมีวงโฟกัส */
+}
+.rr-pop::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: var(--rr-ax, 50%);
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid #a9d0f5;
+  border-left: 1px solid #a9d0f5;
+  background: #fff;
+  transform: translateX(-50%) rotate(45deg);
+}
+.rr-pop.is-up::before { top: auto; bottom: -6px; transform: translateX(-50%) rotate(225deg); }
+.rr-ed { padding: 10px 12px; }
+.rr-ed-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; color: #1e3a6e; }
+.rr-chip { padding: 1px 9px; border-radius: 999px; background: #e8edf3; color: #5b6676; font-size: 11px; font-weight: 600; }
+.rr-chip.is-on { background: #2d6cad; color: #fff; }
+/* ✕ ปิดแผงแก้ไข: พื้นที่แตะ 32×32 เท่าปุ่มอื่นในแผง (เดิม padding 2px 6px สูงแค่ ~20px — นิ้วบนมือถือแตะยาก · ตรวจเจอจากเทสเบราว์เซอร์ที่ 390/360px) */
+.rr-x2 { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #5b6676; cursor: pointer; font-size: 15px; line-height: 1; }
+.rr-x2:hover { background: #eaf3fc; color: #1e3a6e; }
+.rr-fl { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: #44546a; }
+.rr-fl small { font-weight: 400; color: #5b6676; }
+.rr-fl textarea,
+.rr-fl input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid #b8d3ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e2a3a;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.rr-fl textarea { resize: vertical; }
+.rr-cnt { margin-top: 2px; text-align: right; font-size: 11px; color: #5b6676; }
+.rr-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rr-pb {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #245a91, #2d6cad);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rr-pb.is-danger { background: #b3261e; }
+.rr-err {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid #f4c7c3;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #b3261e;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.rr-cf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #f4c7c3;
+  border-radius: 10px;
+  background: #fff6f5;
+  font-size: 13px;
+}
+.rr-cf span { color: #7a5a56; font-size: 12px; }
+
+/* ─── โหลดไม่สำเร็จ / ยังไม่ได้ติดตั้งตาราง ─── */
+.rr-panel {
+  margin-top: 4px;
+  padding: 16px 14px;
+  border: 1px solid #f4c7c3;
+  border-radius: 12px;
+  background: #fff6f5;
+  text-align: center;
+  color: #7a2b25;
+  overflow-wrap: anywhere;
+}
+.rr-panel .rr-row { justify-content: center; }
+
+/* ─── แจ้งผลสั้น ๆ (ติดล่างของพื้นที่เลื่อน — กล่องสูง 0 จึงไม่ดันความสูงหน้าต่าง) ─── */
+.rr-toast-wrap { position: sticky; bottom: 0; height: 0; pointer-events: none; }
+.rr-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  max-width: 92%;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #1e3a6e;
+  color: #fff;
+  font-size: 12.5px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  transform: translateX(-50%);
+  animation: rr-tin 0.18s ease;
+}
+@keyframes rr-tin { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ─── ป๊อปอัปแจ้งเตือน "วันนี้มีรอบรถกลับ" ─── */
+/* ✕ มุมขวาบน: <dialog> แบบ modal เป็น position: fixed อยู่แล้ว จึงเป็นกรอบอ้างอิงของ absolute ข้างใน (ไม่ต้องตั้ง relative เอง) */
+.rr-notice .rr-x { position: absolute; top: 10px; right: 10px; margin: 0; }
+.rr-notice-body { padding: 18px 18px 16px; text-align: center; }
+.rr-notice-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf3fc;
+  color: #2d6cad;
+}
+.rr-notice-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.rr-notice-big { margin: 0; font-size: 1.25rem; font-weight: 700; color: #1e3a6e; }
+.rr-notice-date { margin-top: 2px; color: #44546a; }
+.rr-notice-what { margin-top: 8px; font-size: 13px; color: #5b6676; }
+.rr-notice-note {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid #cfe0f2;
+  border-radius: 10px;
+  background: #f3f8fd;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rr-notice-note b { color: #1e3a6e; }
+.rr-notice-check { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; text-align: left; font-weight: 600; cursor: pointer; }
+.rr-notice-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: #2d6cad; cursor: pointer; }
+.rr-notice-hint { margin: 3px 0 0 26px; text-align: left; font-size: 12px; color: #5b6676; }
+.rr-notice-hint.is-warn { color: #8a4b00; }
+.rr-notice-actions { display: flex; justify-content: center; margin-top: 14px; }
+.rr-notice-actions .rr-pb { min-width: 120px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-toast { animation: none; }
+  .rr-body.is-loading .rr-rfi { animation: none; }
+  .rr-grid { transition: none; }
+}
+/* พิมพ์: ไม่เอาหน้าต่างเหล่านี้ไปปนกระดาษ (ป้ายราคาใช้ @media print ของ App.css — ห้ามแตะ) */
+@media print {
+  .rr-dialog,
+  .rr-notice { display: none !important; }
+}

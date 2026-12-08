@@ -31,6 +31,7 @@ import { describePriceSyncProblem } from './priceSyncHealth';
 import { loadPriceChangePrintProducts } from './priceChangePrint';
 import { loadAuthProfile, saveAuthProfile, clearAuthProfile, BRANCH_PROFILE_CODES, STORE_BRANCH_CODES, type Profile } from './auth';
 import { PageVisibilityContext, PageNotificationContext, PurchasingNavigationContext, PageNavRow, PAGE_NAV, DEFAULT_VISIBILITY, type PageId, type PageVisibility, type NavHandlers } from './pageAccess';
+import ReturnRoundHost from './ReturnRoundHost';
 import { SystemAdminPage } from './SystemAdminPage';
 import {
   clearSessionMarker,
@@ -1893,6 +1894,8 @@ ${sheetsHtml}
     <PageVisibilityContext.Provider value={effectiveVisibility}>
     <PageNotificationContext.Provider value={{ salesupport: saleSupportUnreadCount, outbound: outboundPendingCount, pricetag: priceChangeUnreadCount, pendingdocs: pendingDocsCount, promotion: promotion.unread }}>
     <PurchasingNavigationContext.Provider value={authProfile.id === 'PURCHASING' ? () => setCurrentPage('editprice') : null}>
+    {/* ตารางรอบรถ (ปุ่มวงกลมที่ 3 บน Hero + ป๊อปอัปแจ้งเตือนวันที่มีรอบรถกลับ) — ครอบครั้งเดียว ทุกหน้า ทุกรหัสเห็น · เพิ่ม/แก้/ลบได้เฉพาะคลังสินค้า (docs/return-round.md) */}
+    <ReturnRoundHost profileId={authProfile.id} canEdit={authProfile.id === 'WAREHOUSE'}>
     <div className="app-container">
       {/* แถบผู้ใช้ปัจจุบัน + ออกจากระบบ (แสดงทุกหน้า) */}
       <div className="app-userbar">
@@ -2914,6 +2917,7 @@ ${sheetsHtml}
         </div>
       )}
     </div>
+    </ReturnRoundHost>
     </PurchasingNavigationContext.Provider>
     </PageNotificationContext.Provider>
     </PageVisibilityContext.Provider>

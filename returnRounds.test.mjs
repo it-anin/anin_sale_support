@@ -1,0 +1,190 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { transformWithEsbuild } from 'vite';
+
+// returnRounds.ts ไม่ import อะไร → แปลงด้วย esbuild แล้วโหลดผ่าน data: URL ได้ตรง ๆ (แบบเดียวกับ promotionRows)
+const tsPath = fileURLToPath(new URL('./returnRounds.ts', import.meta.url));
+const { code } = await transformWithEsbuild(readFileSync(tsPath, 'utf8'), tsPath, { loader: 'ts' });
+const R = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+test('"วันนี้" = เวลาไทย (UTC+7) ไม่ขึ้นกับ timezone ของเครื่องที่เปิดเว็บ', () => {
+  const cases = [
+    ['2026-12-07T16:59:59Z', '2026-12-07'], // 23:59:59 ที่ไทย ยังเป็นวันที่ 7
+    ['2026-12-07T17:00:00Z', '2026-12-08'], // 00:00:00 ที่ไทย ข้ามวัน
+    ['2026-12-31T17:00:00Z', '2027-01-01'], // ข้ามปี
+    ['2028-02-28T17:00:00Z', '2028-02-29'], // ปีอธิกสุรทิน
+  ];
+  const original = process.env.TZ;
+  try {
+    for (const tz of ['UTC', 'America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati']) {
+      process.env.TZ = tz;
+      for (const [iso, expected] of cases) assert.equal(R.bangkokToday(new Date(iso)), expected, `${iso} @ TZ=${tz}`);
+    }
+  } finally {
+    if (original === undefined) delete process.env.TZ; else process.env.TZ = original;
+  }
+  assert.match(R.bangkokToday(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('isDateKey: รับเฉพาะวันที่ที่มีอยู่จริงและเขียนครบ YYYY-MM-DD', () => {
+  for (const ok of ['2026-12-08', '2028-02-29', '2000-01-01', '2100-12-31']) assert.equal(R.isDateKey(ok), true, ok);
+  for (const bad of ['2026-02-29', '2026-02-30', '2026-13-01', '2026-00-10', '2026-12-00', '2026-1-1', '20261208', '2026-12-08T00:00:00', '', null, undefined, 20261208])
+    assert.equal(R.isDateKey(bad), false, String(bad));
+});
+
+test('daysInMonth/weekday/addDays: ปีอธิกสุรทิน ข้ามเดือน/ข้ามปี และปีต่ำกว่า 100 ไม่ถูกตีเป็น 19xx', () => {
+  assert.deepEqual([R.daysInMonth(2026, 1), R.daysInMonth(2028, 1), R.daysInMonth(2026, 11), R.daysInMonth(2026, 3)], [28, 29, 31, 30]);
+  assert.equal(R.daysInMonth(0, 1), 29, 'ปี 0 (ปฏิทินเกรกอเรียนย้อนหลัง) เป็นปีอธิกสุรทิน — ถ้าใช้ Date.UTC(0, …) จะกลายเป็นปี 1900 (28 วัน)');
+  assert.equal(R.daysInMonth(100, 1), 28);
+  assert.equal(R.weekday('2026-12-08'), 2); // อังคาร
+  assert.equal(R.weekday('2026-12-06'), 0); // อาทิตย์
+  assert.equal(R.weekday('2000-01-01'), 6); // เสาร์
+  assert.equal(R.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(R.addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(R.addDays('2028-03-01', -1), '2028-02-29');
+  assert.equal(R.addDays('2026-12-08', 0), '2026-12-08');
+  assert.equal(R.dateKey(26, 11, 5), '0026-12-05');
+});
+
+test('monthShift / monthRange: ข้ามปีทั้งสองทิศ และช่วงเป็น [วันแรกของเดือน, วันแรกของเดือนถัดไป)', () => {
+  assert.deepEqual(R.monthShift(2026, 11, 1), { year: 2027, month: 0 });
+  assert.deepEqual(R.monthShift(2026, 0, -1), { year: 2025, month: 11 });
+  assert.deepEqual(R.monthShift(2026, 5, -18), { year: 2024, month: 11 });
+  assert.deepEqual(R.monthShift(2026, 5, 0), { year: 2026, month: 5 });
+  assert.deepEqual(R.monthRange(2026, 11), { from: '2026-12-01', to: '2027-01-01' });
+  assert.deepEqual(R.monthRange(2026, 0), { from: '2026-01-01', to: '2026-02-01' });
+});
+
+test('buildMonthCells: เริ่มวันอาทิตย์ ช่องว่างหน้า/หลังเดือนเป็น null และความยาวหารด้วย 7 ลงตัว', () => {
+  const dec = R.buildMonthCells(2026, 11); // 1 ธ.ค. 2026 = วันอังคาร
+  assert.equal(dec.length, 35);
+  assert.deepEqual(dec.slice(0, 3), [null, null, '2026-12-01']);
+  assert.equal(dec[32], '2026-12-31');
+  assert.deepEqual(dec.slice(33), [null, null]);
+  assert.equal(dec.filter(Boolean).length, 31);
+
+  const feb = R.buildMonthCells(2026, 1); // 1 ก.พ. 2026 = วันอาทิตย์ 28 วัน พอดี 4 แถว ไม่มีช่องว่างเลย
+  assert.equal(feb.length, 28);
+  assert.ok(feb.every(Boolean));
+
+  const aug = R.buildMonthCells(2026, 7); // 1 ส.ค. 2026 = วันเสาร์ 31 วัน → 6 แถว
+  assert.equal(aug.length, 42);
+  assert.deepEqual(aug.slice(0, 7), [null, null, null, null, null, null, '2026-08-01']);
+
+  for (const [y, m] of [[2026, 0], [2026, 5], [2027, 1], [2028, 1]]) assert.equal(R.buildMonthCells(y, m).length % 7, 0);
+});
+
+test('รูปแบบวันที่ไทย: ปี ค.ศ. ชื่อเดือน/วันภาษาไทย', () => {
+  assert.equal(R.formatLongDate('2026-12-08'), 'วันอังคารที่ 8 ธันวาคม 2026');
+  assert.equal(R.formatShortDate('2026-12-08'), 'อ 8 ธ.ค.');
+  assert.equal(R.formatShortDate('2026-12-06'), 'อา 6 ธ.ค.');
+  assert.equal(R.monthTitle(2026, 11), 'ธันวาคม 2026');
+  assert.equal(R.THAI_MONTHS.length, 12);
+  assert.equal(R.THAI_MONTHS_SHORT.length, 12);
+  assert.equal(R.THAI_WEEKDAYS_SHORT.length, 7);
+  assert.equal(R.THAI_WEEKDAYS_SHORT[0], 'อา', 'สัปดาห์เริ่มวันอาทิตย์');
+});
+
+test('indexRounds: ข้ามแถวที่วันที่ไม่จริง · หมายเหตุที่ไม่ใช่ข้อความ = ว่าง · ไม่เจอกุญแจของ Object.prototype', () => {
+  const rounds = R.indexRounds([
+    { round_date: '2026-12-10', note: 'ของคืนจาก KKL' },
+    { round_date: '2026-12-11', note: null },
+    { round_date: '2026-12-12' },
+    { round_date: '2026-02-30', note: 'ไม่มีวันนี้จริง' },
+    { round_date: '__proto__', note: 'x' },
+    { round_date: 20261213, note: 'x' },
+  ]);
+  assert.deepEqual({ ...rounds }, { '2026-12-10': 'ของคืนจาก KKL', '2026-12-11': '', '2026-12-12': '' });
+  assert.deepEqual({ ...R.indexRounds(null) }, {});
+  assert.equal(R.hasRound(rounds, '2026-12-10'), true);
+  assert.equal(R.hasRound(rounds, '2026-12-11'), true, 'หมายเหตุว่างก็ยังเป็น "มีรอบ"');
+  assert.equal(R.hasRound(rounds, 'constructor'), false);
+  assert.equal(R.hasRound({}, 'toString'), false);
+});
+
+test('หมายเหตุ: ตัดช่องว่างหัวท้าย · 200 ตัวอักษรได้ 201 ไม่ได้ (ตรงกับ CHECK ใน SQL)', () => {
+  assert.equal(R.NOTE_MAX, 200);
+  assert.ok(readFileSync(new URL('./return-round-setup.sql', import.meta.url), 'utf8').includes('char_length(note) <= 200'), 'NOTE_MAX ต้องตรงกับ CHECK ใน return-round-setup.sql');
+  assert.equal(R.cleanNote('  ฝากของ SSS \n'), 'ฝากของ SSS');
+  assert.equal(R.validateNote('ก'.repeat(200)), null);
+  assert.match(R.validateNote('ก'.repeat(201)), /เกิน 200 ตัวอักษร.*201/);
+  assert.equal(R.validateNote(''), null);
+});
+
+test('checkDateInput: วันว่าง/ไม่จริง/ปีพิมพ์ไม่ครบ ไม่ผ่าน · ย้อนหลัง-ล่วงหน้าในช่วงปีปกติผ่านหมด (ไม่จำกัดวัน)', () => {
+  assert.equal(R.checkDateInput(''), 'เลือกวันที่ก่อน');
+  assert.equal(R.checkDateInput(undefined), 'เลือกวันที่ก่อน');
+  assert.equal(R.checkDateInput('2026-02-30'), 'วันที่ไม่ถูกต้อง');
+  assert.match(R.checkDateInput('0026-12-10'), /ปีต้องอยู่ระหว่าง 2000–2100/);
+  assert.match(R.checkDateInput('2101-01-01'), /2000–2100/);
+  assert.match(R.checkDateInput('1999-12-31'), /2000–2100/);
+  for (const ok of ['2000-01-01', '2020-06-15', '2026-12-08', '2035-01-01', '2100-12-31']) assert.equal(R.checkDateInput(ok), null, ok);
+});
+
+test('validateAdd / validateMove: 1 วัน 1 รอบ — ตรวจกับเดือนที่โหลดอยู่ (ส่วนวันที่อยู่นอกเดือนนั้นให้ DB ตัดสิน)', () => {
+  const loaded = { '2026-12-10': 'A', '2026-12-12': '' };
+  assert.equal(R.validateAdd('2026-12-11', loaded), null);
+  assert.equal(R.validateAdd('2027-03-01', loaded), null, 'นอกเดือนที่โหลด → ผ่านฝั่งเว็บ แล้วให้คีย์หลักใน DB ตัดสิน');
+  assert.match(R.validateAdd('2026-12-10', loaded), /วันพฤหัสบดีที่ 10 ธันวาคม 2026 มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ/);
+  assert.equal(R.validateAdd('', loaded), 'เลือกวันที่ก่อน');
+
+  assert.equal(R.validateMove('2026-12-10', '2026-12-11', loaded), null);
+  assert.equal(R.validateMove('2026-12-10', '2027-03-01', loaded), null);
+  assert.equal(R.validateMove('2026-12-10', '2026-12-10', loaded), 'เป็นวันเดิมอยู่แล้ว');
+  assert.match(R.validateMove('2026-12-10', '2026-12-12', loaded), /มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ จึงย้ายไปวันนั้นไม่ได้/);
+  assert.equal(R.validateMove('2026-12-10', '', loaded), 'เลือกวันที่ก่อน');
+  assert.match(R.validateMove('2026-12-10', '0026-12-10', loaded), /ปีต้องอยู่ระหว่าง/);
+});
+
+test('noticeFromRows: เด้งเฉพาะเมื่อ "วันนี้" มีรอบ — รอบเมื่อวาน/พรุ่งนี้ไม่เด้ง · หมายเหตุถูกตัดช่องว่าง', () => {
+  assert.deepEqual({ ...R.noticeFromRows([{ round_date: '2026-12-08', note: '  ฝากของ SSS ด้วย ' }], '2026-12-08') }, { date: '2026-12-08', note: 'ฝากของ SSS ด้วย' });
+  assert.deepEqual({ ...R.noticeFromRows([{ round_date: '2026-12-08', note: null }], '2026-12-08') }, { date: '2026-12-08', note: '' });
+  assert.equal(R.noticeFromRows([{ round_date: '2026-12-07', note: 'เมื่อวาน' }, { round_date: '2026-12-09', note: 'พรุ่งนี้' }], '2026-12-08'), null);
+  assert.equal(R.noticeFromRows([], '2026-12-08'), null);
+  assert.equal(R.noticeFromRows(null, '2026-12-08'), null);
+});
+
+test('needsNoticeRefresh: เช็กใหม่เมื่อวันเปลี่ยน/ยังไม่เคยเช็ก · วันเดิมไม่เช็กซ้ำ (สลับแท็บไปมาไม่เด้งซ้ำ)', () => {
+  assert.equal(R.needsNoticeRefresh(null, '2026-12-08'), true);
+  assert.equal(R.needsNoticeRefresh('2026-12-07', '2026-12-08'), true);
+  assert.equal(R.needsNoticeRefresh('2026-12-08', '2026-12-08'), false);
+});
+
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: key => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => { data.set(key, String(value)); },
+    removeItem: key => { data.delete(key); },
+  };
+}
+
+test('ช่องติ๊ก "ไม่ต้องแจ้งอีกวันนี้": จำเฉพาะวันนี้ ต่อรหัส · เปลี่ยนวัน/สลับรหัสแล้วเด้งใหม่ · เอาติ๊กออกแล้วเด้งอีก', () => {
+  const storage = memoryStorage();
+  assert.equal(R.isNoticeOff(storage, 'WAREHOUSE', '2026-12-08'), false, 'ยังไม่เคยติ๊ก = เด้ง');
+  assert.equal(R.setNoticeOff(storage, 'WAREHOUSE', '2026-12-08', true), true);
+  assert.equal(R.isNoticeOff(storage, 'WAREHOUSE', '2026-12-08'), true);
+  assert.equal(R.isNoticeOff(storage, 'WAREHOUSE', '2026-12-09'), false, 'วันถัดไปต้องเด้งใหม่');
+  assert.equal(R.isNoticeOff(storage, 'SRC', '2026-12-08'), false, 'ติ๊กของคลังสินค้าไม่ทำให้ SRC เงียบไปด้วย');
+  assert.equal(R.setNoticeOff(storage, 'WAREHOUSE', '2026-12-08', false), true);
+  assert.equal(R.isNoticeOff(storage, 'WAREHOUSE', '2026-12-08'), false);
+  assert.equal(storage.data.size, 0, 'เอาติ๊กออกต้องลบกุญแจ ไม่ทิ้งขยะ');
+  // กุญแจเดียวต่อรหัส เขียนทับรายวัน — ไม่สะสมกุญแจเก่า
+  R.setNoticeOff(storage, 'SRC', '2026-12-08', true);
+  R.setNoticeOff(storage, 'SRC', '2026-12-09', true);
+  assert.deepEqual([...storage.data.entries()], [[R.noticeOffKey('SRC'), '2026-12-09']]);
+  assert.equal(R.noticeOffKey('SRC'), 'returnRoundNoticeOff:SRC');
+});
+
+test('storage ใช้ไม่ได้ (โหมดส่วนตัว/ปิดไว้/ไม่มี) ต้องไม่ทำให้แอปพัง: อ่าน = ยังไม่ปิด · เขียน = บอกว่าจำไม่ได้', () => {
+  const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('denied'); } };
+  assert.equal(R.isNoticeOff(broken, 'SRC', '2026-12-08'), false);
+  assert.equal(R.setNoticeOff(broken, 'SRC', '2026-12-08', true), false);
+  assert.equal(R.setNoticeOff(broken, 'SRC', '2026-12-08', false), false);
+  assert.equal(R.isNoticeOff(null, 'SRC', '2026-12-08'), false);
+  assert.equal(R.isNoticeOff(undefined, 'SRC', '2026-12-08'), false);
+  assert.equal(R.setNoticeOff(null, 'SRC', '2026-12-08', true), false);
+});

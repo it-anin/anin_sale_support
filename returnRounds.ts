@@ -1,0 +1,191 @@
+// ตรรกะบริสุทธิ์ของ "ตารางรอบรถ" (ปุ่มวงกลมที่ 3 บนราง Hero + ป๊อปอัปแจ้งเตือนรอบรถกลับ)
+// ไม่ import อะไรเลย → เทสโหลดผ่าน esbuild + data: URL ได้ตรง ๆ (แบบเดียวกับ promotionRows.ts)
+//
+// วันที่ทุกตัวเป็นข้อความ 'YYYY-MM-DD' ปี ค.ศ. ไม่ใช้ Date ท้องถิ่นของเครื่อง:
+//  - "วันนี้" = เวลาไทย (UTC+7 ไม่มีเวลาออมแสง) ไม่ใช่เวลาของเครื่องที่เปิดเว็บ — เครื่องตั้งเวลาผิดโซนก็ไม่เพี้ยน
+//  - เดือน/วันธรรมดาคำนวณด้วย Date.UTC ล้วน ๆ จึงไม่ถูกเลื่อนด้วย timezone ของเบราว์เซอร์
+
+export type DateKey = string;
+
+/** จำนวนตัวอักษรสูงสุดของหมายเหตุ — ต้องตรงกับ CHECK ใน return-round-setup.sql */
+export const NOTE_MAX = 200;
+/** ช่วงปีที่รับตอนพิมพ์วันที่เอง (ช่อง "ย้ายไปวันที่") — กันพิมพ์ปีไม่ครบ 4 หลักเช่น 0026 แล้วได้แถวขยะ ไม่ใช่การจำกัดวันย้อนหลัง/ล่วงหน้า */
+export const MIN_YEAR = 2000;
+export const MAX_YEAR = 2100;
+
+export const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'] as const;
+export const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'] as const;
+/** สัปดาห์เริ่มวันอาทิตย์ (index 0) */
+export const THAI_WEEKDAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
+export const THAI_WEEKDAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'] as const;
+
+const pad = (n: number) => (n < 10 ? '0' : '') + n;
+
+/** Date ที่ 00:00 UTC ของวันนั้น — ใช้ setUTCFullYear เพราะ Date.UTC(0–99, …) ถูกตีความเป็นปี 1900–1999 */
+function utcDate(year: number, month: number, day: number): Date {
+  const d = new Date(0);
+  d.setUTCFullYear(year, month, day);
+  return d;
+}
+
+/** month เป็นเลข 0–11 (เหมือน Date) */
+export function dateKey(year: number, month: number, day: number): DateKey {
+  return `${String(year).padStart(4, '0')}-${pad(month + 1)}-${pad(day)}`;
+}
+
+export function daysInMonth(year: number, month: number): number {
+  return utcDate(year, month + 1, 0).getUTCDate();
+}
+
+/** เป็นวันที่ที่มีอยู่จริงในปฏิทินและเขียนครบรูปแบบ YYYY-MM-DD (30 ก.พ. / 13 เดือน = ไม่ผ่าน) */
+export function isDateKey(value: unknown): value is DateKey {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month - 1);
+}
+
+export function parseDateKey(key: DateKey): { year: number; month: number; day: number } {
+  const [year, month, day] = key.split('-').map(Number);
+  return { year, month: month - 1, day };
+}
+
+/** วันนี้ตามเวลาไทย — รับเวลาปัจจุบันเป็นพารามิเตอร์เพื่อให้เทสกำหนดเองได้ */
+export function bangkokToday(now: Date = new Date()): DateKey {
+  const shifted = new Date(now.getTime() + 7 * 3600 * 1000);
+  return dateKey(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate());
+}
+
+/** 0 = อาทิตย์ … 6 = เสาร์ */
+export function weekday(key: DateKey): number {
+  const { year, month, day } = parseDateKey(key);
+  return utcDate(year, month, day).getUTCDay();
+}
+
+export function addDays(key: DateKey, days: number): DateKey {
+  const { year, month, day } = parseDateKey(key);
+  const d = utcDate(year, month, day);
+  d.setUTCDate(d.getUTCDate() + days);
+  return dateKey(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+export function monthShift(year: number, month: number, delta: number): { year: number; month: number } {
+  const total = year * 12 + month + delta;
+  return { year: Math.floor(total / 12), month: ((total % 12) + 12) % 12 };
+}
+
+/** ช่วงปิด-เปิด [from, to) สำหรับโหลดทั้งเดือน — to = วันแรกของเดือนถัดไป (ใช้ gte + lt ไม่ใช้ lte วันสิ้นเดือน) */
+export function monthRange(year: number, month: number): { from: DateKey; to: DateKey } {
+  const next = monthShift(year, month, 1);
+  return { from: dateKey(year, month, 1), to: dateKey(next.year, next.month, 1) };
+}
+
+/** ช่องของตารางเดือน เริ่มวันอาทิตย์ · null = ช่องว่างหน้า/หลังเดือน (ความยาวหารด้วย 7 ลงตัวเสมอ) */
+export function buildMonthCells(year: number, month: number): (DateKey | null)[] {
+  const cells: (DateKey | null)[] = Array(weekday(dateKey(year, month, 1))).fill(null);
+  for (let day = 1; day <= daysInMonth(year, month); day++) cells.push(dateKey(year, month, day));
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}
+
+export function monthTitle(year: number, month: number): string {
+  return `${THAI_MONTHS[month]} ${year}`;
+}
+
+/** เช่น "วันอังคารที่ 8 ธันวาคม 2026" */
+export function formatLongDate(key: DateKey): string {
+  const { year, month, day } = parseDateKey(key);
+  return `วัน${THAI_WEEKDAYS_FULL[weekday(key)]}ที่ ${day} ${THAI_MONTHS[month]} ${year}`;
+}
+
+/** เช่น "อ 8 ธ.ค." */
+export function formatShortDate(key: DateKey): string {
+  const { month, day } = parseDateKey(key);
+  return `${THAI_WEEKDAYS_SHORT[weekday(key)]} ${day} ${THAI_MONTHS_SHORT[month]}`;
+}
+
+/** แถวจาก Supabase → แผนที่ วันที่ → หมายเหตุ (ข้ามแถวที่วันที่ไม่ใช่ YYYY-MM-DD จริง · หมายเหตุที่ไม่ใช่ข้อความ = ว่าง) */
+export function indexRounds(rows: ReadonlyArray<{ round_date?: unknown; note?: unknown }> | null | undefined): Record<DateKey, string> {
+  const out: Record<DateKey, string> = {};
+  for (const row of rows ?? []) {
+    if (isDateKey(row.round_date)) out[row.round_date] = typeof row.note === 'string' ? row.note : '';
+  }
+  return out;
+}
+
+export const hasRound = (rounds: Readonly<Record<DateKey, string>>, key: DateKey): boolean =>
+  Object.prototype.hasOwnProperty.call(rounds, key);
+
+/** ตัดช่องว่างหัวท้ายก่อนบันทึก — ไม่ตัดความยาวทิ้งเงียบ ๆ (เกิน 200 ให้ validateNote แจ้งเอง) */
+export const cleanNote = (raw: string): string => raw.trim();
+
+export function validateNote(note: string): string | null {
+  return note.length > NOTE_MAX ? `หมายเหตุยาวเกิน ${NOTE_MAX} ตัวอักษร (ตอนนี้ ${note.length})` : null;
+}
+
+/** ตรวจวันที่ที่ผู้ใช้เลือก/พิมพ์เอง — null = ใช้ได้ */
+export function checkDateInput(value: unknown): string | null {
+  if (typeof value !== 'string' || value === '') return 'เลือกวันที่ก่อน';
+  if (!isDateKey(value)) return 'วันที่ไม่ถูกต้อง';
+  const { year } = parseDateKey(value);
+  if (year < MIN_YEAR || year > MAX_YEAR) return `ปีต้องอยู่ระหว่าง ${MIN_YEAR}–${MAX_YEAR} (ตรวจว่าพิมพ์ปีครบ 4 หลัก)`;
+  return null;
+}
+
+export const duplicateMessage = (key: DateKey): string =>
+  `${formatLongDate(key)} มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ`;
+
+/** เพิ่มรอบ: ตรวจกับ "เดือนที่โหลดอยู่" เป็นด่านแรกเพื่อบอกผู้ใช้ทันที — ตัวตัดสินจริงคือคีย์หลักใน DB (รอบที่คนอื่นเพิ่งเพิ่มก็ถูกจับด้วย 23505) */
+export function validateAdd(date: unknown, loaded: Readonly<Record<DateKey, string>>): string | null {
+  const bad = checkDateInput(date);
+  if (bad) return bad;
+  return hasRound(loaded, date as DateKey) ? duplicateMessage(date as DateKey) : null;
+}
+
+/** ย้ายรอบไปวันอื่น: วันปลายทางอยู่นอกเดือนที่โหลดอยู่ตรวจฝั่งเว็บไม่ได้ → ให้ DB ตัดสิน (23505) */
+export function validateMove(from: DateKey, to: unknown, loaded: Readonly<Record<DateKey, string>>): string | null {
+  const bad = checkDateInput(to);
+  if (bad) return bad;
+  if (to === from) return 'เป็นวันเดิมอยู่แล้ว';
+  return hasRound(loaded, to as DateKey) ? `${duplicateMessage(to as DateKey)} จึงย้ายไปวันนั้นไม่ได้` : null;
+}
+
+// ───────── ป๊อปอัปแจ้งเตือน "วันนี้มีรอบรถกลับ" ─────────
+
+export interface TodayNotice { date: DateKey; note: string }
+
+/** ผลการค้นวันนี้ → ข้อมูลที่ป๊อปอัปต้องใช้ (ไม่มีรอบวันนี้ = null = ไม่เด้ง) */
+export function noticeFromRows(rows: ReadonlyArray<{ round_date?: unknown; note?: unknown }> | null | undefined, today: DateKey): TodayNotice | null {
+  const rounds = indexRounds(rows);
+  return hasRound(rounds, today) ? { date: today, note: rounds[today].trim() } : null;
+}
+
+/** เปิดแท็บค้างข้ามคืนแล้วกลับมาในวันใหม่ → ต้องเช็กใหม่ · วันเดิม (สลับแท็บไปมา) ห้ามเช็ก/เด้งซ้ำ */
+export const needsNoticeRefresh = (lastEvaluated: DateKey | null, today: DateKey): boolean => lastEvaluated !== today;
+
+/** กุญแจ localStorage ของช่องติ๊ก "ไม่ต้องแจ้งเตือนอีกวันนี้" — 1 กุญแจต่อรหัสที่ล็อกอิน เก็บ "วันที่ที่ปิดไว้" (เขียนทับรายวัน ไม่มีกุญแจเก่าสะสม) */
+export const NOTICE_OFF_KEY_PREFIX = 'returnRoundNoticeOff:';
+export const noticeOffKey = (profileId: string): string => NOTICE_OFF_KEY_PREFIX + profileId;
+
+type ReadableStorage = Pick<Storage, 'getItem'>;
+type WritableStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** ปิดแจ้งเตือนของวันนี้ไว้แล้วหรือยัง — เก็บของวันอื่นไว้ = ไม่นับ · อ่านไม่ได้ (โหมดส่วนตัว/ปิด storage) = ยังไม่ปิด */
+export function isNoticeOff(storage: ReadableStorage | null | undefined, profileId: string, today: DateKey): boolean {
+  try {
+    return storage?.getItem(noticeOffKey(profileId)) === today;
+  } catch {
+    return false;
+  }
+}
+
+/** ติ๊ก = จำว่าปิดของวันนี้ · เอาติ๊กออก = ลบ · คืน false เมื่อเขียนไม่ได้ (ให้ UI บอกผู้ใช้ว่าจำไม่ได้) */
+export function setNoticeOff(storage: WritableStorage | null | undefined, profileId: string, today: DateKey, off: boolean): boolean {
+  try {
+    if (!storage) return false;
+    if (off) storage.setItem(noticeOffKey(profileId), today);
+    else storage.removeItem(noticeOffKey(profileId));
+    return true;
+  } catch {
+    return false;
+  }
+}
