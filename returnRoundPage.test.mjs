@@ -144,7 +144,12 @@ test('ป๊อปอัปแจ้งเตือน: มีช่องติ
   assert.match(notice, /className="rr-x"[^>]*aria-label="ปิดการแจ้งเตือน"/);
   assert.match(notice, /<button type="button" className="rr-pb" onClick=\{onClose\} data-autofocus>รับทราบ<\/button>/);
   assert.match(notice, /วันนี้มีรอบรถกลับ/);
-  assert.match(notice, /ขนส่งจะมาส่งของและรับของกลับในเที่ยวเดียวกัน/);
+  // ถ้อยคำหัวข้อ/คำอธิบายผู้ใช้แก้เองบน GitHub ได้ (เคยแก้ใน c448811 แล้วเทสที่ล็อกถ้อยคำเดิมแดงบน master) →
+  // ล็อกแค่ว่า "ยังบอกเรื่องรอบรถกลับวันนี้" + หัวข้อ/คำอธิบายผูกกับ dialog ให้โปรแกรมอ่านหน้าจอ ไม่ล็อกตัวอักษร
+  assert.match(notice, /aria-labelledby=\{titleId\}/);
+  assert.match(notice, /aria-describedby=\{descId\}/);
+  assert.match(notice, /<h2 [^>]*id=\{titleId\}>[^<]+<\/h2>/, 'หัวข้อป๊อปอัปต้องมีข้อความและผูก aria-labelledby');
+  assert.match(notice, /<div [^>]*id=\{descId\}>[^<]+<\/div>/, 'คำอธิบายป๊อปอัปต้องมีข้อความและผูก aria-describedby');
 });
 
 // ───────────────────────── 4) เขียนข้อมูลได้เฉพาะ canEdit ─────────────────────────
@@ -167,6 +172,14 @@ test('การเขียน (เพิ่ม/แก้/ย้าย/ลบ): 
   for (const handler of ['onAdd', 'onSave', 'onMove', 'onDelete']) {
     assert.equal((dialog.match(new RegExp(`\\b${handler}=\\{`, 'g')) ?? []).length, 1, `${handler} ถูกส่งให้แผงแก้ไขที่เดียว`);
   }
+});
+
+test('หน้าต่างปฏิทิน: ไม่มีแถบข้อความ "รหัสนี้ดูได้อย่างเดียว…" (ผู้ใช้สั่งเอาออก 2026-12-08) · รหัสอื่นเห็นรายละเอียดวันที่เลือกในแผง DayDetail แทน', () => {
+  const dialog = code['ReturnRoundDialog.tsx'];
+  assert.ok(!dialog.includes('รหัสนี้ดูได้อย่างเดียว'), 'ห้ามใส่ข้อความแถบนี้กลับโดยไม่ถามผู้ใช้');
+  assert.ok(!/\brr-ro\b/.test(dialog), 'ห้ามมี element แถบ .rr-ro กลับมา');
+  assert.ok(!/\.rr-ro\b/.test(stripCss(read('ReturnRound.css'))), 'ห้ามเหลือสไตล์ .rr-ro ค้างไว้');
+  assert.match(dialog, /\{!canEdit && !loadProblem && <DayDetail\b/, 'รหัสที่ดูอย่างเดียวยังต้องเห็นรายละเอียดวัน (แผงใต้ปฏิทิน)');
 });
 
 test('App.tsx: ReturnRoundHost ครอบหลังผ่านหน้าล็อกอินครั้งเดียว · canEdit = รหัส WAREHOUSE รหัสเดียว · import แบบ static', () => {

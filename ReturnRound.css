@@ -98,15 +98,6 @@
 .rr-notice-check input:focus-visible { outline: 3px solid #2d6cad; outline-offset: 2px; }
 
 .rr-body { padding: 14px 16px 16px; }
-.rr-ro {
-  margin-bottom: 10px;
-  padding: 7px 12px;
-  border: 1px solid #efd48a;
-  border-radius: 10px;
-  background: #fff8e1;
-  color: #7a5200;
-  font-size: 12.5px;
-}
 
 /* ─── แถบเดือน ─── */
 .rr-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
