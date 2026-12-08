@@ -1,4 +1,4 @@
-// ตรรกะบริสุทธิ์ของ "ตารางรอบรถ" (ปุ่มวงกลมที่ 3 บนราง Hero + ป๊อปอัปแจ้งเตือนรอบรถกลับ)
+// ตรรกะบริสุทธิ์ของ "ตารางจัดสินค้า + รอบรถกลับ" (ปุ่มวงกลมที่ 3 บนราง Hero + ป๊อปอัปแจ้งเตือนรอบรถกลับ)
 // ไม่ import อะไรเลย → เทสโหลดผ่าน esbuild + data: URL ได้ตรง ๆ (แบบเดียวกับ promotionRows.ts)
 //
 // วันที่ทุกตัวเป็นข้อความ 'YYYY-MM-DD' ปี ค.ศ. ไม่ใช้ Date ท้องถิ่นของเครื่อง:
@@ -6,6 +6,17 @@
 //  - เดือน/วันธรรมดาคำนวณด้วย Date.UTC ล้วน ๆ จึงไม่ถูกเลื่อนด้วย timezone ของเบราว์เซอร์
 
 export type DateKey = string;
+
+/**
+ * ชนิดของรอบในปฏิทิน (เพิ่ม 2026-12-08) — แต่ละชนิดเก็บคนละตาราง วันเดียวกันมีได้ทั้งสองชนิด (ชนิดละ 1 รอบ)
+ *  'picking' = รอบจัดสินค้า (ตาราง picking_rounds) · 'return' = รอบรถกลับ (ตาราง return_rounds)
+ * ⚠️ ป๊อปอัปแจ้งเตือนตอนเข้าเว็บเป็นของ 'return' เท่านั้น (ผู้ใช้ไม่ได้สั่งให้แจ้งเตือนรอบจัดสินค้า)
+ */
+export type RoundKind = 'return' | 'picking';
+/** ลำดับที่แสดงบนหน้าจอ = ลำดับในชื่อหน้าต่าง "ตารางจัดสินค้า + รอบรถกลับ" */
+export const ROUND_KINDS: readonly RoundKind[] = ['picking', 'return'];
+/** ชื่อที่ผู้ใช้เห็น — returnRoundData.ts มีสำเนาของตัวเองสำหรับข้อความ error (ไฟล์นั้น import ได้เฉพาะชนิด) เทสเทียบสองที่ให้ตรงกัน */
+export const ROUND_LABELS: Readonly<Record<RoundKind, string>> = { picking: 'รอบจัดสินค้า', return: 'รอบรถกลับ' };
 
 /** จำนวนตัวอักษรสูงสุดของหมายเหตุ — ต้องตรงกับ CHECK ใน return-round-setup.sql */
 export const NOTE_MAX = 200;
@@ -131,22 +142,26 @@ export function checkDateInput(value: unknown): string | null {
   return null;
 }
 
-export const duplicateMessage = (key: DateKey): string =>
-  `${formatLongDate(key)} มีรอบรถกลับอยู่แล้ว — 1 วันมีได้ 1 รอบ`;
+/** วันนั้นมีรอบชนิดเดียวกันอยู่แล้ว — ตรวจเฉพาะ "ชนิดเดียวกัน" (รอบจัดสินค้ากับรอบรถกลับอยู่วันเดียวกันได้ ไม่นับเป็นซ้ำ) */
+export const duplicateMessage = (key: DateKey, kind: RoundKind = 'return'): string =>
+  `${formatLongDate(key)} มี${ROUND_LABELS[kind]}อยู่แล้ว — 1 วันมีได้ 1 รอบ`;
 
-/** เพิ่มรอบ: ตรวจกับ "เดือนที่โหลดอยู่" เป็นด่านแรกเพื่อบอกผู้ใช้ทันที — ตัวตัดสินจริงคือคีย์หลักใน DB (รอบที่คนอื่นเพิ่งเพิ่มก็ถูกจับด้วย 23505) */
-export function validateAdd(date: unknown, loaded: Readonly<Record<DateKey, string>>): string | null {
+/**
+ * เพิ่มรอบ: ตรวจกับ "เดือนที่โหลดอยู่" เป็นด่านแรกเพื่อบอกผู้ใช้ทันที — ตัวตัดสินจริงคือคีย์หลักใน DB (รอบที่คนอื่นเพิ่งเพิ่มก็ถูกจับด้วย 23505)
+ * loaded ต้องเป็นแผนที่ของ "ชนิดเดียวกับ kind" (รอบจัดสินค้าส่งแผนที่รอบจัดสินค้า ไม่ใช่รอบรถกลับ)
+ */
+export function validateAdd(date: unknown, loaded: Readonly<Record<DateKey, string>>, kind: RoundKind = 'return'): string | null {
   const bad = checkDateInput(date);
   if (bad) return bad;
-  return hasRound(loaded, date as DateKey) ? duplicateMessage(date as DateKey) : null;
+  return hasRound(loaded, date as DateKey) ? duplicateMessage(date as DateKey, kind) : null;
 }
 
-/** ย้ายรอบไปวันอื่น: วันปลายทางอยู่นอกเดือนที่โหลดอยู่ตรวจฝั่งเว็บไม่ได้ → ให้ DB ตัดสิน (23505) */
-export function validateMove(from: DateKey, to: unknown, loaded: Readonly<Record<DateKey, string>>): string | null {
+/** ย้ายรอบไปวันอื่น: วันปลายทางอยู่นอกเดือนที่โหลดอยู่ตรวจฝั่งเว็บไม่ได้ → ให้ DB ตัดสิน (23505) · loaded เป็นแผนที่ชนิดเดียวกับ kind */
+export function validateMove(from: DateKey, to: unknown, loaded: Readonly<Record<DateKey, string>>, kind: RoundKind = 'return'): string | null {
   const bad = checkDateInput(to);
   if (bad) return bad;
   if (to === from) return 'เป็นวันเดิมอยู่แล้ว';
-  return hasRound(loaded, to as DateKey) ? `${duplicateMessage(to as DateKey)} จึงย้ายไปวันนั้นไม่ได้` : null;
+  return hasRound(loaded, to as DateKey) ? `${duplicateMessage(to as DateKey, kind)} จึงย้ายไปวันนั้นไม่ได้` : null;
 }
 
 // ───────── ป๊อปอัปแจ้งเตือน "วันนี้มีรอบรถกลับ" ─────────

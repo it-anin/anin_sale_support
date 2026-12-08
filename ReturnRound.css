@@ -1,4 +1,5 @@
-/* ตารางรอบรถ (รอบรถกลับ) — หน้าต่างปฏิทิน + ป๊อปอัปแจ้งเตือนเมื่อวันนี้มีรอบ
+/* ตารางจัดสินค้า + รอบรถกลับ — หน้าต่างปฏิทิน + ป๊อปอัปแจ้งเตือนเมื่อวันนี้มีรอบรถกลับ
+   (ชื่อเดิม "ตารางรอบรถ" · 2026-12-08 เพิ่ม "รอบจัดสินค้า": ป้ายแดงตัวหนังสือขาว อยู่วันเดียวกับรอบรถกลับได้ — คลาส .is-pick ทั้งหมด)
    ดีไซน์ที่ผู้ใช้เลือก 2026-12-08 จาก public/return-round-designs.html: B1 ปฏิทินคลาสสิก + C2 ป๊อปโอเวอร์ที่ช่องวัน
    ทุกคลาสขึ้นต้น rr- เพื่อไม่ชนกับ App.css (ไม่มี style ที่ขึ้นกับหน้าอื่น) · ตัวหน้าต่างเป็น <dialog>.showModal() ซึ่งอยู่ใน top layer
    จึงไม่ต้องตั้ง z-index และไม่รับ style ของ Hero ที่ครอบอยู่ · ค่าความกว้างหน้าต่างปฏิทินคุมที่ .rr-dialog (container สำหรับ @container ด้านล่าง) */
@@ -35,7 +36,9 @@
 
 /* ⚠️ ห้ามตั้ง display บน .rr-dialog/.rr-notice ตรง ๆ — จะทับ `dialog:not([open]) { display: none }` ของเบราว์เซอร์ แล้วหน้าต่างโผล่ทั้งที่ยังไม่เปิด */
 .rr-dialog {
-  width: min(640px, calc(100vw - 16px));
+  /* 720px (เดิม 640px): ป้าย "รอบจัดสินค้า" ยาวกว่า "รอบรถกลับ" — วัดกับฟอนต์ Noto Sans Thai จริง ตัวอักษร 11px หนา 600 กว้าง ~57px
+     + ขอบ/ช่องไฟในป้าย ~14px = ~71px แต่ช่องวันที่หน้าต่าง 640px เหลือที่ให้แค่ ~67px (ถูกตัดเป็น "รอบจัดสิ…") · ที่ 720px เหลือ ~79px */
+  width: min(720px, calc(100vw - 16px));
   /* container ให้ @container ภายในปรับตามความกว้างหน้าต่างจริง (มือถือ ≈ 374px) ไม่ใช่ความกว้างจอ */
   container-type: inline-size;
 }
@@ -93,6 +96,7 @@
 .rr-pb:focus-visible,
 .rr-x2:focus-visible,
 .rr-cell:focus-visible,
+.rr-chip:focus-visible,
 .rr-fl textarea:focus-visible,
 .rr-fl input:focus-visible,
 .rr-notice-check input:focus-visible { outline: 3px solid #2d6cad; outline-offset: 2px; }
@@ -133,7 +137,19 @@
   .rr-nav .rr-tb { padding: 0 9px; }
 }
 
-/* ─── ปฏิทิน (B1: ช่องเต็ม + ป้าย "รอบรถกลับ" ในช่อง) ─── */
+/* ─── แถบเตือน (คลังสินค้าเท่านั้น): ตารางรอบจัดสินค้ายังไม่ถูกติดตั้ง → รอบรถกลับยังใช้ได้ตามปกติ ─── */
+.rr-warn {
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid #ecd9a0;
+  border-radius: 8px;
+  background: #fff8e1;
+  color: #7a4a00;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* ─── ปฏิทิน (B1: ช่องเต็ม + ป้าย "รอบจัดสินค้า"/"รอบรถกลับ" ในช่อง) ─── */
 .rr-cal-wrap { position: relative; }
 .rr-dow {
   display: grid;
@@ -156,8 +172,11 @@
 
 .rr-cell {
   min-width: 0;
-  min-height: 56px;
-  aspect-ratio: 1.18 / 1;
+  /* ความสูงขั้นต่ำคงที่ (เดิมใช้ aspect-ratio 1.18/1 ซึ่งที่หน้าต่าง 640px ให้ ~70px · ตอนนี้หน้าต่าง 720px ให้ ~80px)
+     ⚠️ เลิกใช้ aspect-ratio โดยตั้งใจ (2026-12-08): ช่องที่มี aspect-ratio จะ "แปลงความสูงที่ถูกยืด/ขยายเป็นความกว้าง" —
+     ช่อง .is-two ที่สูงขึ้นทำให้ช่องบวมกว้างกว่าคอลัมน์แล้วทับช่องข้าง ๆ (วัดจริง 83px → 104px) · ไม่มี aspect-ratio แล้วช่องทุกช่องในแถว
+     เดียวกันถูก grid ยืดให้สูงเท่ากันเอง ความกว้างอยู่ที่คอลัมน์เสมอ */
+  min-height: 80px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -183,49 +202,78 @@
   font: 600 13px 'Outfit', 'Noto Sans Thai', sans-serif;
 }
 .rr-cell.is-today .rr-n { background: #2d6cad; color: #fff; }
-.rr-cell.is-past:not(.is-on) { color: #7b8696; }
+.rr-cell.is-past:not(.is-on):not(.is-pick) { color: #7b8696; }
 .rr-cell.is-on { background: #eaf3fc; border-color: #b8d3ee; }
-/* วันที่เลือกใช้ box-shadow ในช่อง (ไม่ใช้ outline) เพื่อไม่ชนกับวงโฟกัสคีย์บอร์ดที่ใช้ outline */
+/* รอบจัดสินค้า: ขอบแดงทั้งช่อง — ประกาศหลัง .is-on เพื่อให้ขอบแดงชนะเมื่อวันนั้นมีทั้งสองรอบ · พื้นอมชมพูจาง ๆ ให้ต่างจากช่องรอบรถกลับ (พื้นฟ้า) */
+.rr-cell.is-pick { background: #fdf3f2; border-color: #c62828; box-shadow: inset 0 0 0 1px #c62828; }
+/* มีทั้งสองรอบ: พื้นขาว (ไม่เอนไปทางสีใดสีหนึ่ง) ให้ป้ายสองสีด้านในเป็นตัวบอก */
+.rr-cell.is-pick.is-on { background: #fff; }
+/* วันที่เลือกใช้ box-shadow ในช่อง (ไม่ใช้ outline) เพื่อไม่ชนกับวงโฟกัสคีย์บอร์ดที่ใช้ outline · ประกาศหลัง .is-pick = วงเลือกชนะขอบแดงชั้นใน */
 .rr-cell.is-selected { box-shadow: inset 0 0 0 2.5px #1e3a6e; }
 .rr-empty { min-width: 0; }
+
+/* ป้ายในช่องวัน: วางซ้อนแนวตั้ง (รอบจัดสินค้าบน · รอบรถกลับล่าง) — min-width: 0 ให้ป้ายหดตามช่องได้แทนที่จะดันช่องให้กว้างขึ้น */
+.rr-pills { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; min-width: 0; }
+/* ช่องที่มีป้าย 2 อัน: 80px ไม่พอให้ตัวเลขวัน + ป้าย 2 อัน (ต้องการ ~82px) และ overflow: hidden จะตัดป้ายอันที่สองทิ้ง
+   → ขยับความสูงขั้นต่ำขึ้นเล็กน้อย (แถวนั้นสูงขึ้นทั้งแถว เพราะ grid ยืดทุกช่องในแถวเท่ากัน) */
+.rr-cell.is-two { min-height: 84px; }
 
 /* ป้ายสีเข้มพอให้ตัวหนังสือขาว 11px อ่านชัด (ปลายอ่อนของ gradient เดิม #4891db ได้เพียง 3.3:1) */
 .rr-pill {
   display: inline-flex;
   max-width: 100%;
-  padding: 1px 7px;
+  padding: 1px 6px;
+  border: 1px solid transparent; /* ให้ป้ายสองสีสูงเท่ากัน — ป้ายรอบจัดสินค้าใส่สีขอบจริงด้านล่าง */
   border-radius: 6px;
   background: linear-gradient(135deg, #245a91, #2d6cad);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
 }
+/* รอบจัดสินค้า = ขอบแดง ตัวหนังสือขาว (ผู้ใช้กำหนด 2026-12-08) · พื้นแดงเข้มพอให้ขาว 11px อ่านชัด: #b71c1c ≈ 6.6:1, #c62828 ≈ 5.6:1 (เกณฑ์ ≥ 4.5:1) */
+.rr-pill.is-pick { border-color: #b71c1c; background: linear-gradient(135deg, #b71c1c, #c62828); color: #fff; }
+/* คำเต็มยาวเกินช่อง → ตัดเป็น … แทนการถูกตัดห้วน ๆ ที่ขอบช่อง (ปกติไม่เกิดเพราะมี @container ด้านล่างสลับเป็นคำสั้นก่อน) */
+.rr-pill-full { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rr-pill-short { display: none; }
-@container (max-width: 520px) {
+/* หน้าต่างแคบกว่า ~700px ช่องวันเหลือที่ไม่พอให้คำเต็ม: ป้าย "รอบจัดสินค้า" กว้าง ~71px (ตัวอักษร ~57 + ช่องไฟ 12 + ขอบ 2 · วัดกับ Noto Sans Thai)
+   แต่ที่หน้าต่าง W px ช่องวันมีที่ให้ ≈ (W − 56) / 7 − 16 → ต้อง W ≥ ~680 · ตั้งไว้ 700 เผื่อฟอนต์สำรองที่กว้างกว่า
+   → ใช้คำสั้น "จัด"/"รอบ" (ชื่อเต็มอยู่ใน aria-label ของช่อง) · หน้าต่างกว้างสุด 720px จึงได้คำเต็มเฉพาะจอที่กว้างราว 770px ขึ้นไป */
+@container (max-width: 700px) {
   .rr-pill-full { display: none; }
   .rr-pill-short { display: inline; }
+}
+@container (max-width: 520px) {
   .rr-pill { padding: 1px 4px; font-size: 10px; }
-  .rr-cell { min-height: 46px; aspect-ratio: 1 / 1.05; padding: 4px; }
+  .rr-cell { min-height: 48px; padding: 4px; }
+  .rr-cell.is-two { min-height: 76px; }
   .rr-grid { gap: 3px; }
 }
 
 .rr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 11.5px; color: #5b6676; }
 .rr-sw { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 4px; vertical-align: -2px; }
 .rr-sw.is-on { background: #4891db; }
+.rr-sw.is-pick { background: #c62828; }
 .rr-sw.is-today { background: #2d6cad; border-radius: 50%; }
 
 /* ─── รายละเอียดวัน (รหัสที่ดูอย่างเดียว) + คำใบ้ (คลังสินค้า) ─── */
 .rr-det { margin-top: 12px; padding: 10px 14px; border: 1px solid #cfe0f2; border-radius: 12px; background: #f8fbfe; }
 .rr-det.is-on { border-color: #a9d0f5; background: #eaf3fc; }
+/* มีเฉพาะรอบจัดสินค้า = กรอบอมแดง · มีทั้งสองรอบ = กรอบกลาง ๆ (แต่ละบรรทัดข้างในมีสีของชนิดรอบตัวเอง) */
+.rr-det.is-pick { border-color: #efb3ae; background: #fdf3f2; }
+.rr-det.is-pick.is-on { border-color: #cfe0f2; background: #f8fbfe; }
 .rr-det.is-empty,
 .rr-hint { color: #5b6676; font-size: 13px; text-align: center; }
 .rr-hint { margin-top: 12px; padding: 8px 12px; border: 1px dashed #b8d3ee; border-radius: 12px; background: #f8fbfe; }
 .rr-det-d { font-weight: 600; color: #1e3a6e; }
+.rr-det-k + .rr-det-k { margin-top: 6px; }
 .rr-det-s { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-weight: 600; color: #5b6676; }
 .rr-det-s.is-on { color: #2d6cad; }
 .rr-dot { width: 9px; height: 9px; border-radius: 50%; background: #c4cfdb; }
 .rr-det-s.is-on .rr-dot { background: #4891db; }
+.rr-det-s.is-pick.is-on { color: #b71c1c; }
+.rr-det-s.is-pick.is-on .rr-dot { background: #c62828; }
 .rr-det-n { margin-top: 3px; color: #2d2a26; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rr-mut { color: #6f7a88; font-weight: 400; }
 .rr-tag {
@@ -268,8 +316,31 @@
 .rr-pop.is-up::before { top: auto; bottom: -6px; transform: translateX(-50%) rotate(225deg); }
 .rr-ed { padding: 10px 12px; }
 .rr-ed-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; color: #1e3a6e; }
-.rr-chip { padding: 1px 9px; border-radius: 999px; background: #e8edf3; color: #5b6676; font-size: 11px; font-weight: 600; }
+/* ชิปบอกว่าวันนี้มีรอบชนิดไหนบ้าง: ปิด = เทา · is-on = มีรอบ (รอบรถกลับน้ำเงิน · รอบจัดสินค้า .is-pick แดง ตัวหนังสือขาว)
+   และเป็นปุ่มเลือกชนิดรอบที่จะแก้ด้วย — .is-active = ชนิดที่ฟอร์มด้านล่างเป็นของมัน (วงนอกสีเดียวกับชนิดนั้น)
+   พื้นที่แตะสูง 28px+ (เดิมเป็น <span> สูง ~19px — เป็นปุ่มแล้วต้องใหญ่พอให้นิ้วบนมือถือแตะได้ เหมือน ✕ ของแผงที่ขยายเป็น 32px) */
+.rr-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rr-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8edf3;
+  color: #5b6676;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
 .rr-chip.is-on { background: #2d6cad; color: #fff; }
+.rr-chip.is-pick.is-on { background: #c62828; color: #fff; }
+.rr-chip:not(:disabled):hover { filter: brightness(0.94); }
+.rr-chip.is-active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2d6cad; }
+.rr-chip.is-pick.is-active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #c62828; }
+.rr-chip:disabled { opacity: 0.5; cursor: not-allowed; }
 /* ✕ ปิดแผงแก้ไข: พื้นที่แตะ 32×32 เท่าปุ่มอื่นในแผง (เดิม padding 2px 6px สูงแค่ ~20px — นิ้วบนมือถือแตะยาก · ตรวจเจอจากเทสเบราว์เซอร์ที่ 390/360px) */
 .rr-x2 { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #5b6676; cursor: pointer; font-size: 15px; line-height: 1; }
 .rr-x2:hover { background: #eaf3fc; color: #1e3a6e; }

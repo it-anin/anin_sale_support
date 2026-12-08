@@ -209,6 +209,155 @@ test('ReturnRoundHost.tsx: รับ canEdit เป็นพร็อพแล�
   assert.ok(!/\bcanEdit\b/.test(openingTag(host, 'ReturnRoundNotice')), 'ป๊อปอัปแจ้งเตือนดูอย่างเดียวทุกรหัส');
 });
 
+// ───────────────────────── 4b) รอบจัดสินค้า (เพิ่ม 2026-12-08) ─────────────────────────
+// ผู้ใช้สั่ง: (1) เปลี่ยนชื่อหน้าต่างเป็น "ตารางจัดสินค้า + รอบรถกลับ" (2) ในปฏิทินเพิ่ม "รอบจัดสินค้า" ใส่วันเดียวกับรอบรถกลับได้
+// ขอบสีแดง ตัวหนังสือสีขาว และเพิ่ม rr-chip is-on — เทสด้านล่างล็อกสิ่งที่สั่งและกติกาที่ตามมา ไม่ให้หลุดตอนมีคนแก้ไฟล์ทีหลัง
+
+/** เนื้อของกฎ CSS ที่ตัวเลือกตรงเป๊ะ (ตัวเลือกเดี่ยว — ไม่นับกฎที่รวมหลายตัวเลือกด้วยจุลภาค) */
+const cssRule = (css, selector) => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return css.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+};
+const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const luminance = hex => {
+  const [r, g, b] = channels(hex).map(value => value / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** อัตราความต่างสีตาม WCAG (1–21) */
+const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const isRed = hex => { const [r, g, b] = channels(hex); return r >= 150 && r >= g * 2 && r >= b * 2; };
+const hexes = text => [...text.matchAll(/#[0-9a-f]{6}\b/gi)].map(match => match[0]);
+
+test('ชื่อหน้าต่างปฏิทินคือ "ตารางจัดสินค้า + รอบรถกลับ" และผูกกับ dialog · ชื่อเดิม "ตารางรอบรถ" ไม่เหลือในหน้าต่าง (ปุ่มวงกลมบน Hero ยังใช้ชื่อเดิม — ผู้ใช้ระบุแก้เฉพาะหน้าต่าง · heroLinks.test.mjs ล็อกไว้)', () => {
+  const dialog = code['ReturnRoundDialog.tsx'];
+  assert.match(dialog, /<h2 className="rr-title" id=\{titleId\}>\{IconReturnRound\}ตารางจัดสินค้า \+ รอบรถกลับ<\/h2>/);
+  assert.match(openingTag(dialog, 'dialog'), /aria-labelledby=\{titleId\}/);
+  for (const name of FEATURE_FILES) assert.ok(!/ตารางรอบรถ(?!กลับ)/.test(code[name]), `${name}: ไม่ควรมีชื่อเดิม "ตารางรอบรถ" ในสิ่งที่ผู้ใช้เห็น`);
+  // ข้อความ error "โหลดไม่สำเร็จ" ใช้ชื่อใหม่ด้วย (ผู้ใช้เห็นในแผงโหลดไม่สำเร็จ)
+  assert.ok(code['returnRoundData.ts'].includes('โหลดตารางจัดสินค้า + รอบรถกลับไม่สำเร็จ'));
+});
+
+test('ป้าย "รอบจัดสินค้า" ในปฏิทิน: ขอบแดง ตัวหนังสือขาว (ผู้ใช้สั่ง) · ตัวหนังสือบนพื้นแดงอ่านออก (ความต่างสี WCAG ≥ 4.5:1) · ป้ายรอบรถกลับยังเป็นสีน้ำเงินเดิม', () => {
+  const css = stripCss(read('ReturnRound.css'));
+
+  const pick = cssRule(css, '.rr-pill.is-pick');
+  assert.ok(pick, 'ต้องมีกฎ .rr-pill.is-pick');
+  const border = pick.match(/border-color:\s*(#[0-9a-f]{6})\b/i)?.[1];
+  assert.ok(border && isRed(border), `ขอบต้องเป็นสีแดง: ${pick}`);
+  assert.match(pick, /(?:^|[;\s])color:\s*#fff(?:fff)?\s*(?:;|$)/i, 'ตัวหนังสือต้องเป็นสีขาว');
+  const fills = hexes(pick.match(/background:[^;]*/i)?.[0] ?? '');
+  assert.ok(fills.length >= 1 && fills.every(isRed), `พื้นป้ายต้องเป็นสีแดงทุกจุดของไล่สี: ${fills.join(', ')}`);
+  for (const fill of fills) assert.ok(contrast(fill, '#ffffff') >= 4.5, `${fill} กับตัวหนังสือขาวต้องต่างสี ≥ 4.5:1 (ได้ ${contrast(fill, '#ffffff').toFixed(2)})`);
+
+  const base = cssRule(css, '.rr-pill');
+  const blues = hexes(base.match(/background:[^;]*/i)?.[0] ?? '');
+  assert.ok(blues.length >= 1 && blues.every(hex => !isRed(hex)), `ป้ายรอบรถกลับต้องไม่เป็นสีแดง: ${blues.join(', ')}`);
+  assert.match(base, /(?:^|[;\s])color:\s*#fff\s*;/i);
+
+  // ช่องวันที่มีรอบจัดสินค้า = ขอบแดง · วงแหวนวันที่เลือก (is-selected) ต้องมาทีหลังเพื่อทับ (ความเฉพาะเจาะจงเท่ากัน — ตัดสินที่ลำดับ)
+  const cell = cssRule(css, '.rr-cell.is-pick');
+  const cellBorder = cell.match(/border-color:\s*(#[0-9a-f]{6})\b/i)?.[1];
+  assert.ok(cellBorder && isRed(cellBorder), `ช่องที่มีรอบจัดสินค้าต้องมีขอบแดง: ${cell}`);
+  assert.ok(css.indexOf('.rr-cell.is-selected') > css.indexOf('.rr-cell.is-pick {'), 'วงแหวนวันที่เลือกต้องมาหลังกฎขอบแดง ไม่งั้นกดเลือกแล้วไม่เห็นวงแหวน');
+  assert.ok(isRed(hexes(cssRule(css, '.rr-sw.is-pick'))[0] ?? '#000000'), 'จุดสีในคำอธิบายสี (legend) ของรอบจัดสินค้าต้องเป็นแดง');
+});
+
+test('ปฏิทิน: ช่องวันแสดงป้ายตามชนิดที่มี — รอบจัดสินค้าอยู่บน รอบรถกลับอยู่ล่าง · มีทั้งสองใส่ is-two · ป้ายมีคำเต็ม + คำสั้นสำหรับจอแคบ · aria-label และคำอธิบายสีบอกครบทั้งสองชนิด', () => {
+  const dialog = code['ReturnRoundDialog.tsx'];
+  assert.match(dialog, /const classes = \['rr-cell', onReturn && 'is-on', onPick && 'is-pick', onReturn && onPick && 'is-two',/);
+  const pills = dialog.slice(dialog.indexOf('<span className="rr-pills">'));
+  const pickAt = pills.indexOf('<span className="rr-pill is-pick">');
+  const returnAt = pills.indexOf('<span className="rr-pill">');
+  assert.ok(pickAt > 0 && returnAt > pickAt, 'ป้ายรอบจัดสินค้าต้องอยู่ก่อน (บน) ป้ายรอบรถกลับ');
+  assert.match(pills, /\{onPick && <span className="rr-pill is-pick"><span className="rr-pill-full">\{ROUND_LABELS\.picking\}<\/span><span className="rr-pill-short">จัด<\/span><\/span>\}/);
+  assert.match(pills, /\{onReturn && <span className="rr-pill"><span className="rr-pill-full">\{ROUND_LABELS\.return\}<\/span><span className="rr-pill-short">รอบ<\/span><\/span>\}/);
+  // [^\n]*? (ไม่ใช่ [^`]*) เพราะ aria-label ซ้อน template literal ในนิพจน์ ${…} → มีเครื่องหมาย ` อยู่กลางข้อความ
+  assert.match(dialog, /aria-label=\{`\$\{formatLongDate\(key\)\}[^\n]*?มี\$\{ROUND_LABELS\.picking\}[^\n]*?มี\$\{ROUND_LABELS\.return\}/, 'โปรแกรมอ่านหน้าจอต้องได้ยินทั้งสองชนิด (สีอย่างเดียวบอกไม่ได้)');
+  assert.match(dialog, /<i className="rr-sw is-pick" \/>มีรอบจัดสินค้า/);
+  assert.match(dialog, /<i className="rr-sw is-on" \/>มีรอบรถกลับ/);
+  // รายละเอียดวันที่เลือก (แผง DayDetail ของรหัสที่ดูอย่างเดียว) บอกครบทั้งสองชนิดเช่นกัน
+  assert.equal((dialog.match(/ROUND_KINDS\.map\(which =>/g) ?? []).length, 2, 'แผงแก้ไข (ชิป) 1 · แผงรายละเอียด 1 — วนจาก ROUND_KINDS ไม่ฮาร์ดโค้ดสองชนิด');
+});
+
+test('ป้ายคำเต็มไม่ถูกตัดห้วน: หน้าต่างกว้างสุดขึ้น "รอบจัดสินค้า" เต็มคำ · ต่ำกว่า 680px ขึ้นคำสั้น "จัด"/"รอบ" (เคยเห็น "รอบจัดสิ…" เมื่อหน้าต่าง 640px) · ช่อง .rr-cell ไม่ใช้ aspect-ratio (ช่อง is-two ที่สูงขึ้นจะบวมกว้างจนทับช่องข้าง ๆ — วัดจริง 83→104px)', () => {
+  const css = stripCss(read('ReturnRound.css'));
+  const maxWidth = Number(cssRule(css, '.rr-dialog').match(/\bwidth:\s*min\((\d+)px/)?.[1]);
+  assert.ok(maxWidth > 0, 'ต้องกำหนดความกว้างสูงสุดของ .rr-dialog');
+  // ป้ายเต็มคำ ~71px ใส่ช่องวันได้เมื่อหน้าต่าง ≥ ~680px (ช่องกว้าง (W−56)/7−16) — วัดด้วยฟอนต์ Noto Sans Thai จริง · ถ้าเปลี่ยนฟอนต์/padding/ความกว้างหน้าต่างให้วัดใหม่
+  const query = css.match(/@container \(max-width:\s*(\d+)px\)\s*\{\s*\.rr-pill-full\s*\{\s*display:\s*none;?\s*\}\s*\.rr-pill-short\s*\{\s*display:\s*inline;?\s*\}/);
+  assert.ok(query, 'ต้องมี @container ที่สลับคำเต็ม → คำสั้นเมื่อหน้าต่างแคบ');
+  const breakpoint = Number(query[1]);
+  assert.ok(breakpoint >= 680, `จุดสลับ ${breakpoint}px ต่ำเกินไป — ที่ 650–680px คำเต็มของรอบจัดสินค้ายาวเกินช่อง`);
+  assert.ok(breakpoint < maxWidth, `จุดสลับ ${breakpoint}px ต้องต่ำกว่าความกว้างสูงสุด ${maxWidth}px ไม่งั้นไม่มีวันได้เห็นคำเต็ม`);
+  assert.match(cssRule(css, '.rr-pill-full'), /overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis/, 'ตาข่ายกันตก: ถ้ายาวเกินให้ขึ้น … ไม่ใช่ถูกตัดห้วน');
+  assert.match(cssRule(css, '.rr-pill-short'), /display:\s*none/, 'ค่าเริ่มต้นแสดงคำเต็ม');
+
+  const cellRules = [...css.matchAll(/\.rr-cell[^{},]*\{([^}]*)\}/g)];
+  assert.ok(cellRules.length >= 5, 'ต้องอ่านกฎ .rr-cell ได้ครบ');
+  for (const [rule, body] of cellRules) assert.ok(!/aspect-ratio/.test(body), `ห้ามใช้ aspect-ratio กับช่องวัน: ${rule.slice(0, 80)}`);
+  const normal = Number(cssRule(css, '.rr-cell').match(/min-height:\s*(\d+)px/)?.[1]);
+  const two = Number(cssRule(css, '.rr-cell.is-two').match(/min-height:\s*(\d+)px/)?.[1]);
+  assert.ok(normal >= 72, `ช่องปกติควรสูงพอแตะง่าย (ได้ ${normal}px)`);
+  assert.ok(two > normal, 'ช่องที่มีสองป้ายซ้อนกันต้องสูงกว่าช่องปกติ');
+});
+
+test('แผงแก้ไข (คลังสินค้า): ชิป rr-chip บอกว่าวันนั้นมีรอบชนิดไหน — ติด is-on เมื่อมี · ชิปรอบจัดสินค้าติด is-pick · ชิปเป็นปุ่มเลือกชนิดที่แก้ (aria-pressed + is-active) · ปิดชิปรอบจัดสินค้าเมื่อใช้ตารางนั้นไม่ได้', () => {
+  const dialog = code['ReturnRoundDialog.tsx'];
+  const pop = dialog.slice(dialog.indexOf('function EditorPopover'), dialog.indexOf('function DayDetail'));
+  assert.match(pop, /className=\{`rr-chip[^`]*is-pick[^`]*is-on[^`]*is-active[^`]*`\}/);
+  assert.match(pop, /\$\{on \? ' is-on' : ''\}/, 'is-on = วันนั้นมีรอบชนิดนั้น (ผู้ใช้สั่งให้มี rr-chip is-on)');
+  assert.match(pop, /const on = p\.has\[which\];/);
+  assert.match(pop, /ROUND_KINDS\.map\(which =>/);
+  assert.match(pop, /aria-pressed=\{which === p\.kind\}/);
+  assert.match(pop, /const unavailable = which === 'picking' && p\.pickingProblem !== '';/);
+  assert.match(pop, /disabled=\{p\.busy \|\| unavailable\}/);
+  assert.match(pop, /onClick=\{\(\) => p\.onKind\(which\)\}/);
+
+  const css = stripCss(read('ReturnRound.css'));
+  const chip = cssRule(css, '.rr-chip');
+  assert.match(chip, /cursor:\s*pointer/);
+  assert.ok(Number(chip.match(/min-height:\s*(\d+)px/)?.[1]) >= 28, 'ชิปเป็นปุ่มกด ต้องสูงพอแตะ (≥ 28px)');
+  const on = cssRule(css, '.rr-chip.is-on');
+  const pickOn = cssRule(css, '.rr-chip.is-pick.is-on');
+  assert.ok(on && pickOn, 'ต้องมีกฎ .rr-chip.is-on และ .rr-chip.is-pick.is-on');
+  const blue = on.match(/background:\s*(#[0-9a-f]{6})/i)?.[1];
+  const red = pickOn.match(/background:\s*(#[0-9a-f]{6})/i)?.[1];
+  assert.ok(blue && !isRed(blue) && contrast(blue, '#ffffff') >= 4.5, `ชิปรอบรถกลับ is-on: ${on}`);
+  assert.ok(red && isRed(red) && contrast(red, '#ffffff') >= 4.5, `ชิปรอบจัดสินค้า is-on ต้องแดงและตัวหนังสือขาวอ่านออก: ${pickOn}`);
+  assert.match(on, /color:\s*#fff/);
+  assert.match(pickOn, /color:\s*#fff/);
+  assert.match(cssRule(css, '.rr-chip:disabled'), /cursor:\s*not-allowed/);
+});
+
+test('รอบจัดสินค้าใช้ตารางไม่ได้ (ยังไม่ได้รัน SQL ใหม่/ไม่มีสิทธิ์) → ปฏิทินยังแสดงรอบรถกลับ + แถบเตือนเฉพาะคลังสินค้า + บังคับแก้ได้แค่รอบรถกลับ · ความล้มเหลวอื่น (เน็ตหลุด) ต้องขึ้นแผงโหลดไม่สำเร็จ ไม่กลืนเงียบ', () => {
+  const dialog = code['ReturnRoundDialog.tsx'];
+  const fn = dialog.slice(dialog.indexOf('async function loadPickingRounds'), dialog.indexOf('export default function ReturnRoundDialog'));
+  assert.match(fn, /loadRoundsBetween\(supabase, from, to, 'picking'\)/);
+  assert.match(fn, /error instanceof ReturnRoundError && \(error\.kind === 'not-installed' \|\| error\.kind === 'forbidden'\)/, 'กลืนเฉพาะ 2 กรณีที่เป็นเรื่องติดตั้ง');
+  assert.match(fn, /throw error;\s*\}\s*\}/, 'ความล้มเหลวอื่นต้อง throw ต่อ');
+  // โหลดคู่กัน: รอบรถกลับล้ม = ทั้งปฏิทินล้ม (ผ่าน catch ของ load) · รอบจัดสินค้าล้มแบบติดตั้ง = แค่แถบเตือน
+  assert.match(dialog, /Promise\.all\(\[\s*loadRoundsBetween\(supabase, from, to, 'return'\),\s*loadPickingRounds\(from, to\),?\s*\]\)/);
+  assert.match(dialog, /const editKind: RoundKind = pickingProblem \? 'return' : kind;/);
+  assert.match(dialog, /\{canEdit && pickingProblem && !loadProblem && \(\s*<div className="rr-warn" role="status">/, 'แถบเตือนให้รัน SQL เห็นเฉพาะคลังสินค้า (ผู้ดูอย่างเดียวทำอะไรไม่ได้)');
+  // ทุกคำสั่งเขียนจับชนิดรอบไว้ตั้งแต่ตอนกดปุ่ม (which) แล้วส่งให้ชั้นข้อมูลเป็นพารามิเตอร์ท้าย
+  const writes = [...dialog.matchAll(/\b(addRound|updateRound|deleteRound)\(supabase,([^;]*);/g)];
+  assert.equal(writes.length, 4);
+  for (const [, name, args] of writes) assert.match(args, /,\s*which\)\s*$/, `${name}(…) ต้องส่งชนิดรอบ which เป็นอาร์กิวเมนต์ท้าย: ${args.trim()}`);
+  assert.equal((dialog.match(/const which = editKind;/g) ?? []).length, 4, 'ทั้ง 4 คำสั่งเก็บชนิดไว้ตอนกดปุ่ม (ไม่อ่าน editKind ตอนส่ง)');
+});
+
+test('ป๊อปอัปแจ้งเตือนตอนเข้าเว็บยังเป็นของ "รอบรถกลับ" อย่างเดียว: useReturnRoundNotice เรียก loadRoundOn โดยไม่ส่งชนิด (ค่าเริ่มต้น = รอบรถกลับ) และไม่อ้างอิงรอบจัดสินค้าเลย (ผู้ใช้ไม่ได้สั่งให้แจ้งเตือนรอบจัดสินค้า)', () => {
+  const hook = code['useReturnRoundNotice.ts'];
+  const calls = [...hook.matchAll(/loadRoundOn\(([^)]*)\)/g)];
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1].split(',').length, 2, `ส่งแค่ (client, วันที่): ${calls[0][1]}`);
+  for (const name of ['useReturnRoundNotice.ts', 'ReturnRoundNotice.tsx', 'ReturnRoundHost.tsx']) {
+    assert.ok(!/picking|จัดสินค้า/.test(code[name]), `${name} ต้องไม่รู้จักรอบจัดสินค้า`);
+  }
+  const data = code['returnRoundData.ts'];
+  assert.ok((data.match(/round: RoundKind = 'return'/g) ?? []).length === 5, 'ทั้ง 5 ฟังก์ชันของชั้นข้อมูลมีชนิดรอบเริ่มต้น = รอบรถกลับ');
+});
+
 // ───────────────────────── 5-6) pageAccess.tsx ─────────────────────────
 
 test('pageAccess.tsx ไม่ import หน้าต่างปฏิทิน/Supabase/CSS (heroLinks.test.mjs โหลดไฟล์นี้ใน vm เปล่า) — ส่งผ่าน ReturnRoundContext', () => {
@@ -335,7 +484,10 @@ test('package.json: test:return-round รันครบทุกไฟล์เ
 test('เอกสาร: docs/return-round.md มีอยู่และอ้างถึง SQL/สคริปต์เทส/สิทธิ์คลังสินค้า · CLAUDE.md และ AGENTS.md ชี้มาที่เอกสารนี้', () => {
   assert.ok(existsSync(path('docs/return-round.md')), 'ต้องมี docs/return-round.md');
   const doc = read('docs/return-round.md');
-  for (const word of ['return-round-setup.sql', 'test:return-round', 'WAREHOUSE', 'return_rounds']) assert.ok(doc.includes(word), `docs/return-round.md ไม่มี "${word}"`);
+  for (const word of ['return-round-setup.sql', 'test:return-round', 'WAREHOUSE', 'return_rounds', 'picking_rounds', 'รอบจัดสินค้า', 'ตารางจัดสินค้า + รอบรถกลับ']) assert.ok(doc.includes(word), `docs/return-round.md ไม่มี "${word}"`);
   assert.ok(read('CLAUDE.md').includes('docs/return-round.md'));
   assert.ok(read('AGENTS.md').includes('return-round-setup.sql'));
+  // ตารางที่สอง (รอบจัดสินค้า) ต้องถึงมือคนที่มาแก้ทีหลัง — ไม่งั้นจะนึกว่ามีตารางเดียว แล้วรัน SQL ฉบับเก่า/ลืมรันซ้ำ
+  for (const name of ['CLAUDE.md', 'AGENTS.md']) assert.ok(read(name).includes('picking_rounds'), `${name} ไม่มี picking_rounds`);
+  assert.ok(read('CONTEXT.md').includes('รอบจัดสินค้า'), 'CONTEXT.md ต้องนิยามคำว่า "รอบจัดสินค้า" ไว้ (แยกจาก "รอบรถกลับ" และ "รอบส่งสินค้า" ของ BackOrder)');
 });
