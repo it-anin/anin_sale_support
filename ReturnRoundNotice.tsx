@@ -45,9 +45,9 @@ export default function ReturnRoundNotice({ notice, onSetOff, onClose }: ReturnR
       <button type="button" className="rr-x" onClick={onClose} aria-label="ปิดการแจ้งเตือน" title="ปิด">✕</button>
       <div className="rr-notice-body">
         <div className="rr-notice-icon" aria-hidden="true">{IconReturnRound}</div>
-        <h2 className="rr-notice-big" id={titleId}>วันนี้มีรอบรถกลับ</h2>
+        <h2 className="rr-notice-big" id={titleId}>แจ้งเตือนสาขา!</h2>
+        <div className="rr-notice-what" id={descId}>วันนี้มีรอบรถกลับ รบกวนเตรียมสินค้าที่จะส่งกลับคลัง</div>
         <div className="rr-notice-date">{formatLongDate(notice.date)}</div>
-        <div className="rr-notice-what" id={descId}>ขนส่งจะมาส่งของและรับของกลับในเที่ยวเดียวกัน</div>
         {notice.note && <div className="rr-notice-note"><b>หมายเหตุ:</b> {notice.note}</div>}
 
         <label className="rr-notice-check">
