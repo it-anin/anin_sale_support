@@ -77,12 +77,12 @@ test('ปุ่มที่ 3 "ตารางรอบรถ" เป็น <but
   const [button] = buttons;
   assert.match(button, /type="button"/);
   assert.match(button, /class="hero-link"/);
-  assert.match(button, /title="ตารางรอบรถ"/);
-  assert.match(button, /aria-label="ตารางรอบรถ \(เปิดหน้าต่างปฏิทิน\)"/);
+  assert.match(button, /title="ตารางจัดสินค้า\/รอบรถกลับ"/);
+  assert.match(button, /aria-label="ตารางจัดสินค้า\/รอบรถกลับ \(เปิดหน้าต่างปฏิทิน\)"/);
   assert.match(button, /aria-haspopup="dialog"/);
   assert.ok(!/ (href|target|rel)=/.test(button), 'ปุ่มในแอปไม่ใช่ลิงก์ภายนอก');
   assert.ok(rail.lastIndexOf('</a>') < rail.indexOf('<button'), 'ต้องเป็นวงกลมที่ 3 ต่อจากสองลิงก์');
-  assert.ok(rail.includes('<span class="hero-link-label">ตารางรอบรถ</span>'), 'ชื่อที่ขยายตอนชี้เมาส์');
+  assert.ok(rail.includes('<span class="hero-link-label">ตารางจัดสินค้า/รอบรถกลับ</span>'), 'ชื่อที่ขยายตอนชี้เมาส์');
   assert.equal(anchors.length, 2, 'ลิงก์ภายนอกยังเหลือ 2 ปุ่มเดิม');
 });
 
