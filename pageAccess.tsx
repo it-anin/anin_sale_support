@@ -227,14 +227,14 @@ export function HeroLinkRail() {
         type="button"
         className="hero-link"
         onClick={openReturnRounds ?? undefined}
-        title="ตารางรอบรถ/จัดสินค้า"
-        aria-label="ตารางรอบรถ/จัดสินค้า (เปิดหน้าต่างปฏิทิน)"
+        title="ตารางจัดสินค้า/รอบรถกลับ"
+        aria-label="ตารางจัดสินค้า/รอบรถกลับ (เปิดหน้าต่างปฏิทิน)"
         aria-haspopup="dialog"
       >
         <span className="hero-link-icon">{IconReturnRound}</span>
         <span className="hero-link-more">
           <span className="hero-link-clip">
-            <span className="hero-link-label">ตารางรอบรถ/จัดสินค้า</span>
+            <span className="hero-link-label">ตารางจัดสินค้า/รอบรถกลับ</span>
           </span>
         </span>
       </button>
