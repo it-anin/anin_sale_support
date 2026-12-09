@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { loadRoundOn } from './returnRoundData';
+import { loadAllRoundsOn } from './returnRoundData';
 import {
-  bangkokToday, isNoticeOff, needsNoticeRefresh, noticeFromRows, setNoticeOff, type DateKey, type TodayNotice,
+  ROUND_LABELS, bangkokToday, isNoticeOff, needsNoticeRefresh, noticeFromRows, setNoticeOff, type DateKey, type RoundKind, type TodayNotice,
 } from './returnRounds';
 
-// ป๊อปอัปแจ้งเตือน "วันนี้มีรอบรถกลับ" — ทุกรหัสที่ล็อกอินเห็น
+// ป๊อปอัปแจ้งเตือน "วันนี้มีรอบจัดสินค้า / รอบรถกลับ" — ทุกรหัสที่ล็อกอินเห็น
+// (2026-12-09: เดิมแจ้งเฉพาะรอบรถกลับ → ผู้ใช้สั่งให้แจ้งแยกตามชนิดรอบ: มีชนิดไหนวันนี้ก็แจ้งชนิดนั้น · มีทั้งสองชนิดก็แจ้งทั้งคู่ในป๊อปอัปเดียว)
 //
 // เมื่อไรถึงเช็ก (และเด้ง):
 //  - ทุกครั้งที่เข้า/รีเฟรชเว็บ และทุกครั้งที่ล็อกอินใหม่ (Host ถูก mount หลังผ่านหน้าล็อกอิน — สลับหน้าในแอปไม่ทำให้เด้งซ้ำ)
 //  - แท็บที่เปิดค้างข้ามคืนแล้วกลับมาดูในวันใหม่ ก็เช็กใหม่ 1 ครั้ง (visibilitychange) — วันเดิมสลับแท็บไปมาไม่เช็กซ้ำ
-//    → ต่อแท็บมีคำขอไม่เกินวันละ 1 ครั้ง ไม่มี polling/Realtime ไม่กินโควต้า Supabase Free เพิ่มอย่างมีนัย
-//  - ติ๊ก "ไม่ต้องแจ้งเตือนอีกวันนี้" แล้ว = ไม่ยิงคำขอเลยทั้งวัน (ประหยัดทั้งคำขอและการรบกวนผู้ใช้)
+//    → ต่อแท็บมีคำขอไม่เกินวันละ 1 รอบ (รอบละ 2 คำขอเล็ก ๆ ชนิดละ 1) ไม่มี polling/Realtime ไม่กินโควต้า Supabase Free เพิ่มอย่างมีนัย
+//  - ติ๊ก "ไม่ต้องแจ้งเตือนอีกวันนี้" แล้ว = ไม่ยิงคำขอเลยทั้งวัน (ประหยัดทั้งคำขอและการรบกวนผู้ใช้) · ติ๊กเดียวปิดทุกชนิดรอบของวันนั้น
 //
 // ความล้มเหลวทุกแบบ (ยังไม่ได้รัน return-round-setup.sql / เน็ตหลุด / สิทธิ์ถูกปฏิเสธ) = ข้ามเงียบ ๆ ไม่ขึ้นข้อความผิดพลาด
 // เพราะการแจ้งเตือนเป็นส่วนเสริม ห้ามไปขัดการใช้งานหลักของหน้า — รายละเอียดสาเหตุอยู่ใน console (warn)
+// ⚠️ ล้มเหลว "แยกรายชนิด": ตารางของชนิดหนึ่งใช้ไม่ได้ (เช่น picking_rounds ที่ยังไม่ถูกสร้าง) ต้องไม่ทำให้อีกชนิดที่ใช้ได้เงียบไปด้วย
+//    — จัดการที่ loadAllRoundsOn (allSettled) · ที่นี่แค่บันทึก warn ต่อชนิดที่ล้ม แล้วแจ้งชนิดที่เหลือตามปกติ
 
 export interface ReturnRoundNoticeState {
   /** ข้อมูลที่ต้องแสดง · null = ไม่มีอะไรต้องเด้ง (ไม่มีรอบวันนี้/ปิดไว้แล้ว/ปิดป๊อปอัปไปแล้ว) */
@@ -45,18 +48,22 @@ export function useReturnRoundNotice(profileId: string): ReturnRoundNoticeState 
 
     const evaluate = async () => {
       const today = bangkokToday();
-      // จดวันที่ "ตั้งใจเช็กแล้ว" ตั้งแต่ต้น แม้คำขอล้ม — กันยิงซ้ำทุกครั้งที่สลับแท็บเมื่อตารางยังไม่ถูกติดตั้ง (ต่อแท็บ ≤ 1 คำขอ/วัน)
+      // จดวันที่ "ตั้งใจเช็กแล้ว" ตั้งแต่ต้น แม้คำขอล้ม — กันยิงซ้ำทุกครั้งที่สลับแท็บเมื่อตารางยังไม่ถูกติดตั้ง (ต่อแท็บ ≤ 1 รอบคำขอ/วัน)
       evaluatedOn.current = today;
       // ป๊อปอัปของเมื่อวานที่ยังเปิดค้าง (ปล่อยแท็บทิ้งข้ามคืน) ห้ามค้างข้อความ "วันนี้" ผิดวัน
       setNotice(prev => (prev && prev.date !== today ? null : prev));
       if (isNoticeOff(browserStorage(), profileId, today)) return;
       try {
-        const row = await loadRoundOn(supabase, today);
+        const { rows, failures } = await loadAllRoundsOn(supabase, today);
         if (!alive) return;
-        const found = noticeFromRows(row ? [row] : [], today);
+        for (const kind of Object.keys(failures) as RoundKind[]) {
+          console.warn(`[return-rounds] ตรวจ${ROUND_LABELS[kind]}ของวันนี้ไม่สำเร็จ — ข้ามการแจ้งเตือนชนิดนี้`, failures[kind]);
+        }
+        const found = noticeFromRows(rows, today);
         if (found) setNotice(found);
       } catch (error) {
-        console.warn('[return-rounds] ตรวจรอบรถกลับของวันนี้ไม่สำเร็จ — ข้ามการแจ้งเตือน', error);
+        // ตาข่ายกันตก: loadAllRoundsOn ไม่ throw ตามปกติ — กันไว้เผื่อมีใครแก้ให้ throw แล้วกลายเป็น unhandled rejection
+        console.warn('[return-rounds] ตรวจรอบของวันนี้ไม่สำเร็จ — ข้ามการแจ้งเตือน', error);
       }
     };
 

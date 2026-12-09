@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 // เทสสัญญาของไฟล์ฟีเจอร์ "ตารางรอบรถ" (ปุ่มวงกลมที่ 3 บน Hero + หน้าต่างปฏิทิน + ป๊อปอัปแจ้งเตือน)
 // ไม่รัน React จริง — อ่านซอร์สแล้วล็อก "กติกาที่เคยตกลงกับผู้ใช้/เคยเป็นบั๊กจริง" ไม่ให้หลุดตอนมีคนแก้ไฟล์ทีหลัง:
@@ -143,13 +148,154 @@ test('ป๊อปอัปแจ้งเตือน: มีช่องติ
   assert.match(notice, /const toggle = \(next: boolean\) => \{\s*setOff\(next\);\s*setSaveFailed\(!onSetOff\(next\)\);/, 'ติ๊กแล้วบันทึกทันที ไม่ต้องรอกดปุ่มอื่น และบอกผู้ใช้เมื่อเก็บค่าไม่ได้');
   assert.match(notice, /className="rr-x"[^>]*aria-label="ปิดการแจ้งเตือน"/);
   assert.match(notice, /<button type="button" className="rr-pb" onClick=\{onClose\} data-autofocus>รับทราบ<\/button>/);
-  assert.match(notice, /วันนี้มีรอบรถกลับ/);
-  // ถ้อยคำหัวข้อ/คำอธิบายผู้ใช้แก้เองบน GitHub ได้ (เคยแก้ใน c448811 แล้วเทสที่ล็อกถ้อยคำเดิมแดงบน master) →
-  // ล็อกแค่ว่า "ยังบอกเรื่องรอบรถกลับวันนี้" + หัวข้อ/คำอธิบายผูกกับ dialog ให้โปรแกรมอ่านหน้าจอ ไม่ล็อกตัวอักษร
+  // ถ้อยคำหัวข้อ/ข้อความผู้ใช้แก้เองบน GitHub ได้ (เคยแก้ใน c448811 แล้วเทสที่ล็อกถ้อยคำเดิมแดงบน master) →
+  // ล็อกแค่ว่า "แต่ละชนิดรอบมีข้อความของตัวเอง และยังพูดถึงชนิดนั้น" + หัวข้อ/คำอธิบายผูกกับ dialog ให้โปรแกรมอ่านหน้าจอ ไม่ล็อกตัวอักษร
+  assert.match(notice, /const WHAT: Record<RoundKind, string> = \{\s*picking: '[^']*จัดสินค้า[^']*',\s*return: '[^']*รถกลับ[^']*',?\s*\};/, 'ทั้งสองชนิดรอบต้องมีข้อความของตัวเอง (Record<RoundKind,…> ทำให้ชนิดใหม่ที่ลืมใส่ tsc ไม่ผ่าน)');
   assert.match(notice, /aria-labelledby=\{titleId\}/);
   assert.match(notice, /aria-describedby=\{descId\}/);
   assert.match(notice, /<h2 [^>]*id=\{titleId\}>[^<]+<\/h2>/, 'หัวข้อป๊อปอัปต้องมีข้อความและผูก aria-labelledby');
-  assert.match(notice, /<div [^>]*id=\{descId\}>[^<]+<\/div>/, 'คำอธิบายป๊อปอัปต้องมีข้อความและผูก aria-describedby');
+  // คำอธิบาย (aria-describedby): วันนี้มีรอบเดียว = ข้อความของรอบนั้น (markup เดิมของป๊อปอัป) · มีสองรอบ = รายการการ์ด — วนจาก notice.items ไม่ฮาร์ดโค้ดชนิดรอบ
+  assert.match(notice, /const single = notice\.items\.length === 1 \? notice\.items\[0\] : null;/);
+  assert.match(notice, /<div className="rr-notice-what" id=\{descId\}>\{WHAT\[single\.kind\]\}<\/div>/, 'รอบเดียว: ข้อความเดิม (div.rr-notice-what) ผูก aria-describedby');
+  assert.match(notice, /<ul className="rr-notice-rounds" id=\{descId\}>\s*\{notice\.items\.map\(item => \(/, 'สองรอบ: รายการการ์ดวนจาก notice.items และผูก aria-describedby');
+  assert.match(notice, /\{WHAT\[item\.kind\]\}/, 'ข้อความของแต่ละรอบอ้างด้วยชนิดรอบ ไม่แตกกิ่งฮาร์ดโค้ด');
+  assert.match(notice, /\{ROUND_LABELS\[item\.kind\]\}/, 'ป้ายชนิดใช้ชื่อชนิดเดียวกับปฏิทิน (ROUND_LABELS) ไม่พิมพ์ซ้ำ');
+});
+
+// ───────────────────────── 3b) render จริงของป๊อปอัปแจ้งเตือน: แจ้งแยกตามชนิดรอบ (ผู้ใช้สั่ง 2026-12-09) ─────────────────────────
+// "แก้ไขแจ้งเตือนหน้า ReturnRound ให้แจ้งเตือนแยกตาม รอบจัดสินค้า หรือ รอบรถกลับ หรือทั้งสองถ้าอยู่ในวันเดียวกัน"
+// โหลด ReturnRoundNotice.tsx ผ่าน TypeScript → vm (แบบเดียวกับ heroLinks.test.mjs) แล้ว renderToStaticMarkup จริง — ไม่ผ่านเบราว์เซอร์/Supabase
+// ไม่ล็อกถ้อยคำเต็ม (ผู้ใช้แก้ข้อความเองบน GitHub ได้) ล็อกแค่ "ชนิดไหนมีวันนี้ → ชนิดนั้นต้องปรากฏ และอีกชนิดต้องไม่ปรากฏ"
+
+/** โหลดโมดูล .ts/.tsx ของฟีเจอร์ผ่าน TypeScript → vm · stubs = โมดูลที่ไม่ต้องการของจริง (CSS, useModalDialog ที่แตะ DOM) */
+function loadFeatureModule(file, stubs = {}, cache = new Map()) {
+  if (cache.has(file)) return cache.get(file);
+  const compiled = ts.transpileModule(read(file), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const exports = {};
+  cache.set(file, exports); // กันวนอ้างอิงกัน
+  const nodeRequire = createRequire(import.meta.url);
+  const localRequire = id => {
+    if (id in stubs) return stubs[id];
+    if (id.startsWith('./')) {
+      const target = ['.tsx', '.ts'].map(ext => id.slice(2) + ext).find(name => existsSync(path(name)));
+      assert.ok(target, `หาโมดูล ${id} ไม่เจอ`);
+      return loadFeatureModule(target, stubs, cache);
+    }
+    return nodeRequire(id);
+  };
+  vm.runInNewContext(compiled, { exports, require: localRequire, console });
+  return exports;
+}
+
+const noticeStubs = { './ReturnRound.css': {}, './useModalDialog': { useModalDialog: () => {} } };
+const NoticeModule = loadFeatureModule('ReturnRoundNotice.tsx', noticeStubs);
+const RoundsModule = loadFeatureModule('returnRounds.ts', noticeStubs);
+
+/** render ป๊อปอัปด้วยรายการรอบ {kind, note}[] ของวันที่ 2026-12-09 (วันพุธ) → markup */
+function renderNotice(items, props = {}) {
+  const notice = { date: '2026-12-09', items };
+  return renderToStaticMarkup(createElement(NoticeModule.default, { notice, onSetOff: () => true, onClose: () => {}, ...props }));
+}
+const pickLabel = RoundsModule.ROUND_LABELS.picking;
+const returnLabel = RoundsModule.ROUND_LABELS.return;
+const countOf = (markup, pattern) => (markup.match(pattern) ?? []).length;
+
+test('ป๊อปอัป (render จริง) — วันนี้มีรอบจัดสินค้าอย่างเดียว: บอกเรื่องรอบจัดสินค้า ไม่พูดถึงรอบรถกลับ · หน้าตาเดิมของป๊อปอัป (ไม่มีป้ายชนิด/การ์ด/รายการ)', () => {
+  const html = renderNotice([{ kind: 'picking', note: '' }]);
+  assert.match(html, /จัดสินค้า/, 'ต้องบอกว่าวันนี้มีรอบจัดสินค้า');
+  assert.ok(!/รถกลับ/.test(html), 'ห้ามพูดถึงรอบรถกลับเมื่อวันนี้ไม่มี');
+  assert.ok(!/<li\b|<ul\b/.test(html) && !html.includes('rr-notice-tag') && !html.includes('rr-notice-round'), 'รอบเดียวไม่ต้องมีป้ายชนิด/การ์ด/รายการ');
+  assert.ok(!html.includes('rr-notice-note'), 'ไม่มีหมายเหตุ = ไม่วาดกล่องหมายเหตุ');
+});
+
+test('ป๊อปอัป (render จริง) — วันนี้มีรอบรถกลับอย่างเดียว: บอกเรื่องรอบรถกลับ ไม่พูดถึงรอบจัดสินค้า · ลำดับ+markup เดิมของป๊อปอัปทุกประการ (หัวข้อ → ข้อความ → วันที่ → หมายเหตุ → ช่องติ๊ก)', () => {
+  const html = renderNotice([{ kind: 'return', note: 'ฝากของ KKL ด้วย' }]);
+  assert.match(html, /รถกลับ/);
+  assert.ok(!/จัดสินค้า/.test(html), 'ห้ามพูดถึงรอบจัดสินค้าเมื่อวันนี้ไม่มี (รวมถึงข้อความอธิบายใต้ช่องติ๊ก ณ ตอนยังไม่ติ๊ก)');
+  assert.ok(!/<li\b|<ul\b/.test(html) && !html.includes('rr-notice-tag') && !html.includes('rr-notice-round'));
+  // หน้าตาที่ผู้ใช้เห็นอยู่ทุกวันนี้ (และแก้ถ้อยคำเองบน GitHub) ต้องไม่เปลี่ยนเมื่อเพิ่มรอบจัดสินค้า — ล็อกโครงและลำดับ ไม่ล็อกถ้อยคำ
+  assert.match(html, /<h2 class="rr-notice-big" id="[^"]+">[^<]+<\/h2><div class="rr-notice-what" id="[^"]+">[^<]+<\/div><div class="rr-notice-date">[^<]+<\/div><div class="rr-notice-note"><b>หมายเหตุ:<\/b> ฝากของ KKL ด้วย<\/div><label class="rr-notice-check">/);
+});
+
+test('ป๊อปอัป (render จริง) — วันเดียวกันมีทั้งสองรอบ: การ์ด 2 ใบในป๊อปอัปเดียว เรียงรอบจัดสินค้าก่อนรอบรถกลับ แต่ละใบมีป้ายชนิด (ชื่อชนิดตรงกับปฏิทิน) + หมายเหตุของตัวเอง', () => {
+  const html = renderNotice([{ kind: 'picking', note: 'จัดของ SSS ก่อนเที่ยง' }, { kind: 'return', note: 'ฝากของ KKL ด้วย' }]);
+  assert.equal(countOf(html, /<dialog\b/g), 1, 'ป๊อปอัปเดียว ไม่ซ้อนสองหน้าต่าง');
+  assert.equal(countOf(html, /<li\b/g), 2);
+  assert.match(html, /<li class="rr-notice-round is-pick">/, 'การ์ดรอบจัดสินค้า = โทนแดง (is-pick)');
+  assert.match(html, /<li class="rr-notice-round">/, 'การ์ดรอบรถกลับ = โทนน้ำเงิน');
+  assert.ok(html.indexOf(pickLabel + '</span>') > 0 && html.indexOf(pickLabel + '</span>') < html.indexOf(returnLabel + '</span>'), 'รอบจัดสินค้าต้องอยู่ก่อน (ตรงกับลำดับป้ายในปฏิทิน)');
+  assert.match(html, new RegExp(`<span class="rr-pill rr-notice-tag is-pick">${pickLabel}</span>`), 'ป้ายรอบจัดสินค้า = สีแดงของปฏิทิน (.rr-pill.is-pick)');
+  assert.match(html, new RegExp(`<span class="rr-pill rr-notice-tag">${returnLabel}</span>`), 'ป้ายรอบรถกลับ = สีน้ำเงินของปฏิทิน (.rr-pill)');
+  assert.equal(countOf(html, /class="rr-notice-note"/g), 2, 'หมายเหตุอยู่ในการ์ดของรอบนั้น ไม่ปนกัน');
+  const [first, second] = html.split('<li ').slice(1);
+  assert.ok(first.includes('จัดของ SSS ก่อนเที่ยง') && !first.includes('ฝากของ KKL ด้วย'));
+  assert.ok(second.includes('ฝากของ KKL ด้วย') && !second.includes('จัดของ SSS ก่อนเที่ยง'));
+  // การ์ดไม่มีหมายเหตุ = ไม่วาดกล่องหมายเหตุของการ์ดนั้น
+  assert.equal(countOf(renderNotice([{ kind: 'picking', note: '' }, { kind: 'return', note: 'x' }]), /class="rr-notice-note"/g), 1);
+});
+
+test('ป๊อปอัป (render จริง) — หมายเหตุถูก escape เป็นข้อความล้วน ไม่ถูกตีเป็น HTML (หมายเหตุมาจากตารางที่ anon key เขียนได้ทุกคน) ทั้งแบบรอบเดียวและสองรอบ', () => {
+  const evil = '<img src=x onerror=alert(1)> & "ส่ง"';
+  for (const items of [[{ kind: 'return', note: evil }], [{ kind: 'picking', note: evil }, { kind: 'return', note: evil }]]) {
+    const html = renderNotice(items);
+    assert.ok(!html.includes('<img'), 'หมายเหตุต้องถูก escape ไม่ใช่ HTML จริง');
+    assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt; &amp; &quot;ส่ง&quot;/);
+  }
+});
+
+test('ป๊อปอัป (render จริง) — วันที่ขึ้นครั้งเดียวเสมอ: รอบเดียวอยู่ใต้ข้อความ (เดิม) · สองรอบอยู่ใต้หัวข้อก่อนการ์ด (ไม่ซ้ำต่อการ์ด) · ช่องติ๊ก/✕/รับทราบมีอย่างละ 1 ทุกกรณี', () => {
+  const formatted = RoundsModule.formatLongDate('2026-12-09');
+  const at = (html, needle) => html.indexOf(needle);
+  for (const [label, items] of [
+    ['picking', [{ kind: 'picking', note: '' }]],
+    ['return', [{ kind: 'return', note: '' }]],
+    ['picking+return', [{ kind: 'picking', note: 'ก' }, { kind: 'return', note: 'ข' }]],
+  ]) {
+    const html = renderNotice(items);
+    assert.equal(countOf(html, /class="rr-notice-date"/g), 1, `${label}: วันที่ต้องมีครั้งเดียว`);
+    assert.ok(html.includes(`<div class="rr-notice-date">${formatted}</div>`), `${label}: วันที่ต้องอยู่ในรูปวันเต็ม ${formatted}`);
+    assert.ok(at(html, 'rr-notice-big') < at(html, 'rr-notice-date'), `${label}: หัวข้อมาก่อนวันที่`);
+    if (items.length === 1) assert.ok(at(html, 'rr-notice-what') < at(html, 'rr-notice-date'), `${label}: รอบเดียว = ข้อความมาก่อนวันที่ (ลำดับเดิม)`);
+    else assert.ok(at(html, 'rr-notice-date') < at(html, '<ul'), `${label}: สองรอบ = วันที่อยู่ก่อนการ์ด`);
+    assert.equal(countOf(html, /type="checkbox"/g), 1, `${label}: ช่องติ๊กเดียว`);
+    assert.equal(countOf(html, /ไม่ต้องแจ้งเตือนอีกวันนี้/g), 1);
+    assert.equal(countOf(html, /class="rr-x"/g), 1);
+    assert.equal(countOf(html, /class="rr-pb"/g), 1);
+    assert.match(html, /<button type="button" class="rr-pb" data-autofocus="true">รับทราบ<\/button>/, 'ปุ่มรับทราบรับโฟกัสตอนเปิด (useModalDialog หา [data-autofocus])');
+  }
+});
+
+test('ป๊อปอัป (render จริง) — aria: aria-labelledby ชี้หัวข้อจริง · aria-describedby ชี้ข้อความ/รายการรอบจริงที่มีข้อความ (ทั้ง 3 กรณี)', () => {
+  const escapeId = id => id.replace(/:/g, '\\:');
+  for (const items of [
+    [{ kind: 'picking', note: '' }],
+    [{ kind: 'return', note: '' }],
+    [{ kind: 'picking', note: '' }, { kind: 'return', note: '' }],
+  ]) {
+    const html = renderNotice(items);
+    const dialog = html.match(/<dialog [^>]*>/)[0];
+    const labelledby = dialog.match(/aria-labelledby="([^"]+)"/)?.[1];
+    const describedby = dialog.match(/aria-describedby="([^"]+)"/)?.[1];
+    assert.ok(labelledby && describedby && labelledby !== describedby, dialog);
+    assert.match(html, new RegExp(`<h2 class="rr-notice-big" id="${escapeId(labelledby)}">[^<]+</h2>`));
+    const target = html.match(new RegExp(`<(div|ul) class="rr-notice-(?:what|rounds)" id="${escapeId(describedby)}">([\\s\\S]*?)</\\1>`));
+    assert.ok(target, 'aria-describedby ต้องชี้ข้อความ (รอบเดียว) หรือรายการ (สองรอบ) ที่มีอยู่จริง');
+    assert.equal(target[1], items.length === 1 ? 'div' : 'ul');
+    assert.ok(target[2].replace(/<[^>]*>/g, '').trim().length > 10, 'ข้อความที่ถูกอ้างต้องมีเนื้อหาให้โปรแกรมอ่านหน้าจออ่าน');
+    assert.match(dialog, /role="alertdialog"/);
+  }
+});
+
+test('ป๊อปอัป (render จริง) — ข้อความใต้ช่องติ๊กพูดถึงทั้งสองชนิดรอบ (ติ๊กแล้ว = วันนี้ปิดทุกชนิด แต่วันอื่นที่มีรอบชนิดไหนก็ยังแจ้ง) และไม่โผล่ตอนยังไม่ติ๊ก', () => {
+  const source = code['ReturnRoundNotice.tsx'];
+  const offText = source.match(/\? '(จำไว้แล้ว[^']*)'/)?.[1] ?? '';
+  assert.match(offText, /จัดสินค้า/);
+  assert.match(offText, /รถกลับ/);
+  const html = renderNotice([{ kind: 'return', note: '' }]);
+  assert.ok(!html.includes('จำไว้แล้ว'), 'ยังไม่ติ๊ก = แสดงข้อความ "ถ้าไม่ติ๊ก…" ไม่ใช่ "จำไว้แล้ว"');
+  assert.match(html, /ถ้าไม่ติ๊ก จะแจ้งเตือนอีกทุกครั้งที่เข้าเว็บในวันนี้/);
 });
 
 // ───────────────────────── 4) เขียนข้อมูลได้เฉพาะ canEdit ─────────────────────────
@@ -346,16 +492,34 @@ test('รอบจัดสินค้าใช้ตารางไม่ไ�
   assert.equal((dialog.match(/const which = editKind;/g) ?? []).length, 4, 'ทั้ง 4 คำสั่งเก็บชนิดไว้ตอนกดปุ่ม (ไม่อ่าน editKind ตอนส่ง)');
 });
 
-test('ป๊อปอัปแจ้งเตือนตอนเข้าเว็บยังเป็นของ "รอบรถกลับ" อย่างเดียว: useReturnRoundNotice เรียก loadRoundOn โดยไม่ส่งชนิด (ค่าเริ่มต้น = รอบรถกลับ) และไม่อ้างอิงรอบจัดสินค้าเลย (ผู้ใช้ไม่ได้สั่งให้แจ้งเตือนรอบจัดสินค้า)', () => {
+test('ป๊อปอัปแจ้งเตือนตอนเข้าเว็บแจ้งตามชนิดรอบ (ผู้ใช้สั่ง 2026-12-09): useReturnRoundNotice โหลดทุกชนิดผ่าน loadAllRoundsOn ครั้งเดียว (ล้มแยกรายชนิด) แล้วส่งให้ noticeFromRows · ไม่เรียก loadRoundOn ตรง ๆ และไม่ฮาร์ดโค้ดชนิดรอบ', () => {
   const hook = code['useReturnRoundNotice.ts'];
-  const calls = [...hook.matchAll(/loadRoundOn\(([^)]*)\)/g)];
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0][1].split(',').length, 2, `ส่งแค่ (client, วันที่): ${calls[0][1]}`);
-  for (const name of ['useReturnRoundNotice.ts', 'ReturnRoundNotice.tsx', 'ReturnRoundHost.tsx']) {
-    assert.ok(!/picking|จัดสินค้า/.test(code[name]), `${name} ต้องไม่รู้จักรอบจัดสินค้า`);
-  }
+  const calls = [...hook.matchAll(/loadAllRoundsOn\(([^)]*)\)/g)];
+  assert.equal(calls.length, 1, 'โหลดครั้งเดียวต่อรอบเช็ก (ชนิดละ 1 คำขอเล็ก ๆ อยู่ใน loadAllRoundsOn)');
+  assert.equal(calls[0][1].replace(/\s+/g, ''), 'supabase,today', `ส่ง (client, วันที่เวลาไทย): ${calls[0][1]}`);
+  assert.ok(!/\bloadRoundOn\(/.test(hook), 'ห้ามเรียก loadRoundOn รายชนิดเอง — จะเลี่ยงด่านกันล้มแยกรายชนิด (picking_rounds ที่ยังไม่ถูกสร้างจะทำให้ป๊อปอัปรอบรถกลับที่ใช้งานอยู่เงียบไป)');
+  assert.ok(!/\bPromise\.all\(/.test(hook), 'ห้าม Promise.all ในตัวฮุก — ชนิดหนึ่งล้มแล้วอีกชนิดต้องยังแจ้งได้');
+  assert.match(hook, /const \{ rows, failures \} = await loadAllRoundsOn\(supabase, today\);/);
+  assert.match(hook, /const found = noticeFromRows\(rows, today\);\s*if \(found\) setNotice\(found\);/, 'ส่งผลทุกชนิดให้ noticeFromRows ตัดสินครั้งเดียว (ได้ทั้งชนิดเดียวและทั้งสองชนิด)');
+  assert.match(hook, /for \(const kind of Object\.keys\(failures\) as RoundKind\[\]\) \{\s*console\.warn\(`[^`]*\$\{ROUND_LABELS\[kind\]\}[^`]*`, failures\[kind\]\);/, 'ชนิดที่ล้ม = เตือนใน console ต่อชนิด แล้วแจ้งชนิดที่เหลือตามปกติ (ไม่ขึ้นข้อความผิดพลาดให้ผู้ใช้)');
+  assert.ok(!/'(?:picking|return)'/.test(hook), 'ฮุกไม่รู้จักชนิดรอบเฉพาะเจาะจง — ชนิดที่มีมาจาก ROUND_KINDS ในชั้นตรรกะ/ข้อมูล');
+  // ไม่ผูกกับ Realtime/polling เพิ่ม (กฎโควต้า) — เทสข้อ 1 ตรวจแล้ว · ที่นี่ล็อกว่ายังเช็กเฉพาะตอนเข้าเว็บ/วันเปลี่ยน
+  assert.equal((hook.match(/\bloadAllRoundsOn\b/g) ?? []).length, 2, 'import 1 + เรียก 1 เท่านั้น');
+});
+
+test('ชั้นข้อมูล: ค่าเริ่มต้นชนิดรอบของ 5 ฟังก์ชันเดิมยังเป็น "return" (ผู้เรียกเดิมไม่ต้องแก้) · loadAllRoundsOn ใช้ Promise.allSettled วนตาม ROUND_TABLES ไม่ฮาร์ดโค้ดชนิด', () => {
   const data = code['returnRoundData.ts'];
-  assert.ok((data.match(/round: RoundKind = 'return'/g) ?? []).length === 5, 'ทั้ง 5 ฟังก์ชันของชั้นข้อมูลมีชนิดรอบเริ่มต้น = รอบรถกลับ');
+  assert.equal((data.match(/round: RoundKind = 'return'/g) ?? []).length, 5, 'โหลดเดือน/โหลดวัน/เพิ่ม/แก้/ลบ — ชนิดเริ่มต้น = รอบรถกลับ');
+  const fn = data.slice(data.indexOf('export async function loadAllRoundsOn'));
+  assert.match(fn, /Promise\.allSettled\(kinds\.map\(kind => loadRoundOn\(client, date, kind\)\)\)/);
+  assert.match(fn, /const kinds = Object\.keys\(ROUND_TABLES\) as RoundKind\[\];/);
+  assert.ok(!/\bPromise\.all\(/.test(data), 'ชั้นข้อมูลไม่มี Promise.all (กันผลของชนิดหนึ่งลากอีกชนิดล้มตาม)');
+});
+
+test('ป๊อปอัปแจ้งเตือนยังเป็นของทุกรหัสที่ล็อกอิน ดูอย่างเดียว: ReturnRoundHost ไม่ส่ง canEdit ให้ป๊อปอัป และไม่แยกชนิดรอบเอง (ตัดสินที่ฮุก/ชั้นตรรกะ)', () => {
+  const host = code['ReturnRoundHost.tsx'];
+  assert.ok(!/\bROUND_KINDS\b|\bpicking\b|'return'/.test(host), 'Host แค่ส่ง notice ต่อให้ป๊อปอัป');
+  assert.match(host, /<ReturnRoundNotice\b[^>]*\bnotice=\{notice\}/, 'ส่งออบเจ็กต์แจ้งเตือน (มีรายการรอบหลายชนิด) ให้ป๊อปอัปทั้งก้อน');
 });
 
 // ───────────────────────── 5-6) pageAccess.tsx ─────────────────────────

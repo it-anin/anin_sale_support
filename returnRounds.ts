@@ -1,4 +1,4 @@
-// ตรรกะบริสุทธิ์ของ "ตารางจัดสินค้า + รอบรถกลับ" (ปุ่มวงกลมที่ 3 บนราง Hero + ป๊อปอัปแจ้งเตือนรอบรถกลับ)
+// ตรรกะบริสุทธิ์ของ "ตารางจัดสินค้า + รอบรถกลับ" (ปุ่มวงกลมที่ 3 บนราง Hero + ป๊อปอัปแจ้งเตือนรอบจัดสินค้า/รอบรถกลับ)
 // ไม่ import อะไรเลย → เทสโหลดผ่าน esbuild + data: URL ได้ตรง ๆ (แบบเดียวกับ promotionRows.ts)
 //
 // วันที่ทุกตัวเป็นข้อความ 'YYYY-MM-DD' ปี ค.ศ. ไม่ใช้ Date ท้องถิ่นของเครื่อง:
@@ -10,7 +10,8 @@ export type DateKey = string;
 /**
  * ชนิดของรอบในปฏิทิน (เพิ่ม 2026-12-08) — แต่ละชนิดเก็บคนละตาราง วันเดียวกันมีได้ทั้งสองชนิด (ชนิดละ 1 รอบ)
  *  'picking' = รอบจัดสินค้า (ตาราง picking_rounds) · 'return' = รอบรถกลับ (ตาราง return_rounds)
- * ⚠️ ป๊อปอัปแจ้งเตือนตอนเข้าเว็บเป็นของ 'return' เท่านั้น (ผู้ใช้ไม่ได้สั่งให้แจ้งเตือนรอบจัดสินค้า)
+ * ป๊อปอัปแจ้งเตือนตอนเข้าเว็บแจ้ง "ทั้งสองชนิด" (ผู้ใช้สั่ง 2026-12-09 — เดิมแจ้งเฉพาะรอบรถกลับ): วันนี้มีชนิดไหนก็แจ้งชนิดนั้น
+ * ถ้ามีทั้งสองชนิดในวันเดียวกันก็แจ้งทั้งคู่ในป๊อปอัปเดียว (ดู noticeFromRows ด้านล่าง)
  */
 export type RoundKind = 'return' | 'picking';
 /** ลำดับที่แสดงบนหน้าจอ = ลำดับในชื่อหน้าต่าง "ตารางจัดสินค้า + รอบรถกลับ" */
@@ -164,20 +165,40 @@ export function validateMove(from: DateKey, to: unknown, loaded: Readonly<Record
   return hasRound(loaded, to as DateKey) ? `${duplicateMessage(to as DateKey, kind)} จึงย้ายไปวันนั้นไม่ได้` : null;
 }
 
-// ───────── ป๊อปอัปแจ้งเตือน "วันนี้มีรอบรถกลับ" ─────────
+// ───────── ป๊อปอัปแจ้งเตือน "วันนี้มีรอบจัดสินค้า / รอบรถกลับ" ─────────
 
-export interface TodayNotice { date: DateKey; note: string }
+/** รอบชนิดหนึ่งที่มีในวันนี้ + หมายเหตุของรอบนั้น (ตัดช่องว่างหัวท้ายแล้ว · ไม่มีหมายเหตุ = '') */
+export interface NoticeItem { kind: RoundKind; note: string }
+/**
+ * สิ่งที่ป๊อปอัปต้องแสดง · items ไม่ว่างเสมอ (วันนี้ไม่มีรอบชนิดไหนเลย = ไม่มี TodayNotice) และเรียงตาม ROUND_KINDS
+ * (รอบจัดสินค้าก่อน รอบรถกลับหลัง — ลำดับเดียวกับป้ายซ้อนในช่องวันของปฏิทิน)
+ */
+export interface TodayNotice { date: DateKey; items: NoticeItem[] }
 
-/** ผลการค้นวันนี้ → ข้อมูลที่ป๊อปอัปต้องใช้ (ไม่มีรอบวันนี้ = null = ไม่เด้ง) */
-export function noticeFromRows(rows: ReadonlyArray<{ round_date?: unknown; note?: unknown }> | null | undefined, today: DateKey): TodayNotice | null {
-  const rounds = indexRounds(rows);
-  return hasRound(rounds, today) ? { date: today, note: rounds[today].trim() } : null;
+/** แถวที่ค้นได้ของแต่ละชนิดรอบ · ไม่มีกุญแจของชนิดไหน = ชนิดนั้นโหลดไม่สำเร็จ/ไม่ได้ถาม (นับเป็น "ไม่มีรอบ" ชนิดอื่นยังแจ้งได้ตามปกติ) */
+export type RoundRowsByKind = Readonly<Partial<Record<RoundKind, ReadonlyArray<{ round_date?: unknown; note?: unknown }> | null | undefined>>>;
+
+/**
+ * ผลการค้น "วันนี้" ของแต่ละชนิดรอบ → ข้อมูลที่ป๊อปอัปต้องใช้ — วันนี้มีชนิดไหนก็ใส่ชนิดนั้น (มีทั้งสองชนิด = ใส่ทั้งคู่) · ไม่มีเลย = null = ไม่เด้ง
+ * เช็กวันที่ซ้ำอีกชั้นแม้ชั้นข้อมูลถามเฉพาะวันนี้อยู่แล้ว: แถวของเมื่อวาน/พรุ่งนี้ที่หลุดมาต้องไม่ทำให้เด้ง
+ */
+export function noticeFromRows(rowsByKind: RoundRowsByKind | null | undefined, today: DateKey): TodayNotice | null {
+  const items: NoticeItem[] = [];
+  for (const kind of ROUND_KINDS) {
+    const rounds = indexRounds(rowsByKind?.[kind]);
+    if (hasRound(rounds, today)) items.push({ kind, note: rounds[today].trim() });
+  }
+  return items.length ? { date: today, items } : null;
 }
 
 /** เปิดแท็บค้างข้ามคืนแล้วกลับมาในวันใหม่ → ต้องเช็กใหม่ · วันเดิม (สลับแท็บไปมา) ห้ามเช็ก/เด้งซ้ำ */
 export const needsNoticeRefresh = (lastEvaluated: DateKey | null, today: DateKey): boolean => lastEvaluated !== today;
 
-/** กุญแจ localStorage ของช่องติ๊ก "ไม่ต้องแจ้งเตือนอีกวันนี้" — 1 กุญแจต่อรหัสที่ล็อกอิน เก็บ "วันที่ที่ปิดไว้" (เขียนทับรายวัน ไม่มีกุญแจเก่าสะสม) */
+/**
+ * กุญแจ localStorage ของช่องติ๊ก "ไม่ต้องแจ้งเตือนอีกวันนี้" — 1 กุญแจต่อรหัสที่ล็อกอิน เก็บ "วันที่ที่ปิดไว้" (เขียนทับรายวัน ไม่มีกุญแจเก่าสะสม)
+ * ติ๊กเดียวปิด "ทุกชนิดรอบ" ของวันนั้นพร้อมกัน (ป๊อปอัปเดียวแจ้งได้ทั้งรอบจัดสินค้าและรอบรถกลับ) · ชื่อกุญแจ/รูปแบบค่าไม่เปลี่ยนจากรุ่นที่แจ้งเฉพาะรอบรถกลับ
+ * → คนที่ติ๊กปิดของวันนี้ไว้ก่อนอัปเดตยังคงเงียบตลอดวันนี้
+ */
 export const NOTICE_OFF_KEY_PREFIX = 'returnRoundNoticeOff:';
 export const noticeOffKey = (profileId: string): string => NOTICE_OFF_KEY_PREFIX + profileId;
 
