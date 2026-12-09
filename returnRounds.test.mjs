@@ -166,12 +166,52 @@ test('validateAdd / validateMove ตามชนิดรอบ: ข้อคว
   assert.notEqual(R.duplicateMessage('2026-12-10', 'picking'), R.duplicateMessage('2026-12-10', 'return'));
 });
 
-test('noticeFromRows: เด้งเฉพาะเมื่อ "วันนี้" มีรอบ — รอบเมื่อวาน/พรุ่งนี้ไม่เด้ง · หมายเหตุถูกตัดช่องว่าง', () => {
-  assert.deepEqual({ ...R.noticeFromRows([{ round_date: '2026-12-08', note: '  ฝากของ SSS ด้วย ' }], '2026-12-08') }, { date: '2026-12-08', note: 'ฝากของ SSS ด้วย' });
-  assert.deepEqual({ ...R.noticeFromRows([{ round_date: '2026-12-08', note: null }], '2026-12-08') }, { date: '2026-12-08', note: '' });
-  assert.equal(R.noticeFromRows([{ round_date: '2026-12-07', note: 'เมื่อวาน' }, { round_date: '2026-12-09', note: 'พรุ่งนี้' }], '2026-12-08'), null);
-  assert.equal(R.noticeFromRows([], '2026-12-08'), null);
-  assert.equal(R.noticeFromRows(null, '2026-12-08'), null);
+// ผลลัพธ์ของ noticeFromRows ถูกสร้างใน data: URL module — JSON round-trip ให้เป็นออบเจ็กต์ธรรมดาก่อนเทียบ (ไม่ผูกกับ prototype ของ module)
+const plain = value => JSON.parse(JSON.stringify(value));
+const TODAY = '2026-12-08';
+
+test('noticeFromRows: ป๊อปอัปแจ้งตามชนิดรอบที่วันนี้มี — รอบจัดสินค้าอย่างเดียว / รอบรถกลับอย่างเดียว / ทั้งสองชนิดในวันเดียวกัน (ผู้ใช้สั่ง 2026-12-09)', () => {
+  const picking = [{ round_date: TODAY, note: '  จัดของ SSS ก่อนเที่ยง ' }];
+  const back = [{ round_date: TODAY, note: ' ฝากของ KKL ด้วย' }];
+
+  // 1) มีเฉพาะรอบจัดสินค้า → แจ้งรอบจัดสินค้าอย่างเดียว (รอบรถกลับไม่ถูกแต่งเติมเอง)
+  assert.deepEqual(plain(R.noticeFromRows({ picking, return: [] }, TODAY)), { date: TODAY, items: [{ kind: 'picking', note: 'จัดของ SSS ก่อนเที่ยง' }] });
+  // 2) มีเฉพาะรอบรถกลับ → แจ้งรอบรถกลับอย่างเดียว (พฤติกรรมเดิมก่อนมีรอบจัดสินค้า ยกเว้นรูปทรงข้อมูลที่เป็นรายการ)
+  assert.deepEqual(plain(R.noticeFromRows({ picking: [], return: back }, TODAY)), { date: TODAY, items: [{ kind: 'return', note: 'ฝากของ KKL ด้วย' }] });
+  // 3) มีทั้งสองชนิดในวันเดียวกัน → แจ้งทั้งคู่ · แต่ละชนิดมีหมายเหตุของตัวเอง ไม่ปนกัน
+  assert.deepEqual(plain(R.noticeFromRows({ picking, return: back }, TODAY)), {
+    date: TODAY,
+    items: [{ kind: 'picking', note: 'จัดของ SSS ก่อนเที่ยง' }, { kind: 'return', note: 'ฝากของ KKL ด้วย' }],
+  });
+  // 4) วันนี้ไม่มีรอบชนิดไหนเลย → ไม่เด้ง
+  assert.equal(R.noticeFromRows({ picking: [], return: [] }, TODAY), null);
+});
+
+test('noticeFromRows: ลำดับในป๊อปอัปคือ ROUND_KINDS (รอบจัดสินค้าก่อน) เสมอ ไม่ขึ้นกับลำดับกุญแจที่ส่งเข้ามา · หมายเหตุว่าง/null = ข้อความว่าง', () => {
+  const both = { return: [{ round_date: TODAY, note: null }], picking: [{ round_date: TODAY }] };
+  assert.deepEqual(plain(R.noticeFromRows(both, TODAY)).items.map(item => item.kind), [...R.ROUND_KINDS]);
+  assert.deepEqual(plain(R.noticeFromRows(both, TODAY)).items.map(item => item.note), ['', ''], 'หมายเหตุว่าง/ไม่ใช่ข้อความ = "" (วันนี้ "มีรอบ" แม้ไม่มีหมายเหตุ)');
+  // ทุกชนิดที่ปรากฏต้องเป็นชนิดที่ระบบรู้จัก — ป้องกันลืมเพิ่มข้อความ/ตารางตอนมีชนิดที่ 3 แล้วป๊อปอัปแจ้งชนิดลึกลับ
+  for (const item of plain(R.noticeFromRows(both, TODAY)).items) assert.ok(item.kind in R.ROUND_LABELS, item.kind);
+});
+
+test('noticeFromRows: นับเฉพาะรอบของ "วันนี้" ต่อชนิด — เมื่อวาน/พรุ่งนี้ของชนิดหนึ่งไม่ทำให้เด้ง และไม่บังอีกชนิดที่มีวันนี้', () => {
+  const other = [{ round_date: '2026-12-07', note: 'เมื่อวาน' }, { round_date: '2026-12-09', note: 'พรุ่งนี้' }];
+  assert.equal(R.noticeFromRows({ picking: other, return: other }, TODAY), null);
+  assert.equal(R.noticeFromRows({ picking: other }, TODAY), null);
+  assert.deepEqual(plain(R.noticeFromRows({ picking: other, return: [{ round_date: TODAY, note: 'รถ' }] }, TODAY)), { date: TODAY, items: [{ kind: 'return', note: 'รถ' }] });
+  assert.deepEqual(plain(R.noticeFromRows({ picking: [{ round_date: TODAY, note: 'จัด' }, ...other], return: other }, TODAY)), { date: TODAY, items: [{ kind: 'picking', note: 'จัด' }] });
+  // แถวที่วันที่ไม่ใช่วันจริง (30 ก.พ.) ถูกข้ามเหมือน indexRounds — ไม่ทำให้เด้ง
+  assert.equal(R.noticeFromRows({ return: [{ round_date: '2026-02-30', note: 'x' }] }, '2026-02-28'), null);
+});
+
+test('noticeFromRows: ชนิดที่โหลดไม่สำเร็จ (ไม่มีกุญแจ) ถือว่าไม่มีรอบ — อีกชนิดที่โหลดได้ยังแจ้งตามปกติ (ตาราง picking_rounds ยังไม่ถูกสร้างต้องไม่ทำให้ป๊อปอัปรอบรถกลับที่ใช้งานอยู่เงียบไป)', () => {
+  const back = [{ round_date: TODAY, note: 'รถ' }];
+  assert.deepEqual(plain(R.noticeFromRows({ return: back }, TODAY)), { date: TODAY, items: [{ kind: 'return', note: 'รถ' }] }, 'ไม่มีกุญแจ picking เลย');
+  assert.deepEqual(plain(R.noticeFromRows({ picking: undefined, return: back }, TODAY)).items.map(item => item.kind), ['return']);
+  assert.deepEqual(plain(R.noticeFromRows({ picking: null, return: back }, TODAY)).items.map(item => item.kind), ['return']);
+  assert.deepEqual(plain(R.noticeFromRows({ picking: [{ round_date: TODAY, note: 'จัด' }] }, TODAY)).items.map(item => item.kind), ['picking'], 'ฝั่งกลับกัน: รถกลับโหลดไม่ได้ จัดสินค้ายังแจ้ง');
+  for (const nothing of [{}, null, undefined, { picking: null, return: null }]) assert.equal(R.noticeFromRows(nothing, TODAY), null, JSON.stringify(nothing));
 });
 
 test('needsNoticeRefresh: เช็กใหม่เมื่อวันเปลี่ยน/ยังไม่เคยเช็ก · วันเดิมไม่เช็กซ้ำ (สลับแท็บไปมาไม่เด้งซ้ำ)', () => {

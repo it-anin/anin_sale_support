@@ -12,8 +12,8 @@ import type { DateKey, RoundKind } from './returnRounds';
 //  - ข้อความที่ผู้ใช้เห็นเป็นข้อความกลาง ๆ เสมอ ไม่ใส่ข้อความดิบของฐานข้อมูล (มีชื่อตาราง/ชื่อ constraint) · ของดิบเก็บไว้ที่ error.raw
 //    ให้ผู้ดูแลเปิด Console ดูได้
 //  - สิทธิ์ "เฉพาะคลังสินค้าแก้ได้" คุมที่หน้าจอเท่านั้น (anon key เขียนตารางนี้ได้ ตามแบบของทั้งโปรเจกต์) — ชั้นนี้ไม่ตรวจสิทธิ์
-//  - ทุกฟังก์ชันรับ "ชนิดรอบ" เป็นพารามิเตอร์ท้าย ค่าเริ่มต้น 'return' — ป๊อปอัปแจ้งเตือนตอนเข้าเว็บ (useReturnRoundNotice) เรียก loadRoundOn
-//    โดยไม่ส่งชนิด จึงอ่านเฉพาะรอบรถกลับเหมือนเดิม (รอบจัดสินค้าไม่เด้งป๊อปอัป) · อย่าเปลี่ยนค่าเริ่มต้นนี้
+//  - ทุกฟังก์ชันรับ "ชนิดรอบ" เป็นพารามิเตอร์ท้าย ค่าเริ่มต้น 'return' (ชนิดแรกที่ทำไว้ — ผู้เรียกที่ไม่ส่งชนิดทำงานเหมือนก่อนมีรอบจัดสินค้า)
+//    ป๊อปอัปแจ้งเตือนตอนเข้าเว็บ (useReturnRoundNotice) ไม่พึ่งค่าเริ่มต้นนี้: ใช้ loadAllRoundsOn ที่ส่งชนิดเองทุกชนิด · อย่าเปลี่ยนค่าเริ่มต้น
 
 /** ตารางของแต่ละชนิดรอบ — แยกกันเพื่อให้วันเดียวกันมีได้ทั้งสองชนิด (คีย์หลักของแต่ละตารางคือวันที่) */
 export const ROUND_TABLES: Readonly<Record<RoundKind, string>> = { return: 'return_rounds', picking: 'picking_rounds' };
@@ -149,10 +149,40 @@ export async function loadRoundsBetween(client: SupabaseClient, from: DateKey, t
   return rowsOf(data);
 }
 
-/** รอบของวันเดียว (ใช้กับป๊อปอัปแจ้งเตือนตอนเข้าเว็บ — 1 คำขอเล็ก ๆ) · ไม่มี = null · ค่าเริ่มต้น = รอบรถกลับ (ป๊อปอัปไม่เกี่ยวกับรอบจัดสินค้า) */
+/** รอบชนิดเดียวของวันเดียว (1 คำขอเล็ก ๆ) · ไม่มี = null · ค่าเริ่มต้น = รอบรถกลับ · ป๊อปอัปแจ้งเตือนใช้ loadAllRoundsOn ด้านล่างแทน */
 export async function loadRoundOn(client: SupabaseClient, date: DateKey, round: RoundKind = 'return'): Promise<RoundRow | null> {
   const data = await settle('load', round, client.from(tableOf(round)).select(COLUMNS).eq('round_date', date).limit(1));
   return rowsOf(data)[0] ?? null;
+}
+
+/**
+ * ผลค้นของวันเดียว "ทุกชนิดรอบ"
+ *  rows[ชนิด]     = แถวของวันนั้นของชนิดที่โหลดสำเร็จ (ไม่มีรอบ = [] · มีได้ไม่เกิน 1 แถวเพราะวันที่เป็นคีย์หลักของแต่ละตาราง)
+ *  failures[ชนิด] = สาเหตุของชนิดที่โหลดไม่สำเร็จ (ReturnRoundError ตามปกติ) — ชนิดนั้นจะไม่มีกุญแจใน rows
+ */
+export interface RoundsOnDay {
+  rows: Partial<Record<RoundKind, RoundRow[]>>;
+  failures: Partial<Record<RoundKind, unknown>>;
+}
+
+/**
+ * รอบของวันเดียวทุกชนิด (รอบจัดสินค้า + รอบรถกลับ ยิงพร้อมกัน ชนิดละ 1 คำขอเล็ก ๆ) — ใช้กับป๊อปอัปแจ้งเตือนตอนเข้าเว็บ
+ *
+ * ⚠️ ความล้มเหลวแยกเป็นรายชนิดโดยตั้งใจ (Promise.allSettled ไม่ใช่ Promise.all): ตาราง picking_rounds อาจยังไม่ถูกสร้าง
+ * (ยังไม่ได้รัน return-round-setup.sql ฉบับล่าสุด) หรือเน็ตสะดุดคำขอเดียว — ชนิดที่ล้มต้องไม่ลากให้ป๊อปอัปของอีกชนิดที่ใช้งานอยู่หายไปด้วย
+ * (ถ้าใช้ Promise.all รอบรถกลับที่แจ้งเตือนได้อยู่ทุกวันนี้จะเงียบทันทีที่ picking_rounds ยังไม่มี)
+ * ฟังก์ชันนี้ไม่ throw — ผู้เรียกดู failures เองว่าจะบันทึก/ข้ามอย่างไร
+ */
+export async function loadAllRoundsOn(client: SupabaseClient, date: DateKey): Promise<RoundsOnDay> {
+  const kinds = Object.keys(ROUND_TABLES) as RoundKind[];
+  const settled = await Promise.allSettled(kinds.map(kind => loadRoundOn(client, date, kind)));
+  const result: RoundsOnDay = { rows: {}, failures: {} };
+  settled.forEach((outcome, index) => {
+    const kind = kinds[index];
+    if (outcome.status === 'fulfilled') result.rows[kind] = outcome.value ? [outcome.value] : [];
+    else result.failures[kind] = outcome.reason;
+  });
+  return result;
 }
 
 /** เพิ่มรอบ — วันซ้ำ (ชนิดเดียวกัน) → ReturnRoundError('duplicate') จากคีย์หลักใน DB (ด่านจริง ไม่ใช่การตรวจฝั่งหน้าจอ) */

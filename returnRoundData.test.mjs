@@ -333,9 +333,9 @@ for (const [kind, table, other] of [['return', 'return_rounds', 'picking_rounds'
   });
 }
 
-test('ไม่ส่งชนิด = รอบรถกลับ — ป๊อปอัปแจ้งเตือนตอนเข้าเว็บเรียก loadRoundOn โดยไม่ส่งชนิด จึงไม่เห็นรอบจัดสินค้า (ผู้ใช้ไม่ได้สั่งให้แจ้งเตือนรอบจัดสินค้า)', async () => {
+test('ไม่ส่งชนิด = รอบรถกลับ (ค่าเริ่มต้นเดิม) — ผู้เรียกที่ไม่ส่งชนิดทำงานเหมือนก่อนมีรอบจัดสินค้า ไม่เห็นรอบจัดสินค้าและไม่แตะตาราง picking_rounds (ป๊อปอัปแจ้งเตือนไม่พึ่งค่าเริ่มต้นนี้แล้ว — ใช้ loadAllRoundsOn)', async () => {
   const client = createFakeClient({ pickingRows: [{ round_date: '2026-12-08', note: 'จัดของวันนี้' }] });
-  assert.equal(await D.loadRoundOn(client, '2026-12-08'), null, 'วันนี้มีแต่รอบจัดสินค้า → ป๊อปอัปต้องไม่เห็น');
+  assert.equal(await D.loadRoundOn(client, '2026-12-08'), null, 'วันนี้มีแต่รอบจัดสินค้า → ไม่ส่งชนิดต้องไม่เห็น');
   assert.deepEqual(await D.loadRoundsBetween(client, '2026-12-01', '2027-01-01'), []);
   await D.addRound(client, '2026-12-08', 'รถ');
   await D.updateRound(client, '2026-12-08', { date: '2026-12-09', note: 'รถ 2' });
@@ -435,4 +435,90 @@ test('ชนิดรอบที่ไม่รู้จัก (หลุดจ
   }
   assert.equal(client.executed.length, 0, 'ต้องล้มก่อนส่งคำสั่งใด ๆ');
   assert.equal(client.table.size + client.pickingTable.size, 0);
+});
+
+// ───────── loadAllRoundsOn: ป๊อปอัปแจ้งเตือนถามทั้งสองชนิดรอบ (รอบจัดสินค้า + รอบรถกลับ) ─────────
+// ผู้ใช้สั่ง 2026-12-09: แจ้งแยกตามชนิดรอบ — จัดสินค้าอย่างเดียว / รถกลับอย่างเดียว / ทั้งสองถ้าอยู่ในวันเดียวกัน
+
+test('loadAllRoundsOn: ถามทั้งสองตารางตารางละ 1 คำขอเล็ก (eq วันที่ + limit 1 + 2 คอลัมน์) ไม่มีคำสั่งเขียน · วันนี้มีทั้งสองชนิดได้แถวของทั้งคู่ไม่ปนกัน', async () => {
+  const client = createFakeClient({
+    rows: [{ round_date: '2026-12-08', note: 'รถวันนี้' }, { round_date: '2026-12-09', note: 'รถพรุ่งนี้' }],
+    pickingRows: [{ round_date: '2026-12-08', note: 'จัดวันนี้' }, { round_date: '2026-12-07', note: 'จัดเมื่อวาน' }],
+  });
+  const result = await D.loadAllRoundsOn(client, '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    rows: { return: [{ round_date: '2026-12-08', note: 'รถวันนี้' }], picking: [{ round_date: '2026-12-08', note: 'จัดวันนี้' }] },
+    failures: {},
+  });
+  assert.equal(client.executed.length, 2, 'ชนิดละ 1 คำขอ — ไม่บวมตามจำนวนแถว');
+  assert.deepEqual(client.executed.map(call => [call.name, call.op]).sort(), [['picking_rounds', 'select'], ['return_rounds', 'select']]);
+  for (const call of client.executed) {
+    assert.deepEqual(call.filters, [['eq', 'round_date', '2026-12-08']], 'ถามเฉพาะวันนี้ — ไม่ดึงทั้งเดือน');
+    assert.equal(call.limit, 1);
+    assert.equal(call.columns, 'round_date,note');
+  }
+});
+
+test('loadAllRoundsOn: วันนี้มีชนิดเดียวหรือไม่มีเลย — ชนิดที่ไม่มีเป็น [] (โหลดสำเร็จแต่ไม่มีรอบ) ไม่ใช่ความล้มเหลว', async () => {
+  const onlyPicking = await D.loadAllRoundsOn(createFakeClient({ pickingRows: [{ round_date: '2026-12-08', note: 'จัด' }] }), '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(onlyPicking)), { rows: { return: [], picking: [{ round_date: '2026-12-08', note: 'จัด' }] }, failures: {} });
+
+  const onlyReturn = await D.loadAllRoundsOn(createFakeClient({ rows: [{ round_date: '2026-12-08', note: 'รถ' }] }), '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(onlyReturn)), { rows: { return: [{ round_date: '2026-12-08', note: 'รถ' }], picking: [] }, failures: {} });
+
+  const none = await D.loadAllRoundsOn(createFakeClient({ rows: [{ round_date: '2026-12-09' }], pickingRows: [{ round_date: '2026-12-07' }] }), '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(none)), { rows: { return: [], picking: [] }, failures: {} });
+});
+
+test('loadAllRoundsOn: ตาราง picking_rounds ยังไม่ถูกสร้าง (เคยรัน SQL ฉบับเก่า) → รอบรถกลับยังได้ผลตามปกติ ไม่ throw · ชนิดที่ล้มไม่มีกุญแจใน rows และบอก not-installed (ป๊อปอัปรอบรถกลับที่ใช้งานอยู่ทุกวันนี้ต้องไม่เงียบ)', async () => {
+  const client = createFakeClient({ rows: [{ round_date: '2026-12-08', note: 'รถ' }], missingTable: ['picking_rounds'] });
+  const result = await D.loadAllRoundsOn(client, '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.rows)), { return: [{ round_date: '2026-12-08', note: 'รถ' }] });
+  assert.ok(!('picking' in result.rows), 'ชนิดที่โหลดไม่สำเร็จต้องไม่มีกุญแจ (ไม่ใช่ [] — แยก "ไม่มีรอบ" ออกจาก "ถามไม่ได้")');
+  assert.deepEqual(Object.keys(result.failures), ['picking']);
+  kindOf('not-installed')(result.failures.picking);
+  assert.match(result.failures.picking.message, /รอบจัดสินค้า/);
+});
+
+test('loadAllRoundsOn: ฝั่งกลับกัน — ตาราง return_rounds ใช้ไม่ได้ รอบจัดสินค้ายังแจ้งได้ · ไม่มีสิทธิ์ (42501) ของชนิดเดียวไม่ลากอีกชนิด', async () => {
+  const noReturnTable = createFakeClient({ pickingRows: [{ round_date: '2026-12-08', note: 'จัด' }], missingTable: ['return_rounds'] });
+  const a = await D.loadAllRoundsOn(noReturnTable, '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(a.rows)), { picking: [{ round_date: '2026-12-08', note: 'จัด' }] });
+  assert.deepEqual(Object.keys(a.failures), ['return']);
+  kindOf('not-installed')(a.failures.return);
+
+  const forbidden = createFakeClient({ rows: [{ round_date: '2026-12-08', note: 'รถ' }], failWith: { code: '42501', message: 'permission denied for table picking_rounds' }, only: 'picking_rounds' });
+  const b = await D.loadAllRoundsOn(forbidden, '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(b.rows)), { return: [{ round_date: '2026-12-08', note: 'รถ' }] });
+  kindOf('forbidden')(b.failures.picking);
+});
+
+test('loadAllRoundsOn: เน็ตหลุด/หมดเวลา (ทั้ง error ที่คืนมาและแบบ throw) → ไม่ throw · ทั้งสองชนิดอยู่ใน failures เป็น failed ข้อความกลางไม่รั่วของดิบ (ของดิบเก็บที่ raw)', async () => {
+  const secret = 'TypeError: Failed to fetch (https://secret-host.internal:5432/rest/v1/return_rounds)';
+  for (const client of [createFakeClient({ failWith: { code: '', message: secret } }), createFakeClient({ throwWith: new TypeError(secret) })]) {
+    const result = await D.loadAllRoundsOn(client, '2026-12-08');
+    assert.deepEqual(result.rows, {}, 'ไม่มีชนิดไหนโหลดได้');
+    assert.deepEqual(Object.keys(result.failures).sort(), ['picking', 'return']);
+    for (const failure of Object.values(result.failures)) {
+      kindOf('failed')(failure);
+      assert.ok(!failure.message.includes('secret-host'), failure.message);
+    }
+  }
+});
+
+test('loadAllRoundsOn: คำขอของชนิดหนึ่งล้มกลางทาง อีกชนิดก็ได้ผลครบ (allSettled ไม่ใช่ all) · ทุกคำสั่งถูกส่งจริงทั้งสองตาราง', async () => {
+  const client = createFakeClient({ pickingRows: [{ round_date: '2026-12-08', note: 'จัด' }], failWith: { code: '57014', message: 'timeout' }, only: 'return_rounds' });
+  const result = await D.loadAllRoundsOn(client, '2026-12-08');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.rows)), { picking: [{ round_date: '2026-12-08', note: 'จัด' }] });
+  kindOf('failed')(result.failures.return);
+  assert.equal(client.executed.length, 2, 'ชนิดที่ล้มไม่ทำให้อีกชนิดไม่ถูกถาม');
+});
+
+test('ซอร์ส loadAllRoundsOn: ใช้ Promise.allSettled (ห้าม Promise.all — ตารางเดียวพังแล้วป๊อปอัปทั้งก้อนหาย) และเรียกผ่าน loadRoundOn ทุกชนิดใน ROUND_TABLES ไม่ฮาร์ดโค้ดชนิด', () => {
+  const sourceCode = dataSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const body = sourceCode.slice(sourceCode.indexOf('export async function loadAllRoundsOn'));
+  assert.match(body, /Promise\.allSettled\(/);
+  assert.doesNotMatch(body, /Promise\.all\(/);
+  assert.match(body, /Object\.keys\(ROUND_TABLES\)/, 'วนตามตารางที่มี — เพิ่มชนิดที่ 3 แล้วป๊อปอัปถามให้เองโดยไม่ต้องแก้ที่นี่');
+  assert.match(body, /loadRoundOn\(client, date, kind\)/, 'ส่งชนิดเองทุกครั้ง ไม่พึ่งค่าเริ่มต้น');
 });
