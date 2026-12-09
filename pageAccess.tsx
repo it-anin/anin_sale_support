@@ -142,7 +142,7 @@ export const PAGE_NAV: PageNavDef[] = [
   { id: 'outbound',        icon: IconTruck, label: 'Outbound', title: 'เบิกสินค้าด่วน' },
   { id: 'salesupport',     icon: IconBell,  label: 'Support',  title: 'SaleSupport' },
   { id: 'pendingdocs',     icon: IconDocClock, label: 'Pending', title: 'เอกสารที่ยังไม่กดส่ง' },
-  { id: 'promotion',       icon: IconPromotion, label: 'Promotion', title: 'โปรโมชั่น', badge: 'DEMO' },
+  { id: 'promotion',       icon: IconPromotion, label: 'Promotion', title: 'โปรโมชั่น' },
 ];
 
 const EDIT_PRICE_NAV: PageNavDef = {
