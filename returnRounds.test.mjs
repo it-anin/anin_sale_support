@@ -220,6 +220,23 @@ test('needsNoticeRefresh: เช็กใหม่เมื่อวันเป
   assert.equal(R.needsNoticeRefresh('2026-12-08', '2026-12-08'), false);
 });
 
+test('isNoticeProfile: ป๊อปอัปแจ้งเตือนไม่เด้งให้รหัสจัดซื้อ (ผู้ใช้สั่ง 2026-12-10) · อีก 5 รหัสยังได้ตามเดิม · เป็นรายชื่อ "ยกเว้น"', () => {
+  assert.equal(R.isNoticeProfile('PURCHASING'), false, 'จัดซื้อ = ไม่แจ้งเตือน');
+  for (const id of ['SRC', 'KKL', 'SSS', 'SALE_ADMIN', 'WAREHOUSE']) assert.equal(R.isNoticeProfile(id), true, `${id} ต้องยังได้ป๊อปอัป`);
+  assert.deepEqual([...R.NOTICE_EXCLUDED_PROFILES], ['PURCHASING'], 'ยกเว้นเฉพาะจัดซื้อ — จะเพิ่มรหัสที่ไม่ได้รับแจ้งต้องมีคำสั่งจากผู้ใช้');
+  // รายชื่อ "ยกเว้น" ไม่ใช่รายชื่อ "ที่ได้รับ": รหัสที่ไม่อยู่ในรายชื่อ (รวมรหัสใหม่ในอนาคต) ได้ป๊อปอัปตามค่าเริ่มต้นเดิม (ทุกรหัส)
+  assert.equal(R.isNoticeProfile('NEW_PROFILE'), true);
+});
+
+test('NOTICE_EXCLUDED_PROFILES: ทุกค่าต้องเป็น id ที่มีอยู่จริงใน PROFILES (auth.ts) — เปลี่ยนชื่อ id แล้วลืมแก้ที่นี่ กฎจะเงียบหายโดยไม่มี error', () => {
+  const authSource = readFileSync(fileURLToPath(new URL('./auth.ts', import.meta.url)), 'utf8');
+  const ids = [...authSource.matchAll(/\{\s*id:\s*'([A-Z_]+)'/g)].map(match => match[1]);
+  assert.ok(ids.length >= 6, `อ่านรหัสจาก auth.ts ได้ ${ids.length} รหัส (ต้องไม่ว่าง ไม่งั้นเทสนี้ผ่านเปล่า ๆ)`);
+  for (const excluded of R.NOTICE_EXCLUDED_PROFILES) assert.ok(ids.includes(excluded), `${excluded} ไม่มีใน PROFILES ของ auth.ts`);
+  // ทุกรหัสจริงในระบบ: ได้ป๊อปอัปทุกรหัสยกเว้นที่อยู่ในรายชื่อ — ครอบคลุมรหัสที่เพิ่มทีหลังโดยไม่ต้องแก้เทส
+  for (const id of ids) assert.equal(R.isNoticeProfile(id), !R.NOTICE_EXCLUDED_PROFILES.includes(id), id);
+});
+
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
   return {
