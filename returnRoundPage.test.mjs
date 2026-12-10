@@ -516,10 +516,50 @@ test('ชั้นข้อมูล: ค่าเริ่มต้นชนิ
   assert.ok(!/\bPromise\.all\(/.test(data), 'ชั้นข้อมูลไม่มี Promise.all (กันผลของชนิดหนึ่งลากอีกชนิดล้มตาม)');
 });
 
-test('ป๊อปอัปแจ้งเตือนยังเป็นของทุกรหัสที่ล็อกอิน ดูอย่างเดียว: ReturnRoundHost ไม่ส่ง canEdit ให้ป๊อปอัป และไม่แยกชนิดรอบเอง (ตัดสินที่ฮุก/ชั้นตรรกะ)', () => {
+test('ป๊อปอัปแจ้งเตือนดูอย่างเดียว (ทุกรหัสที่ได้รับแจ้ง): ReturnRoundHost ไม่ส่ง canEdit ให้ป๊อปอัป และไม่แยกชนิดรอบเอง (ตัดสินที่ฮุก/ชั้นตรรกะ)', () => {
   const host = code['ReturnRoundHost.tsx'];
   assert.ok(!/\bROUND_KINDS\b|\bpicking\b|'return'/.test(host), 'Host แค่ส่ง notice ต่อให้ป๊อปอัป');
   assert.match(host, /<ReturnRoundNotice\b[^>]*\bnotice=\{notice\}/, 'ส่งออบเจ็กต์แจ้งเตือน (มีรายการรอบหลายชนิด) ให้ป๊อปอัปทั้งก้อน');
+});
+
+test('ป๊อปอัปแจ้งเตือนไม่เด้งให้รหัสจัดซื้อ (ผู้ใช้สั่ง 2026-12-10): ฮุกออกก่อนถามข้อมูล/ฟัง visibilitychange + กันซ้ำที่ทางออก · ตัดสินที่ isNoticeProfile จุดเดียว', () => {
+  const hook = code['useReturnRoundNotice.ts'];
+  assert.match(hook, /import \{[^}]*\bisNoticeProfile\b[^}]*\} from '\.\/returnRounds';/, 'ใช้กฎจากชั้นตรรกะ (ที่มีเทสพฤติกรรม) ไม่เขียนเงื่อนไขรหัสซ้ำในฮุก');
+  assert.ok(!/PURCHASING|WAREHOUSE|SALE_ADMIN|'(?:SRC|KKL|SSS)'/.test(hook), 'ฮุกไม่ฮาร์ดโค้ดชื่อรหัส — รายชื่อที่ยกเว้นอยู่ที่ NOTICE_EXCLUDED_PROFILES ที่เดียว');
+
+  // (1) ต้นของ effect ต้องออกก่อนทุกอย่างที่ทำให้เกิดคำขอ/การฟังเหตุการณ์ → จัดซื้อไม่ยิงคำขอเปล่า ๆ และไม่มี listener ค้าง
+  assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 1, 'ฮุกมี effect เดียว (ด่านอยู่ที่ต้น effect นั้น)');
+  const effect = hook.slice(hook.indexOf('useEffect(() => {'));
+  const guard = effect.indexOf('if (!isNoticeProfile(profileId)) return;');
+  assert.ok(guard > 0, 'effect ต้องเริ่มด้วย if (!isNoticeProfile(profileId)) return;');
+  for (const later of ['let alive = true;', 'const evaluate = async', 'void evaluate();', "addEventListener('visibilitychange'", 'loadAllRoundsOn(supabase']) {
+    const at = effect.indexOf(later);
+    assert.ok(at > guard, `ด่าน isNoticeProfile ต้องมาก่อน ${later}`);
+  }
+  assert.equal((hook.match(/\bisNoticeProfile\(/g) ?? []).length, 2, 'ใช้ 2 จุดพอดี: ต้น effect (ไม่ถามข้อมูล) + ทางออก (ไม่แสดงผล)');
+
+  // (2) ทางออก: รหัสที่ไม่ได้รับแจ้งต้องไม่เห็นป๊อปอัปแม้ state จะค้าง
+  assert.match(hook, /return \{[^}]*\bnotice: isNoticeProfile\(profileId\) \? notice : null\b[^}]*\};/, 'ค่า notice ที่ส่งกลับต้องผ่านด่าน isNoticeProfile');
+  // ติ๊ก "ไม่ต้องแจ้งเตือนอีกวันนี้" ยังเป็นด่านถัดไปของรหัสที่ได้รับแจ้ง (ไม่ถูกด่านใหม่ทับ)
+  assert.match(hook, /isNoticeOff\(browserStorage\(\), profileId, today\)/);
+});
+
+test('ตัดเฉพาะ "ป๊อปอัปแจ้งเตือน" ของจัดซื้อ: ปุ่มวงกลม/หน้าต่างปฏิทินยังเปิดได้ทุกรหัสรวมจัดซื้อ (ผู้ใช้ไม่ได้สั่งให้เอาปุ่มออก) · ไม่ผูกสิทธิ์ผ่านทางอื่น', () => {
+  // ปุ่ม: HeroLinkRail วาดครบทุกปุ่มไม่มีเงื่อนไขตามรหัส
+  const page = stripCode(read('pageAccess.tsx'));
+  const rail = page.slice(page.indexOf('export function HeroLinkRail'), page.indexOf('export function PageNavRow'));
+  assert.ok(rail.includes('onClick={openReturnRounds ?? undefined}'), 'ต้องหาตัวปุ่มปฏิทินเจอ (กันเทสผ่านเปล่า ๆ)');
+  assert.ok(!/PURCHASING|authProfile|profileId/.test(rail), 'รางปุ่มบน Hero ต้องไม่มีเงื่อนไขตามรหัส');
+  // หน้าต่าง: Host วาดหน้าต่างปฏิทินโดยไม่มีเงื่อนไขรหัส — ที่รับ profileId มาใช้กับฮุกแจ้งเตือนอย่างเดียว
+  const host = code['ReturnRoundHost.tsx'];
+  assert.match(host, /\{open && <ReturnRoundDialog\b/, 'หน้าต่างปฏิทินเปิดตาม state ของปุ่ม ไม่ขึ้นกับรหัส');
+  assert.match(host, /<ReturnRoundContext\.Provider value=\{openDialog\}>/, 'ปุ่มได้ฟังก์ชันเปิดหน้าต่างเสมอ');
+  assert.ok(!/PURCHASING|isNoticeProfile|NOTICE_EXCLUDED_PROFILES/.test(host), 'Host ไม่ตัดสินเรื่องรหัส — ตัดสินที่ฮุกเท่านั้น');
+  assert.equal((host.match(/\bprofileId\b/g) ?? []).length, 3, 'profileId ใน Host: ประกาศในพร็อพ 1 + รับมา 1 + ส่งให้ฮุก 1 เท่านั้น (ไม่เอาไปเทียบรหัสเอง)');
+  assert.match(host, /useReturnRoundNotice\(profileId\)/);
+  // App.tsx: ไม่มีเงื่อนไขรหัสจัดซื้อผูกกับตัวครอบนี้เพิ่ม (canEdit ยังเป็นของ WAREHOUSE รหัสเดียว — เทสก่อนหน้าล็อกแล้ว)
+  const app = stripCode(read('App.tsx'));
+  assert.ok(!/ReturnRoundHost[^>]*PURCHASING|isNoticeProfile/.test(app), 'App.tsx ไม่ต้องรู้เรื่องรายชื่อที่ไม่ได้รับแจ้ง');
 });
 
 // ───────────────────────── 5-6) pageAccess.tsx ─────────────────────────
