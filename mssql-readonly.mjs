@@ -18,7 +18,8 @@ export function buildMssqlConfig(env) {
     database: env('MSSQL_DATABASE'),
     user: env('MSSQL_USER'),
     password: env('MSSQL_PASSWORD'),
-    connectionTimeout: 15_000,
+    // ใช้เฉพาะช่วงต่อผ่าน Router 4G (2026-12-16) — ค่าเดิมคือ 15_000 ปรับกลับได้เมื่ออินเทอร์เน็ตปกติแล้ว
+    connectionTimeout: 45_000,
     requestTimeout: 20_000,
     pool: { max: 2, min: 0, idleTimeoutMillis: 60_000 },
     options: {
